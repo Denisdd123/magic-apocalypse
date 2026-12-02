@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../config';
+import { DEPTH, unityWait } from '../config';
 
 interface Fx {
   img: Phaser.GameObjects.Image;
@@ -44,8 +44,9 @@ export class Effects {
   /** Покадровый эффект оригинала (Explosion_Animation): кадры по очереди, обычная альфа, масштаб sx/sy к текстуре */
   anim(x: number, y: number, frames: string[], fdt0: number, fdt: number, sx: number, sy = sx,
     o: { last?: number; hook?: Fx['hook'] } = {}) {
+    fdt0 = unityWait(fdt0); fdt = unityWait(fdt);
     const img = this.get(frames[0]).setPosition(x, y).setScale(sx, sy).setBlendMode(Phaser.BlendModes.NORMAL);
-    const life = fdt0 + (frames.length - 2) * fdt + (o.last ?? fdt);   // last — пауза последнего кадра
+    const life = fdt0 + (frames.length - 2) * fdt + (o.last === undefined ? fdt : unityWait(o.last));   // last — пауза последнего кадра
     this.list.push({ img, t: 0, life, s0: sx, s1: sx, a0: 1, a1: 1, vx: 0, vy: 0, spin: 0, ox: 0, oy: 0, frames, fdt0, fdt, hook: o.hook });
     o.hook?.(img, 0, 0);
   }

@@ -3,7 +3,7 @@ import { DEPTH } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { Co, PX } from './_orig';
+import { Co, PX, TICK } from './_orig';
 
 // ——— кадры оригинала (холсты: Armageddon1..9 200×1280, ArmageddonLandA 1024²; PPU 100, pivot центр) ———
 const STAR = Array.from({ length: 9 }, (_, i) => `ar_Armageddon${i + 1}`);
@@ -118,12 +118,12 @@ class Armageddon extends DataSpell {
     this.front!.setVisible(true).setAlpha(0.75);
     for (let i = 1; i <= 20; i++) {
       this.front!.setAlpha(Math.max(0, 0.75 - 0.0375 * i));
-      this.fxLand?.update(0.03);
+      this.fxLand?.update(TICK);
       if (i === 11) this.destroyOn = false;
       yield 0.03;
     }
     this.front!.setVisible(false); this.ground!.setVisible(false);
-    while (this.fxLandOn) { this.fxLand?.update(0.03); yield 0.03; }
+    while (this.fxLandOn) { this.fxLand?.update(TICK); yield 0.03; }
   }
 
   private fxLand: Co | null = null;

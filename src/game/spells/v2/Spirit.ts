@@ -236,7 +236,7 @@ class Spirit extends DataSpell {
       this.units[0].shotT = 0;
       const o0 = this.pos(0);
       // Play_SuperNova_Effect: дух ×(1.85, 1.75) со спрайтом Explosion107; 21 шаг по 0.03 с (_Fast — 11); 9 кадров растянуты на всё время (раскладка шаг→кадр — оценка, HOLES)
-      const dur = (this.pSpeed <= 0.65 ? 11 : 21) * 0.03, fdt = dur / NOVA.length;
+      const dur = (this.pSpeed <= 0.65 ? 11 : 21) * TICK, fdt = dur / NOVA.length;
       W.fx.anim(o0.x, o0.y, NOVA, fdt, fdt, PX * 0.95 * 1.85, PX * 0.95 * 1.75);
       yield 0.06;
       const o = this.pos(0);

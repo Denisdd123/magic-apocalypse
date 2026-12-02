@@ -41,3 +41,6 @@ export const LOOT = {
   /** сундук, когда убийств за забег столько (AllStat «상자 드랍 처치수»), дальше +50 000 */
   chestKills: [1000, 12000, 26000, 45000, 70000, 100000, 135000, 175000, 220000, 270000],
 };
+
+/** Unity WaitForSeconds(s) при targetFrameRate 60 заканчивается на целом кадре: 0.03 → 2/60 с, 0.06 → 4/60 с */
+export const unityWait = (s: number) => Math.ceil(s * 60 - 1e-6) / 60;

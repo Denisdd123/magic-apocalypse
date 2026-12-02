@@ -3,7 +3,7 @@ import { DEPTH } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { Co, OrigBullets, PX, U, type OBullet } from './_orig';
+import { Co, OrigBullets, PX, U, type OBullet, TICK } from './_orig';
 
 const DEG = Math.PI / 180;
 /** ASpeed — пауза между лучами одного каста */
@@ -71,7 +71,7 @@ class Ray extends DataSpell {
     // Play_ArcaneRayMid_Rotation: +2° за 0.03 с против часовой (на экране угол уменьшается)
     if (this.hasProp(516) || this.hasCombo(16)) {
       this.rotAcc += dt;
-      while (this.rotAcc >= 0.03) { this.rotAcc -= 0.03; this.rot -= 2 * DEG; }
+      while (this.rotAcc >= TICK) { this.rotAcc -= TICK; this.rot -= 2 * DEG; }
     }
     this.beams.update(dt);
   }
@@ -95,7 +95,7 @@ class Ray extends DataSpell {
         // постоянные лучи по кругу: 7/6/5/4 по PSpeed
         const ps = this.pSpeed, m = ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4;
         for (let i = 0; i < m; i++) this.ray('c16', (i / m) * Math.PI * 2 - this.rot);
-        yield this.durSec + 4 * 0.03;
+        yield this.durSec + 4 * TICK;
         continue;
       }
       const P = W.player;
@@ -134,7 +134,7 @@ class Ray extends DataSpell {
     dot.setVisible(true).setDepth(DEPTH.projectile).setBlendMode(Phaser.BlendModes.NORMAL).setScale(PX * dotSc).setAlpha(1).clearTint().setTexture(R('Incinerate13_01'));
     const hl = (len / 2) * U, hw = (thick * sy / 2) * U;
     this.beams.fire({
-      x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: life + 4 * 0.03,
+      x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: life + 4 * TICK,
       tex: R('Incinerate36_03'), scaleX: 1, scaleY: sy, normal: true,
       hl, hw, cx: hl, pierce: 1e9, dmg: this.dmg, src: this.def.id,
       data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy, flick: 0 },
@@ -189,7 +189,7 @@ class Ray extends DataSpell {
     // затухание: коллайдер OFF, 4 шага alpha 1 − 0.2·i
     if (b.t >= d.life) {
       b.hl = 0;
-      const i = Math.floor((b.t - d.life) / 0.03) + 1;
+      const i = Math.floor((b.t - d.life) / TICK) + 1;
       b.img.setAlpha(Math.max(0, 1 - 0.2 * i)); d.dot.setAlpha(Math.max(0, 1 - 0.2 * i));
     }
     // корень объекта — у кружка; коллайдер сдвинут на половину длины вперёд

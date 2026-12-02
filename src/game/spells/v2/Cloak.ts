@@ -3,7 +3,7 @@ import { DEPTH } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { boxDamage, Co, PX, U } from './_orig';
+import { boxDamage, Co, PX, U, TICK } from './_orig';
 
 /** Play_GhostEffect_Com01 (слияние 40): смещения прыжков, ед. (сетка 3×4 без центра) */
 const HOPS: [number, number][] = [
@@ -164,7 +164,7 @@ class Cloak extends DataSpell {
     if (this.flash) {
       if (this.flashT >= 0) {
         this.flashT += dt;
-        const i = Math.floor(this.flashT / 0.03);
+        const i = Math.floor(this.flashT / TICK);
         if (i > 10) { this.flashT = -1; this.flash.setVisible(false); }
         else {
           const v = W.scene.cameras.main.worldView;

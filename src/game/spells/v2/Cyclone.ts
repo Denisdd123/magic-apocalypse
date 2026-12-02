@@ -1,16 +1,16 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { boxDamage, Co, OrigBullets, PX, U } from './_orig';
+import { boxDamage, Co, OrigBullets, PX, U, TICK } from './_orig';
 
 const DEG = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** UnitApply_ShootingRange (как у Огн. шара / Пули) */
 const RANGE = 23;
 /** тик анимации базы (AnimationA) и корутин 462/463 */
-const TA = 0.033, TC = 0.03;
+const TA = TICK, TC = TICK;
 /** UnitApply_TornadoDelay — пауза между вихрями Пустот */
 const VOID_DELAY = 0.35;
 /** приоритет цели: боссы/эпики ×0.5 */
@@ -64,7 +64,7 @@ export const CYCLONE_LOAD: [string, string][] = [...FA, ...FC, ...FB, ...FH, ...
 /** ElectricD_Animation: [кадр (-1 пусто), длительность, сдвиг +0.2 ед. на этом шаге] */
 const ELEC: [number, number, number][] = [[0, 0.03, 0], [1, 0.03, 1], [-1, 0.03, 0], [2, 0.06, 1], [3, 0.06, 1],
   [-1, 0.03, 0], [4, 0.06, 1], [5, 0.05, 1], [6, 0.04, 1], [7, 0.03, 1]];
-const ELEC_T = ELEC.map((_, i) => ELEC.slice(0, i).reduce((s, e) => s + e[1], 0));
+const ELEC_T = ELEC.map((_, i) => ELEC.slice(0, i).reduce((s, e) => s + unityWait(e[1]), 0));
 
 type Kind ='a' | 'c' | 'b' | 'orbit' | 'neutron' | 'typhoon' | 'super' | 'hole';
 

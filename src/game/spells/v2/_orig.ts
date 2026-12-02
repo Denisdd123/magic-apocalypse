@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, ORIG_U } from '../../../config';
+import { DEPTH, ORIG_U, unityWait } from '../../../config';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
 
@@ -13,7 +13,7 @@ import { W } from '../../World';
 /** 1 ед. оригинала в наших единицах (56.8) */
 export const U = ORIG_U;
 /** тик корутин WaitForSeconds(0.03) */
-export const TICK = 0.03;
+export const TICK = unityWait(0.03);
 const DEG = Math.PI / 180;
 /** 1 px спрайта оригинала (PPU 100) в наших единицах */
 export const PX = U / 100;
@@ -191,9 +191,9 @@ export class OrigBullets {
     b.alive = true; b.x = o.x; b.y = o.y; b.ang = o.ang; b.sp = o.sp ?? 0; b.t = 0; b.life = o.life ?? 1;
     b.moveAt = o.moveAt ?? 0; b.dmg = o.dmg ?? 0; b.pierce = o.pierce ?? 0; b.hitN = 0;
     b.hl = o.hl ?? 0; b.hw = o.hw ?? 0; b.cx = o.cx ?? 0; b.hits.clear();
-    b.alpha = o.alpha ?? null; b.smokeDt = o.smokeDt ?? 0; b.smokeT = b.smokeDt; b.smokeTint = o.smokeTint ?? 0xffffff;
+    b.alpha = o.alpha ?? null; b.smokeDt = unityWait(o.smokeDt ?? 0); b.smokeT = b.smokeDt; b.smokeTint = o.smokeTint ?? 0xffffff;
     b.src = o.src ?? ''; b.step = o.step; b.onHit = o.onHit; b.onEnd = o.onEnd; b.data = o.data;
-    b.frames = o.frames; b.frameDt = o.frameDt ?? 0.06;
+    b.frames = o.frames; b.frameDt = unityWait(o.frameDt ?? 0.06);
     b.smokeFrames = o.smokeFrames; b.smokeScale = o.smokeScale ?? PX; b.smokeT = o.smoke0 ?? b.smokeDt;
     b.img.setOrigin(0.5).setTexture(o.tex).setVisible(true).setAlpha(1).setPosition(b.x, b.y).setRotation(b.ang)
       .setScale(PX * o.scaleX, PX * (o.scaleY ?? o.scaleX))
@@ -293,7 +293,7 @@ export class Co {
       const r = this.g.next();
       if (r.done) { this.wait = Infinity; return; }
       if (r.value <= 0) { this.wait = 0; break; }
-      this.wait += r.value;
+      this.wait += unityWait(r.value);
     }
   }
 }

@@ -298,7 +298,7 @@ class Fireball extends DataSpell {
         last: 0.03,
         hook: (img, t, n) => {
           let k = 1;
-          for (let i = 0, steps = Math.min(26, Math.floor(t / 0.06)); i < steps; i++) k *= 1.03 - 0.001 * i;
+          for (let i = 0, steps = Math.min(26, Math.floor(t / (2 * TICK))); i < steps; i++) k *= 1.03 - 0.001 * i;
           img.setScale(s0 * k);
           if (n >= 2) img.setTint(GAS_TINT); else img.clearTint();
         },

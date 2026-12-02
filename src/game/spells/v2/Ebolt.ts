@@ -1,7 +1,7 @@
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { boxDamage, Co, OrigBullets, PX, U, type OBullet } from './_orig';
+import { boxDamage, Co, OrigBullets, PX, U, type OBullet, TICK } from './_orig';
 
 const DEG = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -12,7 +12,7 @@ const AIM = 220 * 0.2;
 /** DSpeed — пауза между пулями залпа */
 const DSPEED = 0.07;
 /** тик MovingA */
-const TK = 0.03;
+const TK = TICK;
 /** дочерний Sprite_EnergyBullet scale 0.6 */
 const CHILD = 0.6;
 const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);

@@ -4,7 +4,7 @@ import { SPELL_BY_ID } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { Co, PX, U } from './_orig';
+import { Co, PX, U, TICK } from './_orig';
 /** кадры лужи MeteorLand4A/B/C (полный холст 512 px, PPU 100); грузятся в GameScene.preload */
 export const LAVA_LOAD: [string, string][] = [
   ['lv_a', 'vfx/lava/orig/MeteorLand4A.png'],
@@ -141,8 +141,8 @@ class Lava extends DataSpell {
     if (p.t >= end + FADE) return false;
     // C56: качение v = 0.04 ед/тик, первый толчок ×1.5, −0.0005 за тик, мин 0.01
     if (p.kind === 'sun') {
-      while (p.acc + 0.03 <= p.t) {
-        p.acc += 0.03;
+      while (p.acc + TICK <= p.t) {
+        p.acc += TICK;
         p.x += Math.cos(p.ang) * p.v * U; p.y += Math.sin(p.ang) * p.v * U;
         p.v = p.acc < 0.031 ? 0.04 : Math.max(0.01, p.v - 0.0005);
       }

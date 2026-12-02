@@ -3,7 +3,7 @@ import { DEPTH } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { PX, U } from './_orig';
+import { PX, U, TICK } from './_orig';
 
 const DEG = Math.PI / 180;
 /** кольца оригинала: A = MagicCircle1↔2, B = MagicCircle4↔5 (смена 0.08 с), при слиянии 27 (ComID 1) A/B = 7↔8; холст 520², PPU 100, scale 0.85, альфа 0.706 */
@@ -73,8 +73,8 @@ class Mcircle extends DataSpell {
       s.tempAmp = this.amp;
       s.cdSpeedBonus = this.hasProp(524) ? 0.15 : 0;
       // Play_MagicCircleEffectA: A −1.5°, B +1.2° за 0.03 с (Unity, против часовой — «+»; на экране y вниз знак меняется)
-      this.rotA += (1.5 / 0.03) * dt;
-      this.rotB -= (1.2 / 0.03) * dt;
+      this.rotA += (1.5 / TICK) * dt;
+      this.rotB -= (1.2 / TICK) * dt;
       // Play_MagicCircleEffectB: кадры меняются каждые 0.08 с
       this.ft += dt;
       const f = Math.floor(this.ft / FRAME_DT) & 1;

@@ -1,7 +1,7 @@
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { boxDamage, Co, OrigBullets, PX, U, type OBullet } from './_orig';
+import { boxDamage, Co, OrigBullets, PX, U, type OBullet, TICK } from './_orig';
 
 const DEG = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -120,7 +120,7 @@ class Incinerate extends DataSpell {
     const fwd = (S * 0.125 + (c11 ? 0.25 : 0)) * U;
     const sx0 = (S * k.kx + k.px) * sz, sy0 = (S * k.ky + k.py) * sz;
     const ani = this.aniDelay, step = 6.2 * this.rangeK * 0.033 * U;
-    const life = c19 ? 0.33 : 6 * ani + 4 * 0.03;
+    const life = c19 ? 0.33 : 6 * ani + 4 * TICK;
     const dmg = this.dmg * pw;
     const pyro = this.hasProp(489) && !c11 && !c19 && !c55;
     this.clouds.fire({
@@ -135,8 +135,8 @@ class Incinerate extends DataSpell {
   /** Incinerate_Moving + Incinerate_Animation: тик 0.03 */
   private move(b: OBullet, k: Kind, ani: number, pyro: boolean, c55: boolean, power: number) {
     const d = b.data;
-    while (d.acc + 0.03 <= b.t) {
-      d.acc += 0.03; d.n++;
+    while (d.acc + TICK <= b.t) {
+      d.acc += TICK; d.n++;
       // после кадров 01..06 (6·ani) — кадр 07: скорость ×0.5, рост ×1.01; кадр 09 — коллайдер выкл.
       if (d.acc >= 6 * ani && d.up !== 1.01) { d.up = 1.01; d.v *= 0.5; }
       if (d.acc >= 6 * ani + 0.06) b.hl = 0;
@@ -147,7 +147,7 @@ class Incinerate extends DataSpell {
       b.img.setTint(rgb([k.c[0] - k.d[0] * d.n, k.c[1] - k.d[1] * d.n, k.c[2] - k.d[2] * d.n]));
       b.img.setAlpha(Math.max(0, 0.9 - 0.045 * d.n));
       // 489 Пироман: после кадра 4 и после кадра 7 — язык; 55: после кадра 5 и после кадра 9 — взрыв
-      if (pyro && ((d.booms === 0 && d.acc >= 4 * ani) || (d.booms === 1 && d.acc >= 6 * ani + 0.03))) {
+      if (pyro && ((d.booms === 0 && d.acc >= 4 * ani) || (d.booms === 1 && d.acc >= 6 * ani + TICK))) {
         d.booms++;
         const r = rnd(-0.2, 2.85);
         this.boom(b.x + (rnd(-1.5, 1.5) + Math.cos(b.ang) * r) * U, b.y + (rnd(-1.5, 1.5) + Math.sin(b.ang) * r) * U,
@@ -162,7 +162,7 @@ class Incinerate extends DataSpell {
       }
     }
     // Incinerate_Animation: 01..06 по BulletAniDeley, 07..10 по 0.03
-    const f = b.t < 6 * ani ? Math.floor(b.t / ani) : 6 + Math.min(3, Math.floor((b.t - 6 * ani) / 0.03));
+    const f = b.t < 6 * ani ? Math.floor(b.t / ani) : 6 + Math.min(3, Math.floor((b.t - 6 * ani) / TICK));
     b.img.setTexture(CLOUD[f]);
   }
 
@@ -172,7 +172,7 @@ class Incinerate extends DataSpell {
     if (life > 0) {
       W.fx.anim(x, y, EX50, 0.03, 0.06, 0.75 * PX, 0.75 * PX, {
         last: 0.03,
-        hook: (img, t) => { img.setTexture(EX50[t < 0.03 ? 0 : t < 0.06 ? 1 : Math.min(13, 2 + Math.floor((t - 0.06) / 0.06))]); },
+        hook: (img, t) => { img.setTexture(EX50[t < TICK ? 0 : t < 3 * TICK ? 1 : Math.min(13, 2 + Math.floor((t - 3 * TICK) / (2 * TICK)))]); },
       });
     }
     this.booms.push({ x, y, t: 0, at, half, dmg });

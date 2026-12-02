@@ -1,3 +1,4 @@
+import { unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import type Phaser from 'phaser';
 import { W } from '../../World';
@@ -151,7 +152,7 @@ class Thunder extends DataSpell {
     const sc = s * PX;
     W.fx.anim(x, y, EX58_FR, 0.03, 0.03, sc, sc, {
       hook: (img, t) => {
-        const n = Math.min(EX58_SEQ.length - 1, t < 0.03 ? 0 : 1 + Math.floor((t - 0.03) / 0.03));
+        const n = Math.min(EX58_SEQ.length - 1, t < TICK ? 0 : 1 + Math.floor((t - TICK) / TICK));
         img.setTint(0xffffd9).setAlpha(EX58_SEQ[n] < 0 ? 0 : 1);
       },
     });
@@ -173,8 +174,8 @@ class Thunder extends DataSpell {
       // сетка 0.01 с не нужна: паузы кратны 0.01 — разворачиваем в таблицу кадров по времени
       const keys: string[] = [], T: number[] = [];
       let t = 0;
-      for (const [f, w] of D_SEQ) { keys.push(f < 0 ? D_BOLT[0] : D_BOLT[f]); T.push(f < 0 ? -1 : t); t += w; }
-      const ends: number[] = []; t = 0; for (const [, w] of D_SEQ) { t += w; ends.push(t); }
+      for (const [f, w] of D_SEQ) { keys.push(f < 0 ? D_BOLT[0] : D_BOLT[f]); T.push(f < 0 ? -1 : t); t += unityWait(w); }
+      const ends: number[] = []; t = 0; for (const [, w] of D_SEQ) { t += unityWait(w); ends.push(t); }
       fx.anim(x, by, keys, 0.06, 0.06, sx, sy, {
         last: 0.12,
         hook: (img, tt) => {
