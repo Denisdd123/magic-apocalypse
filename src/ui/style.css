@@ -365,7 +365,7 @@ button:disabled { opacity: 0.38; }
 .modal.chest > .close { position: absolute; left: calc(50% + var(--u) * 252.5); top: calc(50% - var(--u) * 388.5); right: auto; width: calc(var(--u) * 65); height: calc(var(--u) * 65); padding: 0; background: none; border: none; font-size: calc(var(--u) * 45); color: var(--muted); } /* (285,356) 65x65 */
 
 /* синергии */
-.modal.synpop { background: rgba(4, 3, 4, 0.9); }
+.modal.synpop { background: rgba(4, 3, 4, 0.97); z-index: 50; }
 .synpop .syn { width: 100%; max-width: 380px; }
 .syn { background: var(--paper); border: 1px solid var(--edge); border-radius: 3px; padding: 12px; margin-bottom: 10px; }
 .syn.done { border-color: #8a8278; box-shadow: 0 0 12px rgba(236, 232, 224, 0.25); }

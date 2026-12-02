@@ -35,7 +35,7 @@ export function synergyHtml(syn: SynergyDef, highlight: string[] = []) {
     <div class="stext">${syn.text.map(esc).join('<br>')}</div><div class="parts">${parts}</div></div>`;
 }
 
-function synergyPopup(syn: SynergyDef, highlight: string[]) {
+export function synergyPopup(syn: SynergyDef, highlight: string[]) {
   const p = div('modal synpop', `<button class="close">✕</button>${synergyHtml(syn, highlight)}`);
   p.querySelector('.close')!.addEventListener('click', () => p.remove());
   p.addEventListener('click', (e) => { if (e.target === p) p.remove(); });
