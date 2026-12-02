@@ -222,6 +222,8 @@ export class Waves {
     this.clearOn = true; this.clearPhase = 'fill';
     this.clearCond = Math.min(10000, Math.max(1000, cond)); this.clearKills = 0; this.enforce = 0;
     this.spawnStopped = false; this.onlyBoss = false;
+    // Play_Time → Play_BossWaveEffect_Start: арена босса с центром на маге (снимается на конце зачистки — обелиск ставит свою)
+    W.zone.startArena(W.player.x, W.player.y, true);
   }
 
   private waveBlock(i: number) {
@@ -306,6 +308,7 @@ export class Waves {
       this.running = true; this.tickT = 0;
       W.time += 1;
       this.waveSerial++;
+      W.zone.endArena(); // Play_BossWaveEffect_End: ApplyBossGround_Size = 0, круг гаснет
       this.onClearEnd?.();
       if (this.victory) { this.victory = false; this.onVictory?.(); }
     }

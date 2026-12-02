@@ -10,8 +10,9 @@ import { W } from './World';
  * - Боссы: `Create_UnitEnemyBoss(ID, Num)` — Num точек по кругу R(10, 18) (у 44 — 9 / 10), пул 15, свободных ≥ 2.
  *   Вызывается дважды (Waves), зачистка закрывается на смерти Num-го (`ApplyBossNum`).
  * - Дроп по UnitID (Play_Unit_Death, и у эпиков, и у боссов): 41 — 6 больших сфер, 42–45 — плод Мирового Древа, 46 — 5 больших.
- * - Арена (`Play_BossLimitGround_Damage`) ставится вместе с обелиском (`CreateItem_Character(9|10|11)`) и снимается,
- *   когда обелиск подобран (Pickups.obelisk).
+ * - Арена (`Play_BossLimitGround_Damage`): 1) на старте волны-зачистки — `Play_Time` → `Play_BossWaveEffect_Start`
+ *   (@0x11f6f98): центр = маг, + багровая дымка WaveEffectGround; снимается в `Play_BossWaveEffect_End` (Waves.onClearEnd);
+ *   2) вместе с обелиском (`CreateItem_Character(9|10|11)`, без дымки) — снимается, когда обелиск подобран (Pickups.obelisk).
  */
 
 const U = ORIG_UNIT;
@@ -37,14 +38,14 @@ export class Zone {
   get timeFrozen() { return W.waves.timeFrozen; }
 
   /** Арена босса: ApplyBossGround_X/Y, стена √145, урон за √138 — 10 % макс. HP (или −1 заряд щита) раз в 0.8 с */
-  arena: { x: number; y: number; objs: Phaser.GameObjects.GameObject[]; haze: Phaser.GameObjects.Rectangle } | null = null;
+  arena: { x: number; y: number; objs: Phaser.GameObjects.GameObject[]; haze: Phaser.GameObjects.Rectangle; hazeOn: boolean } | null = null;
   private arenaHurtT = 0;
   /**
    * Вид (Play_BossWaveEffect_Start, visual.md §6.3): Vision01 ×5 с центром на маге, альфа 0.85, + 4 чёрных прямоугольника
    * (0,0,0,0.851) снаружи (внутренние края на ±5.12×5 ед. от центра); багровая дымка (0.5,0.1,0) альфа 0→0.1 за 1.05 с
    * (21 шаг по 0.005 каждые 0.05 с). Покраска пола зоны 2 (×#ff665c) здесь не делается — зона 2 не в 3.0.
    */
-  startArena(x: number, y: number) {
+  startArena(x: number, y: number, haze = false) {
     this.endArena();
     const sc = W.scene, hs = 5.12 * 5 * U, big = 400 * U, D = DEPTH.ground + 1;
     const img = sc.add.image(x, y, 'vision01').setDepth(D).setScale(5 * U / 100).setAlpha(0.85);
@@ -53,9 +54,9 @@ export class Zone {
       objs.push(sc.add.rectangle(cx, cy, w, h, 0x000000, 0.851).setDepth(D));
     rect(x - hs - big / 2, y, big, big * 2 + hs * 2); rect(x + hs + big / 2, y, big, big * 2 + hs * 2);
     rect(x, y - hs - big / 2, hs * 2, big); rect(x, y + hs + big / 2, hs * 2, big);
-    const haze = sc.add.rectangle(x, y, 10, 10, 0x7f1900, 0).setDepth(D);
-    objs.push(haze);
-    this.arena = { x, y, objs, haze }; this.hazeT = 0;
+    const hz = sc.add.rectangle(x, y, 10, 10, 0x7f1900, 0).setDepth(D);
+    objs.push(hz);
+    this.arena = { x, y, objs, haze: hz, hazeOn: haze }; this.hazeT = 0; this.arenaHurtT = 0;
   }
   private hazeT = 0;
   endArena() { this.arena?.objs.forEach((o) => o.destroy()); this.arena = null; }
@@ -98,7 +99,7 @@ export class Zone {
 
   update(dt: number) {
     const ar = this.arena;
-    if (ar) { // дымка: шаг 0.005 каждые 0.05 с до 0.1; покрывает кадр камеры
+    if (ar?.hazeOn) { // дымка: шаг 0.005 каждые 0.05 с до 0.1; покрывает кадр камеры
       this.hazeT += dt;
       const v = W.scene.cameras.main.worldView;
       ar.haze.setPosition(v.centerX, v.centerY).setSize(v.width + 4, v.height + 4).setFillStyle(0x7f1900, Math.min(20, Math.floor(this.hazeT / 0.05)) * 0.005);
