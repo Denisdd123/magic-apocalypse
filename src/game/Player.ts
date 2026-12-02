@@ -23,8 +23,6 @@ const HPBAR = { y: 38.2 * UIPX, w: 30 * UIPX, h: 5 * UIPX, back: 0x141428 };
 
 export class Player {
   x = 0; y = 0; r = PLAYER.radius;
-  /** Твёрдое тело мага для толкания с мобами (оригинал: BoxCollider 0.21×0.5 ед. → средняя полуширина ≈0.18 ед.) */
-  bodyR = 0.18 * ORIG_U;
   /** Толчок от мобов, накопленный за кадр (Enemies.update); применяется в move() с ограничением */
   pushX = 0; pushY = 0;
   hp = PLAYER.hp;

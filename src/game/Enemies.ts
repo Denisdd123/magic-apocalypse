@@ -57,6 +57,8 @@ export const ENEMY_TYPES: Record<string, EnemyType> = {
 
 export class Enemy {
   x = 0; y = 0; r = 10; alive = false;
+  /** полуширина/полувысота BoxCollider моба (px): касание мага — прямоугольники, как в оригинале */
+  hx = 8; hy = 10;
   hp = 1; maxHp = 1; dmg = 5; xp = 1;
   /** ед./с (для заклинаний, которые читают скорость) */
   speed = 30;
@@ -140,6 +142,8 @@ function orbKillsNeed() {
 }
 /** Unit_AttackDelay (@0x11c7328): 0.15 с */
 const ATTACK_DELAY = 0.15;
+/** Коллайдеры мага (C_BattleField «1000»/«1002», px): половины коробки урона 0.21×0.5 и стены 0.5×0.6; contact = 2 × DefaultContactOffset 0.01 */
+const BODY = { hitX: 0.105 * U, hitY: 0.25 * U, wallX: 0.25 * U, wallY: 0.3 * U, contact: 0.02 * U };
 
 export class Enemies {
   list: Enemy[] = [];
@@ -228,6 +232,8 @@ export class Enemies {
     e.unitSize = S;
     // хитбокс: BoxCollider 0.44×0.55 ед. (элитки 1.66, боссы/эпики 41–46 — 3×3) на объекте с масштабом S
     e.r = (bossId ? 1.5 : elite ? 0.83 : 0.25) * S * U;
+    e.hx = (bossId ? 1.5 : elite ? 0.83 : 0.22) * S * U;
+    e.hy = (bossId ? 1.5 : elite ? 0.83 : 0.275) * S * U;
     e.mass = boss ? 50 : elite ? 4 : 1;
     // расталкивание по видимому телу (решение Дениса 2026-11-27: картинки не налезают; коллайдер оригинала меньше)
     e.sr = Math.max(e.r, mobVisible(type.uid) * (ORIG_U / 100) * S * 0.44);
@@ -387,7 +393,6 @@ export class Enemies {
     g.clear();
     for (const e of this.list) if (e.alive) g.insert(e);
     const nb = this.nb;
-    const bodyR = P.bodyR;
 
     for (const e of this.list) {
       if (!e.alive) continue;
@@ -438,17 +443,26 @@ export class Enemies {
     for (const e of this.list) {
       if (!e.alive) continue;
       const boss = e.cat >= 3;
-      // касание мага: OnCollisionStay → Unit_Attack (раз в 0.15 с у каждого моба)
+      // касание мага (C_BattleField «1000»): все коллайдеры — BoxCollider без поворота (constraints 120).
+      // 1000 — тело с уроном 0.21×0.5 (OnCollisionStay → Unit_Attack, раз в 0.15 с у каждого моба);
+      // 1002 — неподвижная «стена» 0.5×0.6 вокруг (Rigidbody с замороженной позицией): мобы упираются в неё
+      // и бьют, только если шагом залезли внутрь 1000. Касание проверяется ДО выталкивания (как контакты шага физики).
       if (e.atkT > 0) e.atkT -= dt;
       const dx = P.x - e.x, dy = P.y - e.y;
-      const rr = e.r + bodyR, d2 = dx * dx + dy * dy;
-      if (!P.ghost && d2 < rr * rr) {
-        const pd = Math.sqrt(d2) || 0.01, over = rr - pd;
-        const wp = boss ? 1 : e.elite ? 0.8 : 0.5;
-        const nx = dx / pd, ny = dy / pd;
-        P.pushX += nx * over * wp; P.pushY += ny * over * wp;
-        e.x -= nx * over * (1 - wp); e.y -= ny * over * (1 - wp);
-        if (e.atkT <= 0) {
+      const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+      const bx = BODY.wallX + e.hx, by = BODY.wallY + e.hy;
+      if (!P.ghost && ax < bx && ay < by) {
+        const hit = ax < BODY.hitX + e.hx + BODY.contact && ay < BODY.hitY + e.hy + BODY.contact;
+        // мага двигает только тело 1000 (масса 1), если моб залез в него
+        const ox = BODY.hitX + e.hx - ax, oy = BODY.hitY + e.hy - ay;
+        if (ox > 0 && oy > 0) {
+          const wp = boss ? 1 : e.elite ? 0.8 : 0.5;
+          if (ox < oy) P.pushX += (dx < 0 ? -ox : ox) * wp; else P.pushY += (dy < 0 ? -oy : oy) * wp;
+        }
+        // стену 1002 не сдвинуть: моб выталкивается целиком по оси меньшего проникновения
+        if (bx - ax < by - ay) e.x -= dx < 0 ? -(bx - ax) : bx - ax;
+        else e.y -= dy < 0 ? -(by - ay) : by - ay;
+        if (hit && e.atkT <= 0) {
           e.atkT = ATTACK_DELAY;
           P.hitBy = e; // Щит: кто коснулся (Unit_AttackShield)
           P.hurt(e.dmg);
