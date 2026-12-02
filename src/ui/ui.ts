@@ -441,7 +441,7 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
   learn.disabled = true;
   options.forEach((a, i) => {
     const col = hex(a.tint);
-    const combos = /^\d+$/.test(a.id) ? combosForProp(Number(a.id)) : [];
+    const combos = /^\d+$/.test(a.id) ? combosForProp(Number(a.id)).filter((c) => BETA_MERGES.has(c.id)) : [];
     const opt = el('button', 'opt o' + i, `<img src="${icon(sp.def.icon, a.tint)}" alt=""><span>${esc(a.name)}</span>${comboChips(combos)}`);
     opt.style.setProperty('--c', col);
     opt.addEventListener('click', () => {
@@ -450,7 +450,11 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
       opt.classList.add('sel'); sel = a; learn.disabled = false;
       desc.style.setProperty('--c', col);
       desc.innerHTML = `<div class="title">${esc(a.name)}</div>${a.lines.map((l) => `<div class="line">${numHl(l)}</div>`).join('')}`
-        + (combos.length ? `<div class="cnames">Ведёт к слияниям: ${combos.map((c) => esc(c.name)).join(', ')}</div>` : '');
+        + combos.map((c) => {
+          // что ещё нужно для слияния: вторая половина; ✓ — свойство уже изучено
+          const o = c.base.prop === Number(a.id) ? c.donor : c.base;
+          return `<div class="cnames">${esc(c.name)} — ещё нужно: ${esc(SPELL_BY_ID[o.spell]?.ours ?? ABILITY[o.spell]?.name ?? '?')} «${esc(o.propName)}»${W.book.learn.includes(o.prop) ? ' ✓' : ''}</div>`;
+        }).join('');
     });
     tri.appendChild(opt);
   });
