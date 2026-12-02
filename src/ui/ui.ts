@@ -155,25 +155,18 @@ export class Hud {
     if (lv !== this.lastLvl) { this.lastLvl = lv; this.lvl.innerHTML = `<small>ур.</small>${lv}`; }
   }
 
-  /** Здоровье босса — тонкая тёмная полоса сверху (2.2: вместо черепа). null — убрать. */
+  /** Obj_MonsterClearBar: клякса с черепом, череп «сливается» сверху вниз (fill = осталось убить / надо). null — убрать. */
   boss(frac: number | null) {
     if (frac === null) { this.bossEl?.remove(); this.bossEl = null; this.timer.classList.remove('red'); return; }
-    if (!this.bossEl) {
-      this.bossEl = el('div', 'bossbar', '<div class="fg"></div>');
-      this.wrap.appendChild(this.bossEl);
-      this.timer.classList.add('red');
-    }
-    (this.bossEl.querySelector('.fg') as HTMLElement).style.width = `${(Math.max(0, frac) * 100).toFixed(1)}%`;
+    if (!this.bossEl) { this.bossEl = skullBar('clear'); this.wrap.appendChild(this.bossEl); this.timer.classList.add('red'); }
+    fillSkullBar(this.bossEl, frac, 54, 135);
   }
 
-  /** Obj_MerchantBar: заполняется 40 с до окна торговца. null — убрать. */
+  /** Obj_MerchantBar: клякса с розой, заполняется 40 с до окна торговца. null — убрать. */
   merchant(frac: number | null) {
     if (frac === null) { this.merchEl?.remove(); this.merchEl = null; return; }
-    if (!this.merchEl) {
-      this.merchEl = el('div', 'merchbar', '<span>Торговец</span><div><i></i></div>');
-      this.wrap.appendChild(this.merchEl);
-    }
-    (this.merchEl.querySelector('i') as HTMLElement).style.width = `${(frac * 100).toFixed(1)}%`;
+    if (!this.merchEl) { this.merchEl = skullBar('merch'); this.wrap.appendChild(this.merchEl); }
+    fillSkullBar(this.merchEl, frac, 68, 113);
   }
 
   /** Иконка перезарядки (Фаза и др.): frac 0 = готово, 1 = только что использовано */
@@ -209,6 +202,17 @@ export class Hud {
   }
 
   destroy() { this.wrap.remove(); }
+}
+
+/** Sheet_UIBar04 + значок 256×256 (Back / FrontB / FrontA), Image Filled Vertical снизу; цвета из сцены уже в webp */
+function skullBar(k: 'clear' | 'merch'): HTMLElement {
+  return el('div', `skullbar ${k}`, `<img src="art/ui/bar_${k}.webp"><img class="fb" src="art/ui/bar_${k}_b.webp"><img class="fa" src="art/ui/bar_${k}_a.webp">`);
+}
+/** FrontA.fill = f, FrontB.fill = f + 0.02; y0/h — рамка спрайта по вертикали в холсте 256 */
+function fillSkullBar(e: HTMLElement, f: number, y0: number, h: number) {
+  const cut = (v: number) => `inset(${((y0 + (1 - Math.max(0, Math.min(1, v))) * h) / 2.56).toFixed(2)}% 0 0 0)`;
+  (e.querySelector('.fa') as HTMLElement).style.clipPath = cut(f);
+  (e.querySelector('.fb') as HTMLElement).style.clipPath = cut(f + 0.02);
 }
 
 // ---------------- Джойстик ----------------
