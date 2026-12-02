@@ -23,12 +23,13 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
   const m = div('modal shop', `
     <button class="close">✕</button>
     <div class="wallet"><i></i><span></span></div>
-    <div class="hood">${icon('merchant') ? `<img src="${icon('merchant')}" alt="">` : ''}<div class="say">Товары за ману</div></div>
     <div class="sgrid"></div>
-    <div class="sinfo"><div class="hint">Выберите товар, который хотите купить</div></div>
+    <div class="sexpl">Выберите продукт, который хотите приобрести</div>
+    <div class="sinfo"></div>
     <button class="take buy" disabled>Купить</button>`);
   const grid = m.querySelector('.sgrid')!;
   const info = m.querySelector('.sinfo')!;
+  const expl = m.querySelector('.sexpl') as HTMLElement;
   const buy = m.querySelector('.buy') as HTMLButtonElement;
   const wallet = m.querySelector('.wallet span')!;
   let sel: ShopItem | null = null;
@@ -38,15 +39,19 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
   const render = () => {
     wallet.textContent = String(Math.floor(W.mana));
     grid.innerHTML = '';
-    for (const it of items) {
+    items.forEach((it, i) => {
       const c = div('scard' + (it.sold ? ' sold' : '') + (it === sel ? ' sel' : ''), `
         ${artIcon(it.a)}
-        <div class="price"><i></i>${it.price}</div>`);
+        <div class="price${W.mana < it.price ? ' no' : ''}"><img src="art/ui/price_mana.webp" alt="">${it.price}</div>`);
+      // Field_MerchantSheet (0,386) x.95: слоты x = ±247.5/±82.5, y = −160/−391
+      c.style.setProperty('--cx', String([-247.5, -82.5, 82.5, 247.5][i % 4] * 0.95));
+      c.style.setProperty('--cy', String(386 + (i < 4 ? -160 : -391) * 0.95));
       c.style.setProperty('--rc', RARITY[it.a.rarity].frame);
       c.style.setProperty('--rbg', RARITY[it.a.rarity].bg);
       c.addEventListener('click', () => {
         if (locked || it.sold) return;
         sel = it; render();
+        expl.style.display = 'none';
         info.innerHTML = `<div class="aname">${esc(it.a.name)}</div><div class="arar" style="color:${RARITY[it.a.rarity].color}">${RARITY[it.a.rarity].name}</div><div class="atext">${artifactText(it.a)}</div>
           <div class="synchips">${synergiesOf(it.a.id).map((s) => `<button class="chip" data-s="${s.id}" title="${esc(s.name)}">${artIcon(s, 'ci')}</button>`).join('')}</div>`;
         // комбинации (синергии), в которые входит товар; тап — состав
@@ -55,13 +60,13 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
         }));
       });
       grid.appendChild(c);
-    }
+    });
     buy.disabled = !sel || sel.sold || W.mana < sel.price;
   };
   buy.addEventListener('click', () => {
     if (!sel || sel.sold || W.mana < sel.price) return;
     onBuy(sel); sel.sold = true; sel = null;
-    info.innerHTML = '<div class="hint">Куплено!</div>';
+    info.innerHTML = ''; // BUY: спрятать Explain и Inf
     render();
   });
   m.querySelector('.close')!.addEventListener('click', () => { if (locked) return; clearModals(); onClose(); });

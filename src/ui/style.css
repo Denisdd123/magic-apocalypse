@@ -352,12 +352,12 @@ button:disabled { opacity: 0.38; }
 }
 .modal.chest .ccard.sel { transform: none; box-shadow: none; } /* выбранный: контур (1,1,1), фон .035 — общие правила .ccard.sel */
 .modal.chest .ccard .aic { width: calc(var(--u) * 153.8); height: calc(var(--u) * 178.6); font-size: calc(var(--u) * 80); } /* портрет 248x288 x .62 */
-.modal.chest .cinfo { position: absolute; inset: 0; min-height: 0; padding: 0; pointer-events: none; }
+.modal.chest .cinfo { position: absolute; inset: 0; min-height: 0; max-height: none; overflow: visible; padding: 0; margin: 0; pointer-events: none; }
 .modal.chest .cinfo > * { position: absolute; left: 50%; margin: 0; text-align: center; pointer-events: auto; }
 .modal.chest .cinfo .hint { width: calc(var(--u) * 680); margin-left: calc(var(--u) * -340); top: calc(50% + var(--u) * 60); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 23); color: #ffe1b9; } /* (0,-120) 680x120 size 23 (1,.882,.725) */
 .modal.chest .cinfo .aname { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% - var(--u) * 43); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 28); color: #ff9755; } /* (0,-17) 600x120 size 28 */
 .modal.chest .cinfo .arar { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 20); height: calc(var(--u) * 80); line-height: calc(var(--u) * 80); font-size: calc(var(--u) * 17); letter-spacing: 0; } /* (0,-60) 600x80 size 17 */
-.modal.chest .cinfo .atext { width: calc(var(--u) * 670); margin-left: calc(var(--u) * -335); top: calc(50% + var(--u) * 108); height: calc(var(--u) * 250); display: flex; flex-direction: column; justify-content: center; font-size: calc(var(--u) * 18); line-height: 1.3; color: #64ff55; } /* (0,-233) 670x250 size 18 */
+.modal.chest .cinfo .atext { width: calc(var(--u) * 670); margin-left: calc(var(--u) * -335); top: calc(50% + var(--u) * 108); height: calc(var(--u) * 250); display: flex; flex-direction: column; justify-content: flex-start; font-size: calc(var(--u) * 18); line-height: 1.7; color: #64ff55; } /* (0,-233) 670x250 size 18 */
 .modal.chest .cinfo .synchips { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 246); margin-top: 0; gap: calc(var(--u) * 12); align-items: center; } /* (0,-275) .85 */
 .modal.chest .chip { width: calc(var(--u) * 58); height: calc(var(--u) * 58); padding: calc(var(--u) * 6); }
 .modal.chest > .take { position: absolute; left: 50%; margin: 0 0 0 calc(var(--u) * -150); width: calc(var(--u) * 300); height: calc(var(--u) * 80); padding: 0; font-size: calc(var(--u) * 32); top: calc(50% + var(--u) * 400); }
@@ -389,26 +389,27 @@ button:disabled { opacity: 0.38; }
 .artrow .atext { font-size: 12.5px; }
 
 /* ---------- Торговец ---------- */
-.modal.shop { background: radial-gradient(ellipse at 50% 0%, rgba(62, 6, 12, 0.92), rgba(3, 2, 3, 0.99) 70%); justify-content: center; }
-.modal.shop > * { width: 100%; max-width: 400px; }
-.shop .wallet { position: absolute; left: calc(16px + var(--safe-left)); top: calc(var(--safe-top) + 18px); width: auto; display: flex; gap: 8px; align-items: center; color: var(--mana); font-size: 16px; }
-.shop .wallet i, .scard .price i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #c9f6ff; box-shadow: 0 0 6px 2px #2fc8ff; }
-.shop .hood { height: 96px; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
-.shop .hood img { height: 100%; filter: drop-shadow(0 0 14px rgba(200, 20, 30, 0.5)); }
-.shop .hood .say { font-family: var(--font); font-size: 17px; color: #d9cfc6; }
-.sgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 6px; }
-.scard {
-  position: relative; aspect-ratio: 0.8; border: 2px solid var(--rc, #888); background: linear-gradient(#0e0c0d, #040304);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9);
-}
-.scard .aic { width: 70%; aspect-ratio: 1; font-size: 32px; }
-.scard.sel { box-shadow: 0 0 14px rgba(255, 80, 80, 0.6); transform: translateY(-3px); }
-.scard.sold { opacity: 0.3; }
-.scard .price { font-size: 12px; color: var(--mana); display: flex; gap: 5px; align-items: center; }
+/* Торговец — Canvas_Merchant (ui.md §6, сцена 2026-12-02): 1 u = 1 px холста 720x1280, центр холста = центр экрана.
+   Слот: Field_MerchantSheet (0,386) x.95, слоты (±247.5/±82.5, −160/−391) x.8 → карточка 206x281 x.76 */
+.modal.shop { display: block; padding: 0; background: #000 url("/art/ui/merchant_bg.webp") center / calc(var(--u) * 720) calc(var(--u) * 1280) no-repeat; } /* Img_Merchantground = MerchantGroundA */
+.shop .wallet { position: absolute; left: calc(50% - var(--u) * 340); top: calc(50% - var(--u) * 600); height: calc(var(--u) * 40); display: flex; gap: calc(var(--u) * 12); align-items: center; color: #40e8ff; font-family: var(--num); font-size: calc(var(--u) * 34); } /* Obj_Money (−262,580) x1.15, size 30 (.25,.911,1) */
+.shop .wallet i { display: inline-block; width: calc(var(--u) * 26); height: calc(var(--u) * 26); border-radius: 50%; background: #00e1ff; }
+.modal.shop > .close { position: absolute; left: calc(50% + var(--u) * 269.25); top: calc(50% - var(--u) * 615.75); right: auto; width: calc(var(--u) * 71.5); height: calc(var(--u) * 71.5); padding: 0; border: none; font-size: 0; background: url("/art/ui/exit_black.webp") center / 100% 100% no-repeat; } /* UI_Exit_Black (305,580) 65x65 x1.1 */
+.sgrid { position: absolute; inset: 0; pointer-events: none; }
+.scard { position: absolute; width: calc(var(--u) * 156.56); height: calc(var(--u) * 213.56); left: calc(50% + var(--u) * var(--cx) - var(--u) * 78.28); top: calc(50% - var(--u) * var(--cy) - var(--u) * 106.78); pointer-events: auto; cursor: pointer; }
+.scard .aic { position: absolute; left: calc(var(--u) * 23.63); top: calc(var(--u) * 18.2); width: calc(var(--u) * 109.3); height: calc(var(--u) * 126.96); font-size: calc(var(--u) * 60); } /* портрет (0,33) 248x288 x.58 */
+.scard .price { position: absolute; left: calc(var(--u) * 36.1); top: calc(var(--u) * 163.8); height: calc(var(--u) * 30.4); display: flex; align-items: center; gap: calc(var(--u) * 8); font-family: var(--num); font-size: calc(var(--u) * 20.5); color: #00e1ff; } /* Img_Price (−38,−95) 35, Text_Price (40,−95) size 27 */
+.scard .price img { width: calc(var(--u) * 26.6); height: calc(var(--u) * 26.6); }
 .scard .price.no { color: #ff6a6a; }
-.scard .disc { position: absolute; left: -6px; top: -8px; background: #c4101c; color: #fff; font-size: 10px; padding: 2px 4px; border-radius: 2px; }
-.sinfo { min-height: 130px; text-align: center; padding: 18px 10px 6px; }
-.sinfo .hint { color: #bdb5a8; margin-top: 20px; }
+.shop .sexpl { position: absolute; left: 0; right: 0; top: calc(50% + var(--u) * 210); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); text-align: center; font-size: calc(var(--u) * 24); color: #ffe1b9; } /* Text_MerchantExplain (0,−270) size 24 */
+.shop .sinfo { position: absolute; inset: 0; pointer-events: none; }
+.shop .sinfo > * { position: absolute; left: 50%; margin: 0; text-align: center; pointer-events: auto; }
+.shop .sinfo .aname { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 95); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 28); color: #ff9755; } /* Inf (0,−203) + Name (0,48) */
+.shop .sinfo .arar { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 158); height: calc(var(--u) * 80); line-height: calc(var(--u) * 80); font-size: calc(var(--u) * 17); } /* Grade (0,5) */
+.shop .sinfo .atext { width: calc(var(--u) * 650); margin-left: calc(var(--u) * -325); top: calc(50% + var(--u) * 246); height: calc(var(--u) * 250); display: flex; flex-direction: column; justify-content: flex-start; font-size: calc(var(--u) * 18); line-height: 1.7; color: #64ff55; } /* Effect (0,−168) 650x250 */
+.shop .sinfo .synchips { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 384); margin-top: 0; gap: calc(var(--u) * 12); align-items: center; } /* Synergy (0,−210) x.9 */
+.shop .chip { width: calc(var(--u) * 58); height: calc(var(--u) * 58); padding: calc(var(--u) * 6); }
+.modal.shop > .take { position: absolute; left: 50%; margin: 0 0 0 calc(var(--u) * -150); width: calc(var(--u) * 300); height: calc(var(--u) * 80); padding: 0; font-size: calc(var(--u) * 38); top: calc(50% + var(--u) * 490); } /* BUY (0,−530) 300x80 size 38 */
 
 /* ---------- Очарование ---------- */
 .modal.enhance { background: radial-gradient(ellipse at 50% 35%, rgba(28, 22, 12, 0.96), rgba(3, 3, 2, 0.99) 75%); justify-content: center; }
@@ -479,12 +480,16 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .refund:disabled { opacity: 0.5; }
 
 /* 3.0, партия 4: сундук и торговец */
-.scard, .ccard { background: var(--rbg, #040304); }
-.scard.sel, .ccard.sel { border-color: #fff; background: #090909; }
-.scard.sold { visibility: hidden; }
-.scard .price { color: #00e1ff; }
+/* Рамка карточки = Sheet_Artifact (белый «рваный» прямоугольник) дважды: контур чуть больше (210x285 / 200x260) цветом редкости, сверху фон (206x281 / 196x256) */
+.scard, .ccard { border: none !important; background: none !important; box-shadow: none !important; isolation: isolate; }
+.scard::before, .ccard::before, .scard::after, .ccard::after { content: ""; position: absolute; z-index: -1; pointer-events: none;
+  -webkit-mask: url("/art/ui/card_frame.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/card_frame.webp") 0 0 / 100% 100% no-repeat; }
+.scard::before, .ccard::before { inset: calc(var(--u) * -1.6); background: var(--rc, #7d7d7d); }
+.scard::after, .ccard::after { inset: 0; background: var(--rbg, #080808); }
+.scard.sel::before, .ccard.sel::before { background: #fff; } /* выбранный: контур (1,1,1), фон .035 */
+.scard.sel::after, .ccard.sel::after { background: #090909; }
+.scard.sold { visibility: hidden; } /* слот.SetActive(false) */
 .take.reroll span { color: #ff8732; }
-.modal.shop > .close { width: auto; max-width: none; }
 
 /* Связь: список заклинаний (по центру окна) */
 .bondhint { position: relative; margin: 240px auto 0; text-align: center; color: #f0e6d6; }
