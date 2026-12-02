@@ -129,6 +129,14 @@ const SOLVER_ITERATIONS = 6;
 const PACK = 0.6;
 /** UnitApply_HpMax_Bonus боссов/эпиков по UnitID (Start_Unit, switch по ID @0x1096df4…; 41 — 300000 при AreaChangeNum < 1) */
 const BOSS_HP_BONUS: Record<number, number> = { 41: 3000000, 42: 5000000, 43: 12000000, 44: 3000000, 45: 3000000, 46: 3000000 };
+/** Размер BoxCollider по UnitID (Start_Unit, C_Battle_EnemyUnit.c:7342–8622); 35–38 ещё center y −0.1 (не перенесено) */
+const UNIT_BOX: Record<number, [number, number]> = {
+  1: [0.3, 0.3], 6: [0.45, 0.45], 7: [0.45, 0.45], 8: [0.3, 0.3], 11: [0.65, 0.65], 12: [0.6, 0.6], 13: [0.75, 0.75], 14: [0.75, 0.75],
+  16: [0.8, 0.8], 17: [0.85, 0.85], 18: [0.85, 0.85], 19: [0.9, 0.9], 21: [1.2, 1.2], 22: [1.3, 1.3], 23: [1.3, 1.3], 24: [0.8, 0.8],
+  26: [1.3, 1.3], 27: [1.35, 1.35], 28: [1.35, 1.35], 29: [1.5, 1.5], 31: [0.33, 0.33], 32: [0.65, 0.65], 33: [1.3, 1.3], 34: [0.9, 0.9],
+  35: [0.45, 0.7], 36: [0.45, 0.7], 37: [0.45, 0.7], 38: [0.45, 0.7], 39: [0.5, 1], 40: [0.5, 1.1],
+  41: [3, 3], 42: [3, 3], 43: [3, 3], 44: [1.5, 3], 45: [2, 2], 46: [1.85, 1.85],
+};
 /** Контур элиток: LineColor красной #f20d1f, UP #8c40f2 */
 const ELITE_LINE = [0, 0xf20d1f, 0x8c40f2];
 /** Полоска HP эпика/босса: Front (1, .118, .078), Back (.118, 0, 0), y −2.7 ед. */
@@ -231,10 +239,12 @@ export class Enemies {
     // размер: Math.Round(유닛크기 × (100 + SizeU + BossWave_Size)%) × 0.01
     const S = Math.round(st.size * kSize * (100 + Wv.sizeU * kSizeU + Wv.bossSize) * 0.01) * 0.01;
     e.unitSize = S;
-    // хитбокс: BoxCollider 0.44×0.55 ед. (элитки 1.66, боссы/эпики 41–46 — 3×3) на объекте с масштабом S
-    e.r = (bossId ? 1.5 : elite ? 0.83 : 0.25) * S * U;
-    e.hx = (bossId ? 1.5 : elite ? 0.83 : 0.22) * S * U;
-    e.hy = (bossId ? 1.5 : elite ? 0.83 : 0.275) * S * U;
+    // хитбокс: Start_Unit ставит BoxCollider_ObjUnit по UnitID (C_Battle_EnemyUnit.c:7342–8622) — и обычным, и элиткам;
+    // без кейса остаётся префаб: обычный 0.44×0.55, элитка 1.66×1.66 (C_BattleField). Объект масштабирован на S
+    const box = UNIT_BOX[type.uid] ?? (elite ? [1.66, 1.66] : [0.44, 0.55]);
+    e.hx = box[0] * 0.5 * S * U;
+    e.hy = box[1] * 0.5 * S * U;
+    e.r = Math.max(e.hx, e.hy);
     e.mass = boss ? 50 : elite ? 4 : 1;
     e.xp = st.mana;
     e.kx = e.ky = 0; e.flashT = 0; e.freezeT = 0; e.slowT = 0; e.slowK = 0; e.atkT = 0;
