@@ -161,9 +161,10 @@ class Fireball extends DataSpell {
       // шар — нарисованные кадры Bullet6 (холст 340×224, «гладкий»), localScale (0.5, 0.45)·Size, 3 кадра по 0.06 с
       // газ (кейс 52): Bullet52_01, localScale 1.4·Size, дымок BulletSmoke52 каждые 0.06 с (Play_BulletSmoke)
       ...(gas
-        ? { tex: B52, scaleX: 1.4 * S / 4, normal: true, smokeDt: 0.06, smokeFrames: SM52, smokeScale: PX / 4 }
-        : { tex: BALL[0], frames: BALL, frameDt: 0.06, scaleX: 0.5 * S, scaleY: 0.45 * S, normal: true }),
-      hl: (gas ? 10 : 0.1375 * U / PX) * PX * S, hw: (gas ? 4 : 0.153 * U / PX) * PX * S,
+        ? { tex: B52, scaleX: 1.4 * area / 4, normal: true, smokeDt: 0.06, smokeFrames: SM52, smokeScale: PX / 4 }
+        : { tex: BALL[0], frames: BALL, frameDt: 0.06, scaleX: 0.5 * area, scaleY: 0.45 * area, normal: true }),
+      // BulletSize = Size × power (Bullet_Create кейс 6): у «Большого взрыва» крупнее и снаряд, и хитбокс
+      hl: (gas ? 10 : 0.1375 * U / PX) * PX * area, hw: (gas ? 4 : 0.153 * U / PX) * PX * area,
       pierce: this.pierce, dmg, src: this.def.id, alpha: (b) => 2.4 - b.t,
       onHit: (b, e) => { this.directHit(e, b.dmg); this.explode(b.x, b.y, b.dmg, area); return true; },
     });
