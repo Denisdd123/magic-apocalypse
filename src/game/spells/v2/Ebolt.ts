@@ -7,6 +7,8 @@ const DEG = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** UnitApply_ShootingRange */
 const RANGE = 23;
+/** AccuracyAim из Bullet_Create (кейсы 16/36/66: 220, VA 0x1039558) → угол ±220·0.2 = ±44° */
+const AIM = 220 * 0.2;
 /** DSpeed — пауза между пулями залпа */
 const DSPEED = 0.07;
 /** тик MovingA */
@@ -30,7 +32,7 @@ const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare
 
 /**
  * #16 Энергетическая пуля — 1:1 по коду оригинала (docs/orig/spells/ebolt.md, карточка tasks/ebolt.md):
- * Play_EnergyBullet: цель — ближайший (|dx|+|dy|)·приоритет ≤ 23 ед. (иначе wait 0.1); залп FireNum пуль в ОДНУ цель
+ * Play_EnergyBullet: цель — ближайший (|dx|+|dy|)·приоритет ≤ 23 ед. (иначе wait 0.1); залп FireNum пуль на ОДНУ цель веером ±44° (AccuracyAim 220)
  * через 0.07 с, затем wait(PSpeed 3.3 с).
  * Пуля (ID 16): старт 9.17 ед/с (521 px/с), за тик 0.03 шаг Speed·ratio·0.025, ratio ×0.905; первые 3 тика без коллайдера;
  * летит Time·Random(0.8, 1.1), затем 4 тика затухания; хитбокс 1.45 × Size·0.575·0.6 ≈ 28 px, спрайт ≈ 50 px; пробой 999, каждого врага раз.
@@ -99,7 +101,7 @@ class Ebolt extends DataSpell {
       const tgt = best;
       const mode: Mode = this.hasCombo(9) ? 'c9' : this.hasProp(498) ? 'spark' : this.hasProp(497) ? 'back' : 'a';
       for (let i = 0; i < n; i++) {
-        const a = Math.atan2(tgt.y - W.player.y, tgt.x - W.player.x) + (mode === 'c9' ? rnd(-100, 100) * DEG : 0);
+        const a = Math.atan2(tgt.y - W.player.y, tgt.x - W.player.x) + (mode === 'c9' ? rnd(-100, 100) : rnd(-AIM, AIM)) * DEG;
         this.fire(mode, a);
         yield DSPEED;
       }
