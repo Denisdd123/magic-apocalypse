@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
-import type { Choice, LevelScreen } from '../game/SpellBook';
+import { BETA_MERGES, type Choice, type LevelScreen } from '../game/SpellBook';
 import type { AttrDef, Spell } from '../game/spells/Spell';
 import { W } from '../game/World';
 import { ART } from '../data/art';
-import { combosForProp, type ComboData } from '../data/spells_data';
+import { ABILITY } from '../data/orig';
+import { COMBOS, SPELL_BY_ID, combosForProp, type ComboData } from '../data/spells_data';
 
 // Интерфейс поверх игры — обычный HTML: чёткий текст на любом экране и простая вёрстка.
 // Стиль 2.0 — Dark Fantasy: почти чёрные плашки с рваным краем, кистевые иконки, тусклое золото и багрянец.
@@ -331,6 +332,12 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
     if (scr.choices.length >= 4) mb.style.setProperty('--my', '500'); // 4 карточки: кнопка в (280,500)
     mb.addEventListener('click', () => { if (locked) return; showMerge(scr.merges, (c) => { m.remove(); onMerge(c); }, () => root().appendChild(m)); m.remove(); });
     m.appendChild(mb);
+  } else {
+    // Button_MagicComShow_IN (280, 400) → «Список комбинаций»; кнопка слияния встаёт на то же место поверх неё
+    const lb = el('button', 'mergebtn list', 'Комби-<br>нации');
+    lb.style.setProperty('--my', '500'); // в (280,400) кнопка закрывает наш заголовок — всегда (280,500), как при 4 карточках
+    lb.addEventListener('click', () => { if (locked) return; showComboList(() => root().appendChild(m)); m.remove(); });
+    m.appendChild(lb);
   }
   const cards = el('div', 'cards');
   scr.choices.forEach((c, i) => {
@@ -348,6 +355,36 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
   rb.style.setProperty('--ry', String(refundY));
   rb.addEventListener('click', () => { if (locked || !scr.refundOn) return; m.remove(); onRefund(); });
   m.appendChild(rb);
+  root().appendChild(m);
+}
+
+/** Field_MagicComShow (ui.md §4): все слияния беты одним списком; под каждым — нужные заклинания и свойства */
+function showComboList(onBack: () => void) {
+  const m = el('div', 'modal levelup combolist');
+  m.appendChild(el('h2', '', 'Комбинация заклинаний'));
+  m.appendChild(el('p', '', 'Если выучить необходимые заклинания, то на 25, 50, 75 уровнях будет даваться некоторое число комбинаций.'));
+  const list = el('div', 'clist');
+  const side = (s: ComboData['base']) => `<div>${esc(SPELL_BY_ID[s.spell]?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}</small></div>`;
+  for (const c of COMBOS.filter((c) => BETA_MERGES.has(c.id))) {
+    const src = icon(comboIconKey(c));
+    const card = el('button', 'citem', `${src ? `<img src="${src}" alt="">` : ''}<b>${esc(c.name)}</b>${side(c.base)}<em>+</em>${side(c.donor)}`);
+    card.addEventListener('click', () => showComboDetail(c));
+    list.appendChild(card);
+  }
+  const back = el('button', 'learn', 'Назад');
+  back.addEventListener('click', () => { m.remove(); onBack(); });
+  m.append(list, back);
+  root().appendChild(m);
+}
+
+/** Field_MagicComDetail: описание комбинации; тап — закрыть */
+function showComboDetail(c: ComboData) {
+  const m = el('div', 'modal levelup combos detail');
+  const [pair, ...lines] = W.book.comboChoice(c).lines, src = icon(comboIconKey(c));
+  const cards = el('div', 'cinfo', `${src ? `<img src="${src}" alt="">` : ''}<b>${esc(c.name)}</b><em>${esc(pair)}</em>${lines.map((l) => `<div>${numHl(l)}</div>`).join('')}`);
+  const back = el('button', 'learn', 'Назад');
+  back.addEventListener('click', () => m.remove());
+  m.append(cards, back);
   root().appendChild(m);
 }
 

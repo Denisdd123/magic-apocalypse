@@ -443,6 +443,22 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 /* 3.0 партия 2: кнопка «Слияние» (Button_MagicCom_IN, мигает) и экран выбора слияния */
 /* Button_MagicCom_IN (280,400) 140x140 (при 4 карточках y 500); в ui.md §2 мигание не описано - статичная */
 .mergebtn { position: absolute; left: calc(50% + var(--u) * 210); top: calc(50% - var(--u) * var(--my, 400) - var(--u) * 70); width: calc(var(--u) * 140); height: calc(var(--u) * 140); padding: 0; font-size: calc(var(--u) * 24); color: #efe4ff; background: #120c1a; border: 1px solid rgba(180, 140, 255, 0.6); border-radius: 0; }
+/* Button_MagicComShow_IN и Field_MagicComShow (ui.md §4) */
+.mergebtn.list { color: #ff8aaa; border-color: rgba(255, 85, 135, 0.6); font-size: calc(var(--u) * 26); }
+.modal.levelup.combolist { display: flex; flex-direction: column; align-items: center; background: #000; padding: calc(var(--safe-top) + 14px) 10px calc(var(--safe-bottom) + 12px); box-sizing: border-box; }
+.combolist h2 { margin: 0; font-size: 21px; font-weight: 500; color: #ff5587; }
+.combolist p { margin: 6px 12px 10px; font-size: 11px; text-align: center; color: #ff8aaa; }
+.clist { flex: 1; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+.citem { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; background: #07050a; border: 1px solid #241e20; border-radius: 0; color: #fff; font-size: 12px; }
+.citem img { width: 84px; height: 84px; object-fit: contain; }
+.citem b { font-weight: 500; font-size: 13px; color: #ff8aaa; margin-bottom: 3px; }
+.citem small { display: block; font-size: 11px; color: #eb96ff; }
+.citem em { font-style: normal; color: #eb96ff; line-height: 1; }
+.combolist .learn { margin-top: 10px; width: 160px; height: 44px; flex: none; font-size: 18px; }
+.cinfo { display: flex; flex-direction: column; align-items: center; gap: 6px; max-height: 75%; overflow-y: auto; touch-action: pan-y; padding: 0 18px; margin-bottom: 16px; text-align: center; color: #fff; font-size: 14px; }
+.cinfo img { width: 150px; height: 150px; object-fit: contain; flex: none; }
+.cinfo b { font-weight: 500; font-size: 20px; color: #ff8aaa; }
+.cinfo em { font-style: normal; color: #eb96ff; margin-bottom: 6px; }
 /* Canvas_MagicCom (ui.md §4): фон чёрный α1, заголовок (0,510) size 45 (1,.333,.529), крестик (300,575) 65x65 */
 .modal.levelup.combos { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; }
 .combos h1 { top: calc(50% - var(--u) * 560); height: calc(var(--u) * 100); line-height: calc(var(--u) * 100); font-size: calc(var(--u) * 45); color: #ff5587; }

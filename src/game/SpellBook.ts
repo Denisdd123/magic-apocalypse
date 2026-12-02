@@ -90,7 +90,7 @@ const randInt = (a: number, b: number) => a + Math.floor(Math.random() * (b - a)
 /** Слияния 26–28 в оригинале закрыты до зоны 4 (Game_AreaMaxNum ≤ 3) — решение Дениса 2026-11-26: в 3.0 открыты всегда. 60 не делаем. */
 
 /** Демо 3.0 beta (решение Дениса 2026-11-26): игроку предлагаются только эти слияния, остальные включим позже */
-const BETA_MERGES = new Set([2, 8, 18, 26, 28, 33, 35, 37, 40, 42, 43, 50, 53, 54, 62]);
+export const BETA_MERGES = new Set([2, 8, 18, 26, 28, 33, 35, 37, 40, 42, 43, 50, 53, 54, 62]);
 
 export class SpellBook {
   spells = new Map<string, Spell>();
@@ -400,7 +400,7 @@ export class SpellBook {
 
   /** карточка слияния для показа */
   comboChoice(c: ComboData): Choice {
-    const nm = (id: number) => SPELL_BY_ID[id]?.ours ?? PASSIVES.find((p) => p.id === 'p' + id)?.name ?? '?';
+    const nm = (id: number) => SPELL_BY_ID[id]?.ours ?? PASSIVES.find((p) => p.id === 'p' + id)?.name ?? ABILITY[id]?.name ?? '?';
     const num = String(c.id).padStart(2, '0');
     return {
       kind: 'combo', id: 'combo' + c.id, oid: 10000 + c.id, icon: 'combo_' + num + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''),
