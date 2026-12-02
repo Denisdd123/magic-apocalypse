@@ -73,7 +73,6 @@ export class Enemy {
   flashCrit = false;
   freezeT = 0; slowT = 0; slowK = 0;
   /** радиус расталкивания */
-  sr = 0;
   frame = 0; frames = 3;
   /** масштаб юнита UnitApply_UnitSize */
   unitSize = 1;
@@ -126,6 +125,8 @@ const FLASH = { amount: 0.6, t: 0.125, hit: 0xffffff, crit: 0xff0000, freeze: 0x
 const POOL_SPECIAL = 80;
 /** проходов решателя столкновений за кадр (PhysX оригинала) */
 const SOLVER_ITERATIONS = 6;
+/** Доля суммы полуразмеров, ближе которой мобы не сходятся. НЕ из кода: замер по видео оригинала (research/screens/2_moby) */
+const PACK = 0.6;
 /** UnitApply_HpMax_Bonus боссов/эпиков по UnitID (Start_Unit, switch по ID @0x1096df4…; 41 — 300000 при AreaChangeNum < 1) */
 const BOSS_HP_BONUS: Record<number, number> = { 41: 3000000, 42: 5000000, 43: 12000000, 44: 3000000, 45: 3000000, 46: 3000000 };
 /** Контур элиток: LineColor красной #f20d1f, UP #8c40f2 */
@@ -235,8 +236,6 @@ export class Enemies {
     e.hx = (bossId ? 1.5 : elite ? 0.83 : 0.22) * S * U;
     e.hy = (bossId ? 1.5 : elite ? 0.83 : 0.275) * S * U;
     e.mass = boss ? 50 : elite ? 4 : 1;
-    // расталкивание по видимому телу (решение Дениса 2026-11-27: картинки не налезают; коллайдер оригинала меньше)
-    e.sr = Math.max(e.r, mobVisible(type.uid) * (ORIG_U / 100) * S * 0.44);
     e.xp = st.mana;
     e.kx = e.ky = 0; e.flashT = 0; e.freezeT = 0; e.slowT = 0; e.slowK = 0; e.atkT = 0;
     e.stunT = 0;
@@ -489,9 +488,9 @@ export class Enemies {
   }
 
   /**
-   * Расталкивание: в оригинале у мобов твёрдые коллайдеры (Rigidbody mass 1, все слои сталкиваются),
-   * PhysX решает пересечения за 6 проходов (DynamicsManager m_DefaultSolverIterations). Один мягкий проход
-   * не удерживает толпу — мобы слипались в один круг.
+   * Расталкивание: в оригинале у мобов BoxCollider 0.44×0.55·S без поворота (Rigidbody mass 1, drag 1000), но движение —
+   * переносом transform, поэтому физика мягкая и в толпе тела заметно перекрываются (около половины, видно на видео).
+   * Выталкивание по оси меньшего проникновения коробок, сжатых в PACK раз.
    */
   private separate() {
     const g = this.grid, nb = this.nb;
@@ -500,18 +499,17 @@ export class Enemies {
     for (let it = 0; it < SOLVER_ITERATIONS; it++) {
       for (const e of this.list) {
         if (!e.alive) continue;
-        const n = g.near(e.x, e.y, e.sr * 2, nb, 32);
+        const n = g.near(e.x, e.y, (e.hx + e.hy) * 2, nb, 32);
         for (let i = 0; i < n; i++) {
           const o = nb[i];
           if (o === e) continue;
-          let ox = e.x - o.x, oy = e.y - o.y;
-          let od2 = ox * ox + oy * oy;
-          if (od2 < 0.0001) { ox = Math.cos(e.id); oy = Math.sin(e.id); od2 = 1; }
-          const od = Math.sqrt(od2), over = e.sr + o.sr - od;
-          if (over <= 0) continue;
-          const k = over / od, we = o.mass / (e.mass + o.mass), wo = 1 - we;
-          e.x += ox * k * we; e.y += oy * k * we;
-          o.x -= ox * k * wo; o.y -= oy * k * wo;
+          let dx = e.x - o.x; const dy = e.y - o.y;
+          if (dx === 0 && dy === 0) dx = e.id > o.id ? 0.01 : -0.01;
+          const px = (e.hx + o.hx) * PACK - Math.abs(dx), py = (e.hy + o.hy) * PACK - Math.abs(dy);
+          if (px <= 0 || py <= 0) continue;
+          const we = o.mass / (e.mass + o.mass), wo = 1 - we;
+          if (px < py) { const k = dx < 0 ? -px : px; e.x += k * we; o.x -= k * wo; }
+          else { const k = dy < 0 ? -py : py; e.y += k * we; o.y -= k * wo; }
         }
       }
     }
