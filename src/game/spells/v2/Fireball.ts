@@ -279,7 +279,17 @@ class Fireball extends DataSpell {
       const oy = -(BD_Y[(cell / 3) | 0] + (Math.random() * 0.4 - 0.2)) * U;
       const half = (2.35 * 0.4 * S / 2) * U;
       this.addBoom(W.player.x + ox, W.player.y + oy, this.dmg * S, half, [0, 0.165, 0.39, 0.615], true, false, ox, oy);
-      W.fx.puff(W.player.x + ox, W.player.y + oy, half * 2.4, 0x6619e6, 0.8, T.gas);
+      // Explosion100: кадры Explosion52 (1-й 0.045 с, дальше 0.075), масштаб 0.4·S + 0.5, рост ×(1.03 − 0.0008i)
+      // 26 раз по 0.03 с, с 3-го кадра фиолетовый (0.4, 0.1, 0.9)
+      const s0 = (0.4 * S + 0.5) * PX;
+      W.fx.anim(W.player.x + ox, W.player.y + oy, EX52, 0.045, 0.075, s0, s0, {
+        hook: (img, t, f) => {
+          let k = 1;
+          for (let j = 0, steps = Math.min(26, Math.floor(t / (2 * TICK))); j < steps; j++) k *= 1.03 - 0.0008 * j;
+          img.setScale(s0 * k);
+          if (f >= 2) img.setTint(0x661ae6); else img.clearTint();
+        },
+      });
       if (i < n - 1) yield 0.2;
     }
   }
