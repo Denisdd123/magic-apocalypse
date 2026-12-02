@@ -151,7 +151,6 @@ const TODO_ART: Record<number, string> = {
   155: 'возврат маны всегда 100%, но на 1 раз меньше (SpellBook.refund)',
   168: 'слияний +1, макс. уровень +1 (SpellBook)',
   179: 'эффект очарования ×2 (SpellBook.enchant; s.artFx[729] = 2)',
-  219: 'особая пассивка в выборе — выставлен флаг s.artFx.unicorn, подключить buildSpecialChoices',
   73: 'плод мирового древа — упрощён до 3 сфер жизни',
   83: 'настоящий каст вихря/метеора/цунами ур. 1; свои узоры Play_Pandora не перенесены',
 };
@@ -371,7 +370,7 @@ export class ArtifactSet {
     this.gotKills.set(def.num, W.kills);
     if (def.num === 194) this.wolfNext = W.kills + 2500;
     if (def.num === 107) P.r *= 0.75;                       // Книга сказок: маг меньше (хитбокс)
-    if (def.num === 219) s.artFx.unicorn = 1;               // Единорог: особая пассивка (подключает SpellBook)
+    if (def.num === 219) P.pendingSpecial = 1;              // Единорог: ApplySpecialMagicNum = 1
     def.apply?.(s);
     const eff = ART_DATA.find((d) => d.num === def.num)!.eff;
     for (const [e, v] of eff) if (e === 51) this.deck.keys += v; // «Связка ключей»

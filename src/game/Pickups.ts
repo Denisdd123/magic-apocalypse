@@ -126,8 +126,8 @@ export class Pickups {
 
   rune(type: RuneType, x: number, y: number, tile?: { x: number; y: number }) {
     const img = this.scene.add.image(x, y, 'pkRune' + RUNES[type].id).setDepth(DEPTH.orb).setScale(PXI);
-    // стрелка — только у предметов пула ItemSpecial (не у слотов поля); портрета ItemPos для рун в выгрузке нет
-    this.items.push({ kind: 'rune', rune: type, x, y, t: 0, img, tile, dur: this.dur(img), ...(tile ? {} : this.arrow(ARROW_ITEM)) });
+    // указателя у рун нет: Obj_ItemPos включают только TreasureBox и C_Battle_Item.Play_CreateItem_EffectA (предмет 18)
+    this.items.push({ kind: 'rune', rune: type, x, y, t: 0, img, tile, dur: this.dur(img) });
   }
 
   /** CreateItem_Character(18, 1): проклятая руна в R(3.25, 3.5) ед. от мага */
@@ -140,7 +140,7 @@ export class Pickups {
   /** Плод Мирового Древа (тип 17) — дроп боссов 42–45 */
   tree(x: number, y: number) {
     const img = this.scene.add.image(x, y, 'pkTree').setDepth(DEPTH.orb).setScale(PXI);
-    this.items.push({ kind: 'tree', x, y, t: 0, img, dur: this.dur(img), ...this.arrow(ARROW_ITEM) });
+    this.items.push({ kind: 'tree', x, y, t: 0, img, dur: this.dur(img) });
   }
 
   private dur(img: Phaser.GameObjects.Image) {

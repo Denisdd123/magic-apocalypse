@@ -200,20 +200,24 @@ export class GameScene extends Phaser.Scene {
   private openLevelUp() {
     const P = W.player;
     this.inModal = true; this.paused = true; this.joy?.release();
-    const scr = W.book.buildScreen();
+    // очередь AbilityStatApply: сначала уровни, потом экран особых пассивок
+    const special = P.pendingLevels <= 0;
+    const scr = special ? W.book.buildSpecialScreen() : W.book.buildScreen();
+    if (special) P.pendingSpecial--;
     showLevelUp(P.level, scr, (c) => {
-      const attr = W.book.pick(c);
-      if (c.kind === 'enchant') { showEnhance((id) => { W.book.enchant(id); this.afterChoice(); }); return; }
+      const attr = W.book.pick(c, special);
+      const done = () => this.afterChoice(special);
+      if (c.kind === 'enchant') { showEnhance((id) => { W.book.enchant(id); done(); }); return; }
       if (attr && attr.options.length) {
-        showAttrPick(attr.spell, attr.options, (a) => { W.book.chooseAttr(attr.spell, a); this.afterChoice(); });
-      } else this.afterChoice();
-    }, () => { W.book.refund(scr); this.afterChoice(); },
+        showAttrPick(attr.spell, attr.options, (a) => { W.book.chooseAttr(attr.spell, a); done(); });
+      } else done();
+    }, () => { W.book.refund(scr); this.afterChoice(special); },
     (combo) => { W.book.learnMerge(combo); this.afterChoice(); });
   }
 
-  private afterChoice() {
-    W.player.pendingLevels--;
-    if (W.player.pendingLevels > 0) this.openLevelUp();
+  private afterChoice(special = false) {
+    if (!special) W.player.pendingLevels--;
+    if (W.player.pendingLevels > 0 || W.player.pendingSpecial > 0) this.openLevelUp();
     else { this.inModal = false; this.paused = false; }
   }
 
@@ -327,7 +331,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (W.player.dead && !this.tryRevive()) { document.body.classList.remove('fury'); this.die(); return; }
-    if (W.player.pendingLevels > 0 && !this.inModal) this.openLevelUp();
+    if ((W.player.pendingLevels > 0 || W.player.pendingSpecial > 0) && !this.inModal) this.openLevelUp();
     // «Золотая рулетка»: очередь экранов (AbilityStatApply @0x1110628) сразу открывает окно артефакта
     else if (W.artifacts.deck.roulette && !this.inModal) this.openChest(5);
     else if (this.chestQ.length && !this.inModal) this.openChest(this.chestQ.shift()!);

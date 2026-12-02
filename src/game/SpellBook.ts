@@ -81,6 +81,8 @@ export interface LevelScreen {
   refundOn: boolean;
   /** List_ApplyMagicComPossible — кнопка «Слияние» мигает, если не пусто */
   merges: ComboData[];
+  /** экран особых пассивок («Единорог»): уровень не растёт */
+  special?: boolean;
 }
 
 const SPELL_IDS = new Set(Object.keys(KEY_BY_ID).map(Number));
@@ -116,6 +118,8 @@ export class SpellBook {
   /** List_SpecialPassive_ID / _Level (C_Battle_Manager.Start) */
   private spId: number[] = [];
   private spLv: number[] = [];
+  /** List_SpecialPassivePlus_ID: 6 особых вне расписания — экран «Единорога» */
+  private spPlus: number[] = [];
 
   constructor() {
     // Z_Database.ResetInformation: пул = все id 1..39 с 요구레벨 0, по 최대레벨 копий
@@ -146,6 +150,8 @@ export class SpellBook {
       else { id = 329; lv = take(L); }
       this.spId.push(id); this.spLv.push(lv);
     }
+    this.spPlus = [];
+    for (let i = 0; i < 6; i++) this.spPlus.push(take(B));
   }
 
   /** List_AllyMagicLevel[id]: сколько раз изучено id + свойства этого заклинания */
@@ -281,6 +287,20 @@ export class SpellBook {
     };
   }
 
+  /** Create_Ability, IsSpecialMagicUp (levelup.md §2): 3 (4) первых из List_SpecialPassivePlus_ID; кнопка возврата — обычная */
+  buildSpecialScreen(): LevelScreen {
+    const s = W.stats;
+    const n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
+    this.returnRatio = this.refunds === 0 ? 1 : this.refunds === 1 ? 0.5 : this.refunds === 2 ? 0.2 : this.returnRatio;
+    return {
+      choices: this.spPlus.slice(0, n).map((id) => this.card(id)).filter((c): c is Choice => !!c),
+      refundPct: Math.max(0, Math.min(100, Math.floor((20 + (s.artFx[61] ?? 0)) * this.returnRatio))),
+      refundOn: this.refunds <= Math.round((s.artFx[121] ?? 0) + 2),
+      merges: [],
+      special: true,
+    };
+  }
+
   /** Карточка по id оригинала (X_Select_Ability.OnEnable) */
   private card(id: number): Choice | null {
     const a = ABILITY[id];
@@ -309,9 +329,9 @@ export class SpellBook {
    * Выбор карточки (X_Select_Ability.Button_SelectAbility): уровень персонажа +1, карточка в Learn, −1 копия из пула.
    * Свойство: id заклинания в Learn не идёт — вернуть 3 фиксированных свойства (Start_AbilityCh), их выбор → chooseAttr.
    */
-  pick(c: Choice): { spell: Spell; options: AttrDef[] } | null {
+  pick(c: Choice, special = false): { spell: Spell; options: AttrDef[] } | null {
     const P = W.player;
-    P.level++;
+    if (!special) P.level++; // Button_SelectAbility: на экране особых уровень не растёт
     this.refunds = 0;
     if (c.kind === 'heal') { P.heal(W.stats.maxHp * 0.3); return null; }
     if (c.kind === 'enchant') { this.learn.push(329); return null; } // окно выбора открывает GameScene
@@ -366,10 +386,10 @@ export class SpellBook {
   /** «Вернуть N% маны» (V_Ability_Manager.Button_AbilityExit, levelup.md §6b). Уровень не растёт. */
   refund(scr: LevelScreen) {
     const P = W.player;
-    this.refunds++;
+    if (!scr.special) this.refunds++; // Button_AbilityExit: IsSpecialMagicUp не считается возвратом
     P.xp += P.xpNeed * Math.max(0, Math.min(1, scr.refundPct / 100));
     if (P.xp >= P.xpNeed) { P.xp -= P.xpNeed; P.pendingLevels++; } // ApplyLevelUpNum += 1 — сразу новый экран
-    this.returnIds = scr.choices.slice(0, 4).map((c) => c.oid).filter((id) => id > 0 && id <= 45);
+    if (!scr.special) this.returnIds = scr.choices.slice(0, 4).map((c) => c.oid).filter((id) => id > 0 && id <= 45);
   }
 
   /** Button_MagicCom_Decision: уровень +1, слияние в Learn */

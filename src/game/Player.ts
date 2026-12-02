@@ -30,6 +30,8 @@ export class Player {
   level = 1; xp = 0;
   /** экраны левел-апа в очереди (порог маны + ApplyLevelUpNum) */
   pendingLevels = 0;
+  /** ApplySpecialMagicNum: очередь экранов особых пассивок («Единорог») */
+  pendingSpecial = 0;
   hurtT = 0;
   invulnT = 0;            // неуязвимость (Фаза, руны)
   speedBuff = 0;
