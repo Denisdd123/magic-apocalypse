@@ -36,7 +36,7 @@ export interface ComboData {
 /** Уровни персонажа, на которых предлагается карточка слияния (по STATUS/вики; в таблицах уровня нет). */
 export const COMBO_SLOT_LEVELS = [25, 50, 75] as const;
 /** Энчант («Очарование»): макс. 3 раза на заклинание. */
-export const ENCHANT_MAX = 3;
+export const ENCHANT_MAX = 1;
 
 export const SPELLS: SpellData[] = [
  {

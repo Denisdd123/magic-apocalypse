@@ -70,7 +70,7 @@ export function showEnhance(onPick: (id: string) => void) {
   const m = div('modal enhance', `
     <img class="enpic" src="${icon('enchant')}" alt="">
     <h1>Очарование</h1>
-    <div class="sub">Выберите заклинание (до 3 раз на каждое)</div>
+    <div class="sub">Выберите заклинание (каждое — один раз за забег)</div>
     <div class="egrid"></div>
     <div class="einfo"></div>
     <button class="take" disabled>Выбрать</button>`);
@@ -79,18 +79,22 @@ export function showEnhance(onPick: (id: string) => void) {
   const take = m.querySelector('.take') as HTMLButtonElement;
   let sel = '';
   for (const sp of W.book.spells.values()) {
-    if (!(sp instanceof DataSpell) || !sp.canEnchant()) continue;
+    if (!(sp instanceof DataSpell) || !sp.data.enchant) continue;
     const n = sp.enchants;
     const c = div('ecard', `<img src="${icon(sp.def.icon)}">${n ? `<b>+${n}</b>` : ''}`);
+    grid.appendChild(c);
+    if (!sp.canEnchant()) { c.classList.add('used'); continue; }
     c.addEventListener('click', () => {
       sel = sp.def.id; take.disabled = false;
       grid.querySelectorAll('.ecard').forEach((x) => x.classList.remove('sel'));
       c.classList.add('sel');
       info.innerHTML = `<div class="aname">${esc(sp.def.name)}</div><div class="atext">${(sp.data.enchant?.mods ?? []).map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>`;
     });
-    grid.appendChild(c);
   }
-  take.addEventListener('click', () => { if (!sel) return; clearModals(); onPick(sel); });
+  // все уже очарованы — выйти без выбора
+  const none = !grid.querySelector('.ecard:not(.used)');
+  if (none) { take.disabled = false; take.textContent = 'Закрыть'; }
+  take.addEventListener('click', () => { if (!sel && !none) return; clearModals(); onPick(sel); });
   root().appendChild(m);
 }
 
