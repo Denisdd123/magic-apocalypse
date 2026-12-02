@@ -148,10 +148,21 @@ button:disabled { opacity: 0.38; }
 .card {
   position: absolute; left: 50%; margin-left: calc(var(--u) * -339.125); width: calc(var(--u) * 678.25); height: calc(var(--u) * 218.25);
   top: calc(50% - var(--u) * var(--cy, 0) - var(--u) * 109.125); pointer-events: auto;
-  cursor: pointer; text-align: left; color: #fff; background: rgb(7, 2, 5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  cursor: pointer; text-align: left; color: #fff; background: none; isolation: isolate;
   animation: rise 0.22s ease-out both; transition: transform 0.08s;
 }
 .card:active { transform: scale(0.98); }
+/* Рамка = Sheet_Ability (белый «рваный» прямоугольник) дважды: AbilitySheet 678.25x218.25 — кайма, AbilitySheetGround 675x215 — фон.
+   Цвета — X_Select_Ability.OnEnable @0x12419fc по «유형» (константы из libil2cpp.so) */
+.card::before, .card::after { content: ""; position: absolute; z-index: -1; pointer-events: none;
+  -webkit-mask: url("/art/ui/sheet_ability.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/sheet_ability.webp") 0 0 / 100% 100% no-repeat; }
+.card::before { inset: 0; background: var(--kc, #000); }
+.card::after { inset: calc(var(--u) * 1.625); background: var(--kg, #000); }
+.card.k-spell { --kc: rgb(23, 55, 80); --kg: rgb(0, 0, 1); }        /* 마법: (.09, .215, .315) / (0, 0, .004) */
+.card.k-passive { --kc: rgb(20, 61, 20); --kg: rgb(0, 1, 0); }      /* 패시브: (.08, .24, .08) / (0, .004, 0) */
+.card.k-enchant { --kc: rgb(77, 77, 26); --kg: rgb(1, 1, 0); }      /* 인챈트: (.3, .3, .1) / (.004, .004, 0) */
+.card.k-special { --kc: rgb(140, 10, 38); --kg: rgb(3, 0, 1); }     /* 특수패시브: (.55, .04, .15) / (.0125, 0, .004) */
+.card.k-combo { --kc: rgb(66, 57, 20); --kg: rgb(1, 1, 0); }        /* ID ≥ 9000: (.26, .225, .08) / (.004, .004, 0) */
 .card .ic { position: absolute; left: calc(var(--u) * 51.6); top: calc(var(--u) * 40); width: calc(var(--u) * 119); height: calc(var(--u) * 138); display: flex; align-items: center; justify-content: center; } /* (-228,0) x.48 */
 .card .ic img { width: 100%; height: 100%; object-fit: contain; }
 .card .body { position: absolute; inset: 0; }
@@ -160,26 +171,16 @@ button:disabled { opacity: 0.38; }
 .card .line { font-size: max(10.5px, calc(var(--u) * 17)); color: #fff; line-height: 1.25; } /* size 17 */
 .card .line b { font-weight: normal; color: var(--blue); }
 .card .line.attr { color: var(--mint); }
-.card .lv { position: absolute; right: calc(var(--u) * 49); top: calc(var(--u) * 19); height: calc(var(--u) * 50); line-height: calc(var(--u) * 50); color: #ffd07d; font-family: var(--num); font-size: calc(var(--u) * 24); text-align: right; } /* (175,65) 230x50, (1,.817,.49) */
+.card .lv { position: absolute; right: calc(var(--u) * 49); top: calc(var(--u) * 19); height: calc(var(--u) * 50); line-height: calc(var(--u) * 50); color: #ffd07d; font-family: var(--font); font-size: calc(var(--u) * 24); text-align: right; } /* (175,65) 230x50, (1,.817,.49) */
 .card .lv.new { font-size: calc(var(--u) * 20); letter-spacing: 1.5px; padding: 0 7px; height: auto; line-height: 1.6; margin-top: calc(var(--u) * 12); border: 1px solid rgba(255, 208, 125, 0.55); }
 /* пассивки - зелёные цифры (общий стат) */
 .card.k-passive .line b { color: var(--green); }
 .card.k-heal .title { color: var(--green); }
 /* особая (красная) пассивка */
-.card.k-special { background: linear-gradient(100deg, #1a060b, #0b0405 65%); box-shadow: inset 0 0 0 2px #7a1020, inset 0 0 30px rgba(0, 0, 0, 0.9); }
-.card.k-special .title { color: #ff5a6a; }
-.card.k-special .line { color: #d9b0b4; }
-.card.k-special .line b { color: #ff7a8a; }
-.card.k-special .ic img { filter: drop-shadow(0 0 8px rgba(220, 30, 50, 0.55)); }
 .card .lv.star { font-size: calc(var(--u) * 34); font-family: var(--font); }
-.card.k-special .lv.star { color: #ff2a3a; text-shadow: 0 0 10px rgba(255, 40, 60, 0.7); }
-/* очарование - старое золото */
-.card.k-enchant { background: linear-gradient(100deg, #171006, #090705 65%); box-shadow: inset 0 0 0 2px #7a5a1c, inset 0 0 30px rgba(0, 0, 0, 0.9); }
-.card.k-enchant .title { color: var(--amber); }
-.card.k-enchant .lv.star { color: var(--amber); text-shadow: 0 0 10px rgba(216, 180, 106, 0.6); }
-.card.k-enchant .ic img { filter: drop-shadow(0 0 8px rgba(216, 180, 106, 0.45)); }
+.card.k-special .lv.star { color: #ff3c64; } /* <color=#FF3C64>★ */
+.card.k-enchant .lv.star { color: #fff5b9; } /* <color=#FFF5B9>★ */
 /* слияние - квадратная иконка в рамке; текст идёт столбцом (бейдж, имя, пара, эффект) */
-.card.k-combo { background: linear-gradient(100deg, #110c18, #070609 65%); box-shadow: inset 0 0 0 1px rgba(180, 140, 255, 0.35), inset 0 0 30px rgba(0, 0, 0, 0.9); }
 .card .ic.sq { left: calc(var(--u) * 55); top: calc(var(--u) * 53); width: calc(var(--u) * 112); height: calc(var(--u) * 112); padding: 3px; background: #000; box-shadow: 0 0 0 2px var(--amber), 0 0 0 4px #000, 0 0 0 5px rgba(180, 140, 255, 0.55), 0 0 18px rgba(180, 140, 255, 0.35); }
 .card .ic.sq img { filter: none; }
 .card.k-combo .body { left: calc(var(--u) * 209); right: calc(var(--u) * 20); display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
@@ -192,7 +193,7 @@ button:disabled { opacity: 0.38; }
 .refund {
   position: absolute; left: 50%; margin-left: calc(var(--u) * -200); width: calc(var(--u) * 400); height: calc(var(--u) * 68);
   top: calc(50% - var(--u) * var(--ry, -420) - var(--u) * 34); padding: 0; background: #000; color: #bef0ff; border: none; border-radius: 0;
-  font-size: calc(var(--u) * 24); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  font-size: calc(var(--u) * 24); box-shadow: none; -webkit-mask: url("/art/ui/sheet_ability.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/sheet_ability.webp") 0 0 / 100% 100% no-repeat; /* Sheet_Ability (0,0,0) */
 }
 
 /* ---------- Выбор свойства: три цвета треугольником ---------- */
@@ -445,9 +446,9 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 
 /* 3.0 партия 2: кнопка «Слияние» (Button_MagicCom_IN, мигает) и экран выбора слияния */
 /* Button_MagicCom_IN (280,400) 140x140 (при 4 карточках y 500); в ui.md §2 мигание не описано - статичная */
-.mergebtn { position: absolute; left: calc(50% + var(--u) * 210); top: calc(50% - var(--u) * var(--my, 400) - var(--u) * 70); width: calc(var(--u) * 140); height: calc(var(--u) * 140); padding: 0; font-size: calc(var(--u) * 24); color: #efe4ff; background: #120c1a; border: 1px solid rgba(180, 140, 255, 0.6); border-radius: 0; }
+.mergebtn { position: absolute; left: calc(50% + var(--u) * 210); top: calc(50% - var(--u) * var(--my, 400) - var(--u) * 70); width: calc(var(--u) * 140); height: calc(var(--u) * 140); padding: 0; font-size: 0; color: transparent; border: none; border-radius: 0; background: url("/art/ui/magiccom_b.webp") center / 100% 100% no-repeat; } /* Button_MagicCom_IN = UI_MagicCom_IconB */
 /* Button_MagicComShow_IN и Field_MagicComShow (ui.md §4) */
-.mergebtn.list { color: #ff8aaa; border-color: rgba(255, 85, 135, 0.6); font-size: calc(var(--u) * 26); }
+.mergebtn.list { background-image: url("/art/ui/magiccom_a.webp"); } /* Button_MagicComShow_IN = UI_MagicCom_IconA */
 .modal.levelup.combolist { display: flex; flex-direction: column; align-items: center; background: #000; padding: calc(var(--safe-top) + 14px) 10px calc(var(--safe-bottom) + 12px); box-sizing: border-box; }
 .combolist h2 { margin: 0; font-size: 21px; font-weight: 500; color: #ff5587; }
 .combolist p { margin: 6px 12px 10px; font-size: 11px; text-align: center; color: #ff8aaa; }

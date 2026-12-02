@@ -305,8 +305,7 @@ function cardHtml(c: Choice) {
   }
   let corner = '';
   if (c.kind === 'special') corner = '<div class="lv star">★</div>';
-  else if (c.kind === 'enchant') corner = '<div class="lv star">✦</div>';
-  else if (c.isNew && c.kind !== 'heal') corner = '<div class="lv new">NEW</div>';
+  else if (c.kind === 'enchant') corner = '<div class="lv star">★</div>'; // <color=#FFF5B9>★
   else if (c.level) corner = `<div class="lv">Lv ${c.level}</div>`;
   const lineCls = c.attr ? 'attr' : '';
   return `
@@ -338,8 +337,9 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
     m.appendChild(mb);
   } else {
     // Button_MagicComShow_IN (280, 400) → «Список комбинаций»; кнопка слияния встаёт на то же место поверх неё
-    const lb = el('button', 'mergebtn list', 'Комби-<br>нации');
-    lb.style.setProperty('--my', '500'); // в (280,400) кнопка закрывает наш заголовок — всегда (280,500), как при 4 карточках
+    const lb = el('button', 'mergebtn list', 'Комбинации');
+    lb.setAttribute('aria-label', 'Список комбинаций');
+    if (scr.choices.length >= 4) lb.style.setProperty('--my', '500');
     lb.addEventListener('click', () => { if (locked) return; showComboList(() => root().appendChild(m)); m.remove(); });
     m.appendChild(lb);
   }
