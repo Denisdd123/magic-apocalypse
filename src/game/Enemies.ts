@@ -125,8 +125,9 @@ const FLASH = { amount: 0.6, t: 0.125, hit: 0xffffff, crit: 0xff0000, freeze: 0x
 const POOL_SPECIAL = 80;
 /** проходов решателя столкновений за кадр (PhysX оригинала) */
 const SOLVER_ITERATIONS = 6;
-/** Доля суммы полуразмеров, ближе которой мобы не сходятся. НЕ из кода: замер по видео оригинала (research/screens/2_moby) */
-const PACK = 0.6;
+/** Доля суммы полуразмеров, ближе которой мобы не сходятся. Оригинал: Rigidbody mass 1, drag 1000 (Start_Unit @0x109594c) — PhysX
+ * выталкивает коробки целиком; перекрытие видно только из-за того, что клякса больше коробки (UNIT_BOX). Было 0.6 до Г1 */
+const PACK = 1;
 /** UnitApply_HpMax_Bonus боссов/эпиков по UnitID (Start_Unit, switch по ID @0x1096df4…; 41 — 300000 при AreaChangeNum < 1) */
 const BOSS_HP_BONUS: Record<number, number> = { 41: 3000000, 42: 5000000, 43: 12000000, 44: 3000000, 45: 3000000, 46: 3000000 };
 /** Размер BoxCollider по UnitID (Start_Unit, C_Battle_EnemyUnit.c:7342–8622); 35–38 ещё center y −0.1 (не перенесено) */
