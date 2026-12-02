@@ -195,7 +195,7 @@ export class OrigBullets {
     b.src = o.src ?? ''; b.step = o.step; b.onHit = o.onHit; b.onEnd = o.onEnd; b.data = o.data;
     b.frames = o.frames; b.frameDt = o.frameDt ?? 0.06;
     b.smokeFrames = o.smokeFrames; b.smokeScale = o.smokeScale ?? PX; b.smokeT = o.smoke0 ?? b.smokeDt;
-    b.img.setTexture(o.tex).setVisible(true).setAlpha(1).setPosition(b.x, b.y).setRotation(b.ang)
+    b.img.setOrigin(0.5).setTexture(o.tex).setVisible(true).setAlpha(1).setPosition(b.x, b.y).setRotation(b.ang)
       .setScale(PX * o.scaleX, PX * (o.scaleY ?? o.scaleX))
       .setBlendMode(o.normal ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
     if (o.tint !== undefined) b.img.setTint(o.tint); else b.img.clearTint();

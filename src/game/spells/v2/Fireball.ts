@@ -18,6 +18,9 @@ const BD_X = [2, 0, -2], BD_Y = [4.5, 2, -2, -4.5];
 const T = { ball: 'fb_ball', boom: 'fb_boom', gas: 'fb_gas', star: 'fb_star' };
 /** готовые кадры шара (грузятся в GameScene.preload) */
 const BALL = ['fb_ball_1', 'fb_ball_2', 'fb_ball_3'];
+/** точка привязки спрайта Bullet6_01..03 (rect 520×300, pivot по центру) на наших обрезанных холстах 340×224:
+ *  центр холста НЕ совпадает с позицией снаряда — без этого шар рисуется впереди своего хитбокса */
+const BALL_PIVOT = [241, 241, 222], BALL_PIVOT_Y = 109;
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 /** кадры оригинала (холсты Unity: Explosion6 548², Explosion27 520², Bullet27 400×348) */
 const EX6 = seq('Explosion6', 9), EX27 = seq('Explosion27', 8), B27 = seq('Bullet27', 3);
@@ -33,6 +36,11 @@ const K_BALL = 4, K_BOOM = 4, K_STAR = 1;
 /** scene — для галереи (там нет W.scene) */
 export function textures(scene: Phaser.Scene = W.scene) {
   const tx = scene.textures;
+  BALL.forEach((key, i) => {
+    if (!tx.exists(key)) return;
+    const fr = tx.get(key).get();
+    fr.customPivot = true; fr.pivotX = BALL_PIVOT[i] / 340; fr.pivotY = BALL_PIVOT_Y / 224;
+  });
   const make = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) => {
     if (tx.exists(key)) return;
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
