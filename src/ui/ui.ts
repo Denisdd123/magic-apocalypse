@@ -358,16 +358,21 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
   root().appendChild(m);
 }
 
+/** Половина слияния: маленькая картинка, заклинание (или пассивка) и свойство; ✓ — свойство уже изучено */
+function comboSide(s: ComboData['base']) {
+  const sp = SPELL_BY_ID[s.spell], src = icon(sp ? 'spell_' + sp.key : 'pas_' + s.spell);
+  return `<div class="cside">${src ? `<img src="${src}" alt="">` : ''}<span>${esc(sp?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}${W.book.learn.includes(s.prop) ? ' ✓' : ''}</small></span></div>`;
+}
+
 /** Field_MagicComShow (ui.md §4): все слияния беты одним списком; под каждым — нужные заклинания и свойства */
 function showComboList(onBack: () => void) {
   const m = el('div', 'modal levelup combolist');
   m.appendChild(el('h2', '', 'Комбинация заклинаний'));
   m.appendChild(el('p', '', 'Если выучить необходимые заклинания, то на 25, 50, 75 уровнях будет даваться некоторое число комбинаций.'));
   const list = el('div', 'clist');
-  const side = (s: ComboData['base']) => `<div>${esc(SPELL_BY_ID[s.spell]?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}</small></div>`;
   for (const c of COMBOS.filter((c) => BETA_MERGES.has(c.id))) {
     const src = icon(comboIconKey(c));
-    const card = el('button', 'citem', `${src ? `<img src="${src}" alt="">` : ''}<b>${esc(c.name)}</b>${side(c.base)}<em>+</em>${side(c.donor)}`);
+    const card = el('button', 'citem', `${src ? `<img src="${src}" alt="">` : ''}<b>${esc(c.name)}</b>${comboSide(c.base)}<em>+</em>${comboSide(c.donor)}`);
     card.addEventListener('click', () => showComboDetail(c));
     list.appendChild(card);
   }
@@ -380,8 +385,8 @@ function showComboList(onBack: () => void) {
 /** Field_MagicComDetail: описание комбинации; тап — закрыть */
 function showComboDetail(c: ComboData) {
   const m = el('div', 'modal levelup combos detail');
-  const [pair, ...lines] = W.book.comboChoice(c).lines, src = icon(comboIconKey(c));
-  const cards = el('div', 'cinfo', `${src ? `<img src="${src}" alt="">` : ''}<b>${esc(c.name)}</b><em>${esc(pair)}</em>${lines.map((l) => `<div>${numHl(l)}</div>`).join('')}`);
+  const lines = W.book.comboChoice(c).lines.slice(1), src = icon(comboIconKey(c));
+  const cards = el('div', 'cinfo', `${src ? `<img class="cpic" src="${src}" alt="">` : ''}<b>${esc(c.name)}</b>${comboSide(c.base)}<em>+</em>${comboSide(c.donor)}${lines.map((l) => `<div>${numHl(l)}</div>`).join('')}`);
   const back = el('button', 'learn', 'Назад');
   back.addEventListener('click', () => m.remove());
   m.append(cards, back);
@@ -422,12 +427,6 @@ function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: (
 /** Ключ иконки слияния: 'combo_17_lightning_bolts' */
 export const comboIconKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-/** Маленькие иконки слияний (иконки грузятся фоном — пока нет картинки, пустая рамка) */
-function comboChips(list: ComboData[]) {
-  if (!list.length) return '';
-  return `<div class="cchips">${list.map((c) => { const src = icon(comboIconKey(c)); return `<i title="${esc(c.name)}">${src ? `<img src="${src}" alt="">` : ''}</i>`; }).join('')}</div>`;
-}
-
 /** Как в оригинале: иконка заклинания в 3 цветах треугольником, выбранная ярче; ниже описание и «Изучить» */
 export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef) => void) {
   clearModals();
@@ -442,7 +441,7 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
   options.forEach((a, i) => {
     const col = hex(a.tint);
     const combos = /^\d+$/.test(a.id) ? combosForProp(Number(a.id)).filter((c) => BETA_MERGES.has(c.id)) : [];
-    const opt = el('button', 'opt o' + i, `<img src="${icon(sp.def.icon, a.tint)}" alt=""><span>${esc(a.name)}</span>${comboChips(combos)}`);
+    const opt = el('button', 'opt o' + i, `<img src="${icon(sp.def.icon, a.tint)}" alt=""><span>${esc(a.name)}</span>`);
     opt.style.setProperty('--c', col);
     opt.addEventListener('click', () => {
       tri.querySelectorAll('.opt').forEach((r) => r.classList.remove('sel'));
@@ -450,11 +449,11 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
       opt.classList.add('sel'); sel = a; learn.disabled = false;
       desc.style.setProperty('--c', col);
       desc.innerHTML = `<div class="title">${esc(a.name)}</div>${a.lines.map((l) => `<div class="line">${numHl(l)}</div>`).join('')}`
-        + combos.map((c) => {
-          // что ещё нужно для слияния: вторая половина; ✓ — свойство уже изучено
-          const o = c.base.prop === Number(a.id) ? c.donor : c.base;
-          return `<div class="cnames">${esc(c.name)} — ещё нужно: ${esc(SPELL_BY_ID[o.spell]?.ours ?? ABILITY[o.spell]?.name ?? '?')} «${esc(o.propName)}»${W.book.learn.includes(o.prop) ? ' ✓' : ''}</div>`;
-        }).join('');
+        + (combos.length ? `<div class="cnames">Комбинации (нажми):</div><div class="cbtns">${combos.map((c) => {
+          const src = icon(comboIconKey(c));
+          return `<button data-c="${c.id}">${src ? `<img src="${src}" alt="">` : ''}<span>${esc(c.name)}</span></button>`;
+        }).join('')}</div>` : '');
+      desc.querySelectorAll<HTMLButtonElement>('.cbtns button').forEach((btn) => btn.addEventListener('click', () => showComboDetail(combos.find((c) => String(c.id) === btn.dataset.c)!)));
     });
     tri.appendChild(opt);
   });
