@@ -121,7 +121,10 @@ class Shield extends DataSpell {
     P.hurtT = DIVINE;
     if (this.hasProp(409)) this.field();
     this.charges--;
-    if (!SURVIVE.has(e.type.uid)) W.enemies.remove(e);
+    if (!SURVIVE.has(e.type.uid)) {
+      if (e.elite) W.pickups.eliteKilled(e.x, e.y); // Play_Unit_Death при IsDestroy тоже считает тег «99»
+      W.enemies.remove(e);
+    }
     return true;
   }
 
