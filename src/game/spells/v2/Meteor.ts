@@ -15,25 +15,20 @@ const seq = (pre: string, n: number, w = 1) => Array.from({ length: n }, (_, i) 
 const EXP = seq('mt_Explosion9_', 10, 2);   // Explosion9_01..10 (11–15 пустые)
 const RA = seq('mt_MeteorA', 3), RC = seq('mt_MeteorC', 5), RE = seq('mt_MeteorE', 5);
 const LAND2 = ['mt_MeteorLand2A', 'mt_MeteorLand2B', 'mt_MeteorLand2C'];
-const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6', dot: 'mt_dot' };
+const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6' };
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
-  ...EXP, ...RA, ...RC, ...RE, ...LAND2, T.land1, T.land3, T.land6,
+  ...EXP, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
 ].map((k): [string, string] => [k, `vfx/meteor/orig/${k.slice(3)}.png`]);
+/** TrailRenderer: картинка MeteorA1, ширина 1 ед., цвет материала; time — по ID взрыва (C_Battle_AllyExplosion) */
+interface Trail { time: number; color: number }
+const TR_A: Trail = { time: 0.45, color: 0xff0000 };   // Material_MeteorA (1,0,0)
+const TR_D: Trail = { time: 0.3, color: 0xff1601 };    // Material_MeteorD (1,0.086,0.004), слияние 5
 /** камень: кадры, пауза кадра, поворот (по траектории) */
 interface Rock { fr: string[]; dt: number; rot: 'ang' | 'up' | 0 }
 const ROCK_A: Rock = { fr: RA, dt: 0.04, rot: 'ang' };    // MeteorA_AnimationA 0.04 с
 const ROCK_C: Rock = { fr: RC, dt: 0.06, rot: 0 };        // MeteorC_AnimationA 0.06 с
 const ROCK_E: Rock = { fr: RE, dt: 0.06, rot: 'up' };     // MeteorE_AnimationA 0.06 с (кадр смотрит вниз)
-function textures() {
-  const tx = W.scene.textures;
-  if (tx.exists(T.dot)) return;
-  // точка шлейфа (TrailRenderer оригинала — свой, точками)
-  const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(0xffffff, 0.4); g.fillCircle(6, 6, 6); g.fillStyle(0xffffff, 1); g.fillCircle(6, 6, 3.5);
-  g.generateTexture(T.dot, 12, 12); g.destroy();
-}
-
 /** Визуальный объект с временной шкалой: step(t) вернул false — убрать */
 interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: number) => boolean }
 interface Job { t: number; fn: () => void }
@@ -78,7 +73,6 @@ class Meteor extends DataSpell {
 
   onChange() {
     super.onChange();
-    textures();
     if (!this.co) this.co = new Co(this.loop());
   }
 
@@ -110,7 +104,7 @@ class Meteor extends DataSpell {
 
   private img(tex: string, depth: number, add: boolean) {
     const img = this.pool.pop() ?? W.scene.add.image(0, 0, tex);
-    img.setTexture(tex).setVisible(true).setAlpha(1).setRotation(0).setScale(1).clearTint().setDepth(depth)
+    img.setTexture(tex).setOrigin(0.5).setVisible(true).setAlpha(1).setRotation(0).setScale(1).clearTint().setDepth(depth)
       .setBlendMode(add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
     return img;
   }
@@ -167,21 +161,37 @@ class Meteor extends DataSpell {
    * Камень летит от (x, y) − dir·startU, шаг stepU за тик (tick с), nSteps шагов, затем onLand.
    * dir — экранный угол полёта. scale — масштаб спрайта MeteorA (360×200).
    */
-  private fall(x: number, y: number, ang: number, startU: number, stepU: number, nSteps: number, tick: number, scale: number, onLand: () => void, rk: Rock = ROCK_A, noTrail = false) {
+  private fall(x: number, y: number, ang: number, startU: number, stepU: number, nSteps: number, tick: number, scale: number, onLand: () => void, rk: Rock = ROCK_A, tr: Trail | null = TR_A) {
     const c = Math.cos(ang), s = Math.sin(ang);
+    // лента под камнем; голова — Trail.localPosition = right × 2 (в масштабе камня), хвост — путь за time секунд
+    const tail = tr ? this.img('mt_TrailMeteor', DEPTH.top - 0.1, false).setRotation(ang).setOrigin(1, 0.5).setTint(tr.color).setVisible(false) : null;
     const rock = this.img(rk.fr[0], DEPTH.top, false).setRotation(rk.rot === 'ang' ? ang : rk.rot === 'up' ? ang - Math.PI / 2 : 0).setScale(PX * scale);
-    let i = 0, acc = 0, trail = 0;
+    let i = 0, acc = 0;
     const place = () => rock.setPosition(x - c * (startU - stepU * i) * U, y - s * (startU - stepU * i) * U);
     place();
     this.addVis(rock, (_v, dt) => {
-      acc += dt; trail += dt;
+      acc += dt;
       rock.setTexture(rk.fr[Math.floor(_v.t / rk.dt) % rk.fr.length]);
       while (acc >= tick && i < nSteps) { acc -= tick; i++; }
       place();
-      // TrailRenderer 0.45 с
-      if (!noTrail && trail >= TICK) { trail = 0; W.fx.puff(rock.x, rock.y, 64 * scale * PX, 0xffa040, 0.45, T.dot); }
+      if (tail) {
+        const head = 2 * scale * U, len = Math.min(stepU * i, (stepU / tick) * tr!.time) * U;
+        tail.setVisible(len > 0).setPosition(rock.x + c * head, rock.y + s * head).setDisplaySize(len, U);
+        tail.setAlpha(0, 1, 0, 1);   // градиент: голова белая → хвост прозрачный
+        if (i >= nSteps) this.fadeTrail(tail, len, tr!.time);
+      }
       if (i >= nSteps) { onLand(); return false; }
       return true;
+    });
+  }
+
+  /** после взрыва: 8 тиков по 0.03 с alpha × 0.85, хвост догоняет голову за time секунд */
+  private fadeTrail(tail: Phaser.GameObjects.Image, len: number, time: number) {
+    const hx = tail.x, hy = tail.y;
+    this.addVis(tail, (v) => {
+      const k = Math.pow(0.85, Math.floor(v.t / TICK));
+      tail.setPosition(hx, hy).setDisplaySize(len * Math.max(0, 1 - v.t / time), U).setAlpha(0, k, 0, k);
+      return v.t < 8 * TICK;
     });
   }
 
@@ -223,7 +233,7 @@ class Meteor extends DataSpell {
       this.explode(x, y, area * pw, dmg, ex);
       // MeteorLand 6: Size = ApplyExplosionArea·0.38 (0x7360fc), scale = Size·1.45, спрайт MeteorLand03
       this.scorch(x, y, area * pw * 0.38 * 1.45, T.land3, 0x333333);
-    }, ROCK_E, true);   // ExplosionAttack 93: Trail выключен
+    }, ROCK_E, null);   // ExplosionAttack 93: Trail выключен
   }
 
   /** 5 Военный климат (Com01, ID 25, MeteorD): поток в ±4.6 × ±5.8 ед., пауза PSpeed'·Random(0.2, 1.0) */
@@ -234,7 +244,7 @@ class Meteor extends DataSpell {
       this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {
         this.explode(x, y, area, dmg, EX25);
         this.scorch(x, y, area * 1.1, T.land1);
-      });
+      }, ROCK_A, TR_D);
       const ps = Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
       yield ps * rnd(0.2, 1.0);
     }
