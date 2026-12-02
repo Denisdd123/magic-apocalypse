@@ -315,11 +315,15 @@ export class GameScene extends Phaser.Scene {
         const act = typeof sp.active === 'number' ? sp.active > 0 : !!sp.active && k !== 'shield';
         this.hud!.cd(k, 'spell_' + k, act ? 1 : (sp.cdLeft ?? 0) / Math.max(0.01, sp.cdTotal ?? 1));
       }
+      // значки справа сверху (Display_StateBar); руны атаки и притяжения — там же, неуязвимость — слева (откат Divine)
+      const states = W.artifacts.stateIcons();
       for (const r of Object.keys(RUNES) as (keyof typeof RUNES)[]) {
-        const left = W.pickups.active.get(r);
-        if (left !== undefined) this.hud!.cd('rune_' + r, 'rune', 1 - left / (RUNES[r].dur * (1 + W.stats.runeDur)), RUNES[r].tint);
+        const left = W.pickups.active.get(r), done = left === undefined ? 0 : 1 - left / (RUNES[r].dur * (1 + W.stats.runeDur));
+        if (r === 'fury' || r === 'greed') { if (left !== undefined) states.push({ id: r, fill: done }); continue; }
+        if (left !== undefined) this.hud!.cd('rune_' + r, 'rune', done, RUNES[r].tint);
         else this.hud!.clearCd('rune_' + r);
       }
+      this.hud!.states(states);
     }
 
     if (W.player.dead && !this.tryRevive()) { document.body.classList.remove('fury'); this.die(); return; }

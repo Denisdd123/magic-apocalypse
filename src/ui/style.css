@@ -107,6 +107,12 @@ button:disabled { opacity: 0.38; }
 .cdicon.ready { box-shadow: 0 0 8px rgba(240, 236, 228, 0.55), 0 1px 4px rgba(0, 0, 0, 0.6); border-color: var(--gold2); }
 
 /* полоса здоровья босса (2.2): тонкая, тёмная, с тусклым багрянцем */
+/* Img_StateBar_*: холст 720 → 375 px: x = 305 − 60·i, y = 512, 60×60 × 0.88 */
+.stateicons { position: absolute; right: calc(13px + var(--safe-right)); top: calc(var(--safe-top) + 60px); display: flex; flex-direction: row-reverse; gap: 4px; pointer-events: none; }
+.sticon { position: relative; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.sticon img { object-fit: contain; display: block; }
+.sticon i { position: absolute; inset: 0; border-radius: 50%; }
+.sticon b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 500 17px var(--num); color: #fff; text-shadow: 1px 1px 0 #000; }
 .bossbar { position: absolute; left: 50%; top: calc(var(--safe-top) + 50px); transform: translateX(-50%); width: 62%; height: 7px; pointer-events: none;
   background: rgba(8, 6, 7, 0.85); box-shadow: inset 0 0 0 1px rgba(236, 228, 214, 0.35), 0 1px 4px rgba(0, 0, 0, 0.7); }
 .bossbar .fg { height: 100%; width: 100%; background: linear-gradient(180deg, #a3303a, #5e1219); transition: width 0.15s linear; }

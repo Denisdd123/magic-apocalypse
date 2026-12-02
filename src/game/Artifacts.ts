@@ -682,6 +682,19 @@ export class ArtifactSet {
     this.lastHp = P.hp;
   }
 
+  /** Display_StateBar: порядок как в оригинале (числа Флага, Двигателя, Охотника — прибавка в %) */
+  stateIcons(): { id: string; num?: number; fill?: number }[] {
+    const out: { id: string; num?: number; fill?: number }[] = [], has = (n: number) => this.nums.has(n), P = W.player;
+    const add = (id: string, num: number) => { if (num > 0) out.push({ id, num }); };
+    add('arise', W.stats.revives);
+    if (has(160) && this.schemeN > 0) out.push({ id: 'mana', num: this.schemeN, fill: Math.min(1, Math.max(0, 1 - this.schemeT / 5)) });
+    if (has(171)) add('flag', this.synNums.has(46) ? 20 : Math.min(20, Math.floor(this.standT) * 2));
+    if (has(199) && P.moving) add('engine', this.synNums.has(14) ? 60 : 20);
+    if (has(164)) add('hunter', Math.floor((W.kills - (this.gotKills.get(164) ?? 0)) / 100) % 25);
+    if (has(153) && P.hp >= W.stats.maxHp * 0.75) out.push({ id: 'sacro' });
+    return out;
+  }
+
   private scan() {
     const n = this.nums, y = this.synNums, boss = W.zone.bossFight;
     for (const e of W.enemies.list) {

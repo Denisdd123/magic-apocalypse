@@ -100,6 +100,19 @@ export function showMenu(onPlay: () => void) {
 }
 
 // ---------------- HUD ----------------
+/** Значок состояния справа сверху (Img_StateBar_*): num — число в центре, fill — прошедшая доля (тёмный сектор) */
+export interface StateIcon { id: string; num?: number; fill?: number }
+/** Фон (CoolTimeGround) и картинка: цвета, прозрачности и масштабы из сцены C_BattleField */
+const STATE_LOOK: Record<string, { bg: string; filter: string; w: number; h: number }> = {
+  arise:  { bg: 'rgba(150,145,80,.88)', filter: 'brightness(0) opacity(.39)', w: 76, h: 89 },
+  mana:   { bg: 'rgba(10,125,175,.78)', filter: 'brightness(.08) opacity(.49)', w: 83, h: 96 },
+  flag:   { bg: 'rgba(165,30,10,.78)', filter: 'brightness(.06) opacity(.49)', w: 72, h: 84 },
+  engine: { bg: 'rgba(160,70,10,.78)', filter: 'brightness(.06) opacity(.49)', w: 76, h: 89 },
+  hunter: { bg: 'rgba(60,50,230,.78)', filter: 'opacity(.2)', w: 74, h: 86 },
+  sacro:  { bg: 'rgba(50,45,40,.78)', filter: 'opacity(.59)', w: 87, h: 100 },
+  fury:   { bg: 'rgba(50,15,15,.78)', filter: 'none', w: 100, h: 100 },
+  greed:  { bg: 'rgba(45,40,5,.78)', filter: 'none', w: 100, h: 100 },
+};
 export class Hud {
   private wrap = el('div', 'hud');
   private xp = el('div');
@@ -108,6 +121,8 @@ export class Hud {
   private lvl = el('div', 'hlvl');
   private cds = el('div', 'cdicons');
   private cdMap = new Map<string, HTMLElement>();
+  private st = el('div', 'stateicons');
+  private stKey = '';
   private bossEl: HTMLElement | null = null;
   private merchEl: HTMLElement | null = null;
   private lastLvl = -1;
@@ -125,7 +140,7 @@ export class Hud {
     pb.addEventListener('click', onPause);
     right.append(this.lvl, pb);
     top.append(left, this.timer, right);
-    this.wrap.append(shade, bar, top, this.cds);
+    this.wrap.append(shade, bar, top, this.cds, this.st);
     root().appendChild(this.wrap);
   }
 
@@ -177,6 +192,19 @@ export class Hud {
   clearCd(id: string) {
     const e = this.cdMap.get(id);
     if (e) { e.remove(); this.cdMap.delete(id); }
+  }
+
+  /** Display_StateBar: значки в ряд от правого края влево, в порядке списка */
+  states(list: StateIcon[]) {
+    const key = list.map((s) => `${s.id}:${s.num ?? ''}:${s.fill === undefined ? '' : Math.round(s.fill * 50)}`).join('|');
+    if (key === this.stKey) return;
+    this.stKey = key;
+    this.st.innerHTML = list.map((s) => {
+      const k = STATE_LOOK[s.id];
+      return `<div class="sticon" style="background:${k.bg}"><img src="art/ui/state_${s.id}.webp" style="width:${k.w}%;height:${k.h}%;filter:${k.filter}">`
+        + (s.fill ? `<i style="background:conic-gradient(rgba(0,0,0,.4) ${(s.fill * 100).toFixed(0)}%,transparent 0)"></i>` : '')
+        + (s.num !== undefined ? `<b>${s.num}</b>` : '') + '</div>';
+    }).join('');
   }
 
   destroy() { this.wrap.remove(); }
