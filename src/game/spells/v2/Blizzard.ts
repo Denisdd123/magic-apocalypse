@@ -39,8 +39,10 @@ interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: num
 interface Ex { base: number; plus: number; coll: number; frames: string[]; vb?: number; vp?: number; anim?: { f0: number; f: number; last: number }; exp?: boolean }
 const EX17: Ex = { base: 0.7, plus: 0.2, coll: 2.05, frames: EX17F };
 const EX34: Ex = { base: 0.65, plus: 0.25, coll: 2.5, frames: EX34F };
-/** 81 (0x11931c4): картинка Area·0.5 + 0.3, кадры 0.03 / 0.05, каждые 0.035 с scale += 0.05·0.95ⁿ; хитбокс — как раньше (см. отчёт) */
-const EX81: Ex = { base: 0.3, plus: 0, coll: 4, frames: EX81F, vb: 0.5, vp: 0.3, anim: { f0: 0.03, f: 0.05, last: 0.05 }, exp: true };
+/** 81 (0x11931c4): scale Area·0.5 + 0.3, коллайдер 4 × scale (растёт вместе со спрайтом), кадры 0.03 / 0.05, каждые 0.035 с scale += 0.05·0.95ⁿ */
+const EX81: Ex = { base: 0.5, plus: 0.3, coll: 4, frames: EX81F, vb: 0.5, vp: 0.3, anim: { f0: 0.03, f: 0.05, last: 0.05 }, exp: true };
+/** Explosion81_AnimationA: коллайдер с кадра 1 до кадра 10 = 0.03 + 8 × 0.05 с */
+const WIN81 = 0.03 + 8 * 0.05;
 
 /**
  * #17 Метель — 1:1 по коду оригинала (docs/orig/spells/blizzard.md, карточка tasks/blizzard.md):
@@ -155,10 +157,10 @@ class Blizzard extends DataSpell {
       for (let k = 1; k < 4; k++) {
         const x = W.player.x + rnd(-3.6, 3.6) * U, y = W.player.y - rnd(-5.8, 5.8) * U;
         const r = rnd(0.7, 1.1);
-        // 105 (0x1193f58): картинка Area·r·0.35 + 0.25, кадры 11 × 0.045 (+ пустой 12-й); хитбокс — как раньше (см. отчёт)
-        const ex: Ex = { base: r * 0.25, plus: 0.5, coll: 3.5, frames: EX105F, vb: r * 0.35, vp: 0.25, anim: { f0: 0.045, f: 0.045, last: 0.09 } };
-        // BlizzardD: 50 тиков × 0.35 ед. (1.5 с); кадры D1..3 по 0.06 с, scale 1; удар — окно 6 кадров × 0.045 с
-        this.fall(x, y, rnd(70, 75) * DEG, 20, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, this.dmg, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
+        // 105 (0x1193f58): scale (картинка и коллайдер 3.5) Area·r·0.35 + 0.25, кадры 11 × 0.045 (+ пустой 12-й)
+        const ex: Ex = { base: r * 0.35, plus: 0.25, coll: 3.5, frames: EX105F, vb: r * 0.35, vp: 0.25, anim: { f0: 0.045, f: 0.045, last: 0.09 } };
+        // BlizzardD: старт 17.5 ед., 50 тиков × 0.35 ед. (1.5 с); кадры D1..3 по 0.06 с, scale 1; удар — окно 6 кадров × 0.045 с
+        this.fall(x, y, rnd(70, 75) * DEG, 17.5, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, this.dmg, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
         yield this.pSpeed;
       }
     }
@@ -199,7 +201,7 @@ class Blizzard extends DataSpell {
   /** 15 (ID 81): маг + (±3.5, ±5.5) ед., сосулька C (кадры C1..3 по 0.04 с) под −72…−78°, 33 × 0.55 ед., scale 2 */
   private winter() {
     const x = W.player.x + rnd(-3.5, 3.5) * U, y = W.player.y - rnd(-5.5, 5.5) * U;
-    this.fall(x, y, rnd(72, 78) * DEG, 20, 0.55, 33, NEEDLE_C[0], 2, 0, () => this.explode(x, y, this.dmg, { ...EX81, plus: 0.05 }, true, 0.03), NEEDLE_C, 0.04);
+    this.fall(x, y, rnd(72, 78) * DEG, 20, 0.55, 33, NEEDLE_C[0], 2, 0, () => this.explode(x, y, this.dmg, EX81, true, WIN81), NEEDLE_C, 0.04);
   }
 
   // ———— взрывы ————
@@ -213,10 +215,11 @@ class Blizzard extends DataSpell {
       const vs = this.area * ex.vb! + ex.vp!;
       let last = -1;
       W.fx.anim(x, y, ex.frames, ex.anim.f0, ex.anim.f, vs * PX, vs * PX, { last: ex.anim.last, hook: (img, t) => {
-        if (last < win) this.hitBox(x, y, half, dmg, hits, onHit);
+        // AnimationB: каждые 0.035 с (первый раз сразу) scale += 0.05·0.95ⁿ  →  Σ = 1 − 0.95ⁿ⁺¹; коллайдер — дочерний, растёт так же
+        const grow = ex.exp ? 1 - Math.pow(0.95, Math.floor(t / 0.035) + 1) : 0;
+        if (last < win) this.hitBox(x, y, ex.exp ? (ex.coll / 2) * (sc + grow) * U : half, dmg, hits, onHit);
         last = t;
-        // AnimationB: каждые 0.035 с (первый раз сразу) scale += 0.05·0.95ⁿ  →  Σ = 1 − 0.95ⁿ⁺¹
-        if (ex.exp) img.setScale((vs + 1 - Math.pow(0.95, Math.floor(t / 0.035) + 1)) * PX);
+        if (ex.exp) img.setScale((vs + grow) * PX);
       } });
       return;
     }
@@ -276,7 +279,9 @@ class Blizzard extends DataSpell {
     const tint = (d: number) => { const g = Math.round(Math.min(1, c + d) * 255); return (g << 16) | (g << 8) | 255; };
     this.addVis(im, (v) => {
       const f = Math.floor(v.t / 0.04) + 1;
-      if (f > 11) {
+      // 12-е ожидание — пустой кадр (Sprite_Trans), цепочка стартует после него (0.48 с)
+      if (f === 12) { im.setVisible(false); return true; }
+      if (f > 12) {
         if (sv - 1 > 0) for (let j = 0; j < 2; j++) this.etherBoom(x + rnd(-2.8, 2.8) * U, y - rnd(-3.2, 3.2) * U, dmg * 0.9, area * 0.9, sv - 1);
         return false;
       }

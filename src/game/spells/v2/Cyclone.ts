@@ -85,6 +85,8 @@ interface Wind {
   /** скорость, ед. ориг./с */
   v: number;
   dmg: number; hitT: number; hitK: number;
+  /** 25: враги, задетые в текущем окне коллайдера (0.15 с) */
+  hits?: Set<number>;
   acc: number; n: number;
   /** 104: ApplyCulVar (альфа) и UnitApply_StunTime (тают каждый тик) */
   cul: number; stun: number;
@@ -254,9 +256,12 @@ class Cyclone extends DataSpell {
         break;
       // fade — только картинка: AnimationD гаснет 5 шагов по 0.04, G — 10 тиков (урона при угасании нет)
       case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = 0; tint = 0xff42ff; fade = (5 * TD) / TC; break;
-      case 'neutron': sc = S * 0.12 + 0.3 + 0.25 * S * (this.num - 1); coll = 5; v = 2.5; grow = 0; tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
-      case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0.01; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
-      case 'super': sc = S * 0.18 + 0.25; coll = 7; v = 0; grow = 0; fade = 10; break;
+      // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
+      case 'neutron': sc = S * 0.12 + 0.3 + 0.25 * S * (this.num - 1); coll = 5; v = 2.5; grow = 0; expand = S * 0.05625; tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
+      // 25 (ID 88): Expand 0.01 (×0.998), скорость Speed·CulVar·0.06 за тик, CulVar ×0.99 (AnimationF); угасание 4 тика
+      case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0; expand = 0.01; v = 3.0 * 0.06 / TC; fade = 4; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
+      // 39 (ID 95): Expand 0.008; DurationG стартует на 13-м тике появления (AnimationG)
+      case 'super': sc = S * 0.18 + 0.25; coll = 7; v = 0; grow = 0; expand = 0.008; life += 13 * TC; fade = 10; break;
     }
     const [pd, ps] = this.power(kind);
     sc *= ps; grow *= ps; expand *= ps;
@@ -268,7 +273,7 @@ class Cyclone extends DataSpell {
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
-      dmg: this.dmg * pd, hitT: 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
+      dmg: this.dmg * pd, hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
     };
     this.winds.push(w);
     this.draw(w, 0.75);
@@ -282,11 +287,20 @@ class Cyclone extends DataSpell {
     while (w.acc + tick <= w.t) {
       w.acc += tick; w.n++;
       switch (w.kind) {
-        case 'a': case 'typhoon':
+        case 'a':
           // каждые 4 кадра: rotation = TornadoAngle · Random(0.3, 1.2)
           if (w.n % 4 === 0) w.h = w.h0 * rnd(0.3, 1.2);
-          w.sc += w.kind === 'a' ? w.grow : 0.01;
+          w.sc += w.grow;
           break;
+        case 'typhoon': {
+          // Tornado_AnimationF: кадр 4 — rotation = TornadoAngle · Random(0.9, 1.1); position += right·Speed·CulVar·(0.06 | 0.03)
+          if (w.n % 4 === 0) w.h = w.h0 * rnd(0.9, 1.1);
+          const on = w.acc <= w.life;
+          w.v = (3.0 * (on ? 0.06 : 0.03) * w.cul) / TC;
+          w.cul *= on ? 0.99 : 0.98;
+          w.sc += w.expand; w.expand *= 0.998;
+          break;
+        }
         case 'c':
           w.sc *= 0.9933;
           if (w.n === 21) { this.ballLightning(w); w.n = -6; }
@@ -305,9 +319,19 @@ class Cyclone extends DataSpell {
           const ox = w.ox * c - w.oy * s; w.oy = w.ox * s + w.oy * c; w.ox = ox;
           break;
         }
-        case 'neutron':
-          if (w.n % 7 === 0) w.sc += 0.05625 * this.size;
+        case 'neutron': {
+          // Tornado_AnimationE: раз в 7 тиков scale += Expand, Expand ×0.705 (на угасании прибавка ×0.7); скорость 0.025 → 0.02
+          const on = w.acc <= w.life;
+          if (w.n % 7 === 0) { w.sc += w.expand * (on ? 1 : 0.7); w.expand *= 0.705; }
+          w.v = on ? 2.5 : 2.0;
           break;
+        }
+        case 'super': {
+          // Tornado_AnimationG: появление 12 тиков (Expand без затухания), далее Expand ×0.9925 и множитель урона +0.1 за тик
+          w.sc += w.expand;
+          if (w.n > 12 && w.acc <= w.life) { w.expand *= 0.9925; w.hitK += 0.1; }
+          break;
+        }
       }
       if (w.v) { w.x += Math.cos(w.h) * w.v * tick * U; w.y += Math.sin(w.h) * w.v * tick * U; }
     }
@@ -316,11 +340,18 @@ class Cyclone extends DataSpell {
     // урон: Tornado_Attack — wait 0.3, далее раз в 0.33 с, каждый враг раз за тик
     // Tornado_Attack бьёт только пока ApplyTimeON (C_Battle_AllyTornado.c:2526), на угасании коллайдер выключен
     if (w.t >= w.hitT && w.t <= w.life) {
-      w.hitT += 0.33;
       const h = (w.coll * w.sc / 2) * U;
       let d = w.dmg;
-      if (w.kind === 'super') { d *= w.hitK; w.hitK += w.t > w.life ? 0.3 : 0.1; }
-      boxDamage(w.x, w.y, w.h, h, h, d, this.def.id, new Set());
+      if (w.kind === 'super') d *= w.hitK;                  // Damage = Attack × RetainDamageRatio (растёт в AnimationG)
+      if (w.kind === 'typhoon') {
+        // Tornado_AttackF: коллайдер включён 0.15 с (каждый враг раз за окно), затем пауза 0.3
+        if (!w.hits) w.hits = new Set();
+        boxDamage(w.x, w.y, w.h, h, h, d, this.def.id, w.hits);
+        if (w.t >= w.hitT + 0.15) { w.hitT += 0.45; w.hits = undefined; }
+      } else {
+        w.hitT += 0.33;
+        boxDamage(w.x, w.y, w.h, h, h, d, this.def.id, new Set());
+      }
       if (w.kind === 'hole' && w.stun > 0.001) {
         const st = w.stun;
         W.enemies.grid.query(w.x, w.y, h * 1.42, (e) => {
