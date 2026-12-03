@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './ui/style.css';
 import { makeTextures } from './textures';
 import { SPELLS, PASSIVES } from './game/SpellBook';
+import { COMBOS } from './data/spells_data';
 import { ARTIFACTS, SYNERGIES, RARITY, artifactById } from './game/Artifacts';
 import { RUNES } from './game/Pickups';
 import { ENEMY_TYPES } from './game/Enemies';
@@ -367,6 +368,11 @@ function build() {
   imgTile(g, bz('BlizzardB', 3, false), '507 Падающая звезда', 160, 40);
   imgTile(g, bz('Explosion34_', 10), '507: удар', 200, 60, 300);
   imgTile(g, bz('Explosion50_', 14, true, 'incinerate'), '508 Пожар', 200, 50, 300);
+  imgTile(g, bz('Explosion29_', 11), '12 Поджог эфира (в игре синеватый)', 200, 40, 300);
+  imgTile(g, bz('BlizzardC', 3, false), '15 Зимний шторм: игла', 200, 40);
+  imgTile(g, bz('Explosion81_', 11), '15: удар', 260, 50, 300);
+  imgTile(g, bz('BlizzardD', 3, false), '51 Бытие: звезда', 100, 60);
+  imgTile(g, bz('Explosion105_', 11), '51: удар', 200, 45, 300);
 
   g = section('lava-game', 'Лавовое поле — сейчас в игре',
     'Огненная лужа: кадры A→B→C по 0.15 с, проявляется 0.66 с, урон раз в 0.45 с, гаснет 0.66 с. В игре ≈247 px при размере 1.');
@@ -387,6 +393,11 @@ function build() {
   imgTile(g, cy(Array.from({ length: 8 }, (_, i) => `Incinerate15_0${i + 1}`)), '462: молния, ≈0.42 с', 130, 50, 300);
   imgTile(g, cy(['TornadoB0', 'TornadoB1', 'TornadoB2', 'TornadoB3']), '463 Космические пустоты', 200, 60);
   imgTile(g, cy(['TornadoH1', 'TornadoH2', 'TornadoH3']), 'слияние 50 Чёрная дыра', 220, 60);
+  const cyn = (l: string, n: number[]) => cy(n.map((i) => `Tornado${l}${i}`));
+  imgTile(g, cyn('D', [0, 1, 1, 2, 2, 3]), '10 Вихрь (в игре красится в пурпурный)', 120, 50);
+  imgTile(g, cyn('E', [1, 1, 2, 2, 3, 3, 4]), '14 Генерация нейтронов', 180, 33);
+  imgTile(g, cyn('F', [1, 2, 3, 4]), '25 Повелитель тайфуна', 130, 33);
+  imgTile(g, cyn('G', [1, 2, 3]), '39 Супертайфун', 220, 33);
 
   g = section('tsunami-game', 'Цунами — сейчас в игре',
     'Волна идёт вдоль движения, кадры 01-02-03-02 по 0.07–0.09 с. 434 Полюс — ледяная волна. 436 Великое извержение — свои кадры. 435 — те же, что база.');
@@ -399,6 +410,17 @@ function build() {
     'Звезда падает и сжимается в точку (9 × 0.03 с), белая вспышка экрана, трещины на земле гаснут.');
   imgTile(g, Array.from({ length: 9 }, (_, i) => `vfx/armageddon/orig/Armageddon${i + 1}.png`), 'звезда', 60, 30, 500);
   imgTile(g, ['vfx/armageddon/orig/ArmageddonLandA.png'], 'трещины', 260, 1000);
+
+  // Аудит картинок комбинаций (docs/orig/NEXT.md, шаг 0)
+  const ca = section('combo-audit', 'Комбинации — какие картинки сейчас', 'Красные — рисуются заглушкой (кодом). Серые — кадры оригинала есть, но ещё не сверены с видео/кодом.');
+  const STUB = new Set([6, 20, 23, 24, 31, 32, 36, 45, 48, 61]);
+  const BETA_ART = new Set([10, 12, 14, 15, 25, 39, 51, 2, 8, 18, 26, 28, 33, 35, 37, 40, 42, 43, 50, 53, 54, 62]);
+  for (const c of [...COMBOS].sort((a, b) => a.base.spell - b.base.spell || a.id - b.id)) {
+    const d = document.createElement('div'); d.className = 'tile dark';
+    d.style.cssText = 'width:150px;text-align:left;border-color:' + (STUB.has(c.id) ? '#e0524d' : BETA_ART.has(c.id) ? '#3f9b5f' : '#555e70');
+    d.textContent = `${c.id}. ${c.name} — ${SPELLS.find((x) => String(x.id) === String(c.base.spell))?.name ?? c.base.propName}: ${STUB.has(c.id) ? 'заглушка' : BETA_ART.has(c.id) ? 'готово' : 'сверить'}`;
+    ca.appendChild(d);
+  }
 
   g = section('vfx', 'Огненный шар (старая проба)',
     'Шар нарисован слоями по меркам оригинала: красная кайма → золото → бледный → крем, языки-капсулы назад (research/vfx/fireball/ball_draw.py), 6 кадров по 0.06 с. ' +

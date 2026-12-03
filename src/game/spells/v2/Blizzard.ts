@@ -13,57 +13,34 @@ const ASPEED = 0.083;
 /** 506 Лютый холод: BlizzardSlowRatioNum = 3 % за стек */
 const SLOW_STEP = 0.03;
 
-// ——— текстуры-заглушки по меркам спрайтов (рисуем с Денисом позже); [ключ, ширина, высота, во сколько раз меньше спрайта] ———
-const T = { c: 'bz_c', d: 'bz_d', burst: 'bz_burst', fire: 'bz_fire' };
 /** кадры оригинала (холсты Unity: BlizzardA/B 280×120, Explosion17/34/50 — 380×380; PPU 100 → масштаб = localScale × PX) */
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 const NEEDLE = ['bz_BlizzardA1', 'bz_BlizzardA2', 'bz_BlizzardA3'], STAR = ['bz_BlizzardB1', 'bz_BlizzardB2', 'bz_BlizzardB3'];
 const EX17F = seq('bz_Explosion17', 7), EX34F = seq('bz_Explosion34', 10), EX50F = seq('bz_Explosion50', 14);
+/** комбо 15 / 51: сосульки C и D (по 3 кадра); взрывы Explosion29 / 81 / 105 — по 11 кадров (холсты Unity 300 / 520 / 400 px) */
+const NEEDLE_C = ['bz_BlizzardC1', 'bz_BlizzardC2', 'bz_BlizzardC3'], NEEDLE_D = ['bz_BlizzardD1', 'bz_BlizzardD2', 'bz_BlizzardD3'];
+const EX29F = seq('bz_Explosion29', 11), EX81F = seq('bz_Explosion81', 11), EX105F = seq('bz_Explosion105', 11);
 /** список загрузки (GameScene.preload): [ключ, путь от public]; Explosion50 — общие файлы с Испепелением */
 export const BLIZZARD_LOAD: [string, string][] = [
   ...[...NEEDLE, ...STAR].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.png`]),
   ...[...EX17F, ...EX34F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.png`]),
+  ...[...NEEDLE_C, ...NEEDLE_D, ...EX29F, ...EX81F, ...EX105F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.png`]),
   ...EX50F.map((k): [string, string] => [k, `vfx/incinerate/orig/${k.slice(3)}.png`]),
 ];
 /** кадр сосульки меняется каждые 0.04 с (BlizzardA/B_AnimationA) */
 const NEEDLE_DT = 0.04;
-
-function textures() {
-  const tx = W.scene.textures;
-  const make = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) => {
-    if (tx.exists(key)) return;
-    const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
-    draw(g); g.generateTexture(key, w, h); g.destroy();
-  };
-  // BlizzardC1 168×22 (×2)
-  make(T.c, 84, 11, (g) => { g.fillStyle(0x9fe0ff, 0.4); g.fillEllipse(42, 5.5, 82, 10); g.fillStyle(0xffffff, 1); g.fillTriangle(6, 4, 83, 5.5, 6, 7); });
-  // BlizzardD1 126×126 (×2): снежинка-кристалл
-  make(T.d, 63, 63, (g) => {
-    g.fillStyle(0xbfeaff, 0.3); g.fillCircle(31.5, 31.5, 30);
-    g.fillStyle(0xffffff, 1);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.fillTriangle(31.5, 31.5, 31.5 + Math.cos(a) * 28 - Math.sin(a) * 3, 31.5 + Math.sin(a) * 28 + Math.cos(a) * 3, 31.5 + Math.cos(a) * 28 + Math.sin(a) * 3, 31.5 + Math.sin(a) * 28 - Math.cos(a) * 3); }
-  });
-  // Explosion17/34/81/105: ледяной разрыв (видимая ≈90 из 100)
-  make(T.burst, 100, 100, (g) => {
-    g.fillStyle(0xffffff, 0.25); g.fillCircle(50, 50, 45);
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.fillStyle(0xffffff, 0.9); g.fillTriangle(50, 50, 50 + Math.cos(a - 0.12) * 44, 50 + Math.sin(a - 0.12) * 44, 50 + Math.cos(a + 0.12) * 44, 50 + Math.sin(a + 0.12) * 44); }
-    g.fillStyle(0xffffff, 1); g.fillCircle(50, 50, 14);
-  });
-  // Explosion50/29: огненный клуб
-  make(T.fire, 100, 100, (g) => {
-    g.fillStyle(0xff3a10, 0.5); g.fillCircle(50, 50, 46);
-    g.fillStyle(0xff9a20, 1); g.fillCircle(50, 50, 32);
-    g.fillStyle(0xffe890, 1); g.fillCircle(50, 50, 16);
-  });
-}
+/** Sprite_Blizzard (общий для A–E): цвет (1,1,1,0.882); материал EffectSprite_Mat — обычная альфа (Src 1 / Dst 0) */
+const SPRITE_BLIZZARD_A = 0.882;
 
 interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: number) => boolean }
 
-/** параметры взрыва: scale = Area·base + plus; коллайдер — квадрат coll × scale; px — видимый размер кадра оригинала */
-interface Ex { base: number; plus: number; coll: number; px: number; tex: string; tint: number; frames?: string[] }
-const EX17: Ex = { base: 0.7, plus: 0.2, coll: 2.05, px: 222, tex: T.burst, tint: 0xd8f2ff, frames: EX17F };
-const EX34: Ex = { base: 0.65, plus: 0.25, coll: 2.5, px: 321, tex: T.burst, tint: 0xe8f8ff, frames: EX34F };
-const EX81: Ex = { base: 0.3, plus: 0, coll: 4, px: 255, tex: T.burst, tint: 0xbfe6ff };
+/** параметры взрыва: scale = Area·base + plus; коллайдер — квадрат coll × scale.
+ *  vb/vp — масштаб КАРТИНКИ по коду оригинала (Area·vb + vp), если он не совпадает с хитбоксом; anim — паузы кадров (первый, остальные, последний); exp — Explosion81_AnimationB */
+interface Ex { base: number; plus: number; coll: number; frames: string[]; vb?: number; vp?: number; anim?: { f0: number; f: number; last: number }; exp?: boolean }
+const EX17: Ex = { base: 0.7, plus: 0.2, coll: 2.05, frames: EX17F };
+const EX34: Ex = { base: 0.65, plus: 0.25, coll: 2.5, frames: EX34F };
+/** 81 (0x11931c4): картинка Area·0.5 + 0.3, кадры 0.03 / 0.05, каждые 0.035 с scale += 0.05·0.95ⁿ; хитбокс — как раньше (см. отчёт) */
+const EX81: Ex = { base: 0.3, plus: 0, coll: 4, frames: EX81F, vb: 0.5, vp: 0.3, anim: { f0: 0.03, f: 0.05, last: 0.05 }, exp: true };
 
 /**
  * #17 Метель — 1:1 по коду оригинала (docs/orig/spells/blizzard.md, карточка tasks/blizzard.md):
@@ -94,7 +71,6 @@ class Blizzard extends DataSpell {
 
   onChange() {
     super.onChange();
-    textures();
     if (!this.co) this.co = new Co(this.loop());
   }
 
@@ -178,9 +154,11 @@ class Blizzard extends DataSpell {
     for (;;) {
       for (let k = 1; k < 4; k++) {
         const x = W.player.x + rnd(-3.6, 3.6) * U, y = W.player.y - rnd(-5.8, 5.8) * U;
-        const ex: Ex = { base: rnd(0.7, 1.1) * 0.25, plus: 0.5, coll: 3.5, px: 379, tex: T.burst, tint: 0xe0f4ff };
-        // BlizzardD: 50 тиков × 0.35 ед. (1.5 с); удар — окно 6 кадров × 0.045 с
-        this.fall(x, y, rnd(70, 75) * DEG, 20, 0.35, 50, T.d, 2, 0, () => this.explode(x, y, this.dmg, ex, true, 6 * 0.045));
+        const r = rnd(0.7, 1.1);
+        // 105 (0x1193f58): картинка Area·r·0.35 + 0.25, кадры 11 × 0.045 (+ пустой 12-й); хитбокс — как раньше (см. отчёт)
+        const ex: Ex = { base: r * 0.25, plus: 0.5, coll: 3.5, frames: EX105F, vb: r * 0.35, vp: 0.25, anim: { f0: 0.045, f: 0.045, last: 0.09 } };
+        // BlizzardD: 50 тиков × 0.35 ед. (1.5 с); кадры D1..3 по 0.06 с, scale 1; удар — окно 6 кадров × 0.045 с
+        this.fall(x, y, rnd(70, 75) * DEG, 20, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, this.dmg, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
         yield this.pSpeed;
       }
     }
@@ -188,15 +166,16 @@ class Blizzard extends DataSpell {
 
   // ———— падения ————
   /** сосулька от (x, y) − dir·start ед., шаг step ед. за тик, n тиков; затем onLand */
-  private fall(x: number, y: number, ang: number, start: number, step: number, n: number, tex: string, k: number, spin: number, onLand: () => void, frames?: string[]) {
+  private fall(x: number, y: number, ang: number, start: number, step: number, n: number, tex: string, k: number, spin: number, onLand: () => void, frames?: string[], fdt = NEEDLE_DT) {
     const c = Math.cos(ang), s = Math.sin(ang);
-    const im = this.img(tex, DEPTH.top, !frames).setRotation(spin ? Math.random() * 6.28 : ang).setScale(PX * k);
+    const im = this.img(tex, DEPTH.top, false).setRotation(spin ? Math.random() * 6.28 : ang).setScale(PX * k);
+    if (frames === NEEDLE_C || frames === NEEDLE_D) im.setAlpha(SPRITE_BLIZZARD_A);   // Sprite_Blizzard.color.a = 0.88 (сцена C_BattleField)
     let i = 0, acc = 0;
     const place = () => im.setPosition(x - c * (start - step * i) * U, y - s * (start - step * i) * U);
     place();
     this.addVis(im, (v0, dt) => {
       acc += dt;
-      if (frames) im.setTexture(frames[Math.floor(v0.t / NEEDLE_DT) % 3]);
+      if (frames) im.setTexture(frames[Math.floor(v0.t / fdt) % 3]);
       while (acc >= TICK && i < n) { acc -= TICK; i++; }
       place();
       if (spin) im.rotation += spin * dt;
@@ -217,10 +196,10 @@ class Blizzard extends DataSpell {
     this.fall(x, y, rnd(70, 75) * DEG, 20, 0.5, 37, STAR[0], 1.5, 0, () => this.explode(x, y, this.dmg, EX34, true), STAR);
   }
 
-  /** 15 (ID 81): маг + (±3.5, ±5.5) ед., сосулька C под −72…−78°, 33 × 0.55 ед., scale 2 */
+  /** 15 (ID 81): маг + (±3.5, ±5.5) ед., сосулька C (кадры C1..3 по 0.04 с) под −72…−78°, 33 × 0.55 ед., scale 2 */
   private winter() {
     const x = W.player.x + rnd(-3.5, 3.5) * U, y = W.player.y - rnd(-5.5, 5.5) * U;
-    this.fall(x, y, rnd(72, 78) * DEG, 20, 0.55, 33, T.c, 2 * 2, 0, () => this.explode(x, y, this.dmg, { ...EX81, plus: 0.05 }, true, 0.03));
+    this.fall(x, y, rnd(72, 78) * DEG, 20, 0.55, 33, NEEDLE_C[0], 2, 0, () => this.explode(x, y, this.dmg, { ...EX81, plus: 0.05 }, true, 0.03), NEEDLE_C, 0.04);
   }
 
   // ———— взрывы ————
@@ -229,21 +208,21 @@ class Blizzard extends DataSpell {
     const sc = this.area * ex.base + ex.plus, half = (ex.coll / 2) * sc * U;
     const hits = new Set<number>();
     const onHit = freeze ? this.freezeHit : null;
-    if (ex.frames) {
-      // Explosion_Animation: кадр 1 (коллайдер) 0.06 с, дальше по 0.06 с; холст 380×380 → scale = (Area·Base + Plus)·PX
-      this.hitBox(x, y, half, dmg, hits, onHit);   // окно коллайдера 0.06 с — урон разово в 1-й кадр
-      W.fx.anim(x, y, ex.frames, 0.06, 0.06, sc * PX);
+    if (ex.anim) {
+      // Explosion81_AnimationA/B, Explosion105_Animation: паузы кадров по коду, окно коллайдера win; масштаб картинки vb/vp
+      const vs = this.area * ex.vb! + ex.vp!;
+      let last = -1;
+      W.fx.anim(x, y, ex.frames, ex.anim.f0, ex.anim.f, vs * PX, vs * PX, { last: ex.anim.last, hook: (img, t) => {
+        if (last < win) this.hitBox(x, y, half, dmg, hits, onHit);
+        last = t;
+        // AnimationB: каждые 0.035 с (первый раз сразу) scale += 0.05·0.95ⁿ  →  Σ = 1 − 0.95ⁿ⁺¹
+        if (ex.exp) img.setScale((vs + 1 - Math.pow(0.95, Math.floor(t / 0.035) + 1)) * PX);
+      } });
       return;
     }
-    const im = this.img(ex.tex, DEPTH.fx, true).setPosition(x, y).setTint(ex.tint).setRotation(Math.random() * 6.28);
-    const full = (ex.px / 90) * PX * sc;
-    this.addVis(im, (v, dt) => {
-      // окно коллайдера: кадр, начавшийся внутри окна, ещё бьёт (окно 0.03 с короче кадра 1/30 с)
-      if (v.t - dt < win) this.hitBox(x, y, half, dmg, hits, onHit);
-      const k = Math.min(1, v.t / 0.6);
-      im.setScale(full * (0.3 + 0.7 * Math.min(1, v.t / 0.18))).setAlpha(1 - k * k);
-      return v.t < 0.6;
-    });
+    // Explosion_Animation: кадр 1 (коллайдер) 0.06 с, дальше по 0.06 с; холст 380×380 → scale = (Area·Base + Plus)·PX
+    this.hitBox(x, y, half, dmg, hits, onHit);   // окно коллайдера 0.06 с — урон разово в 1-й кадр
+    W.fx.anim(x, y, ex.frames, 0.06, 0.06, sc * PX);
   }
 
   private hitBox(x: number, y: number, half: number, dmg: number, hits: Set<number>, onHit: ((e: Enemy) => void) | null) {
@@ -291,8 +270,10 @@ class Blizzard extends DataSpell {
 
   private etherBoom(x: number, y: number, dmg: number, area: number, sv: number) {
     const sc = area * 0.4 + 0.2, half = (3.2 / 2) * sc * U, hits = new Set<number>();
-    const im = this.img(T.fire, DEPTH.fx, true).setPosition(x, y).setTint(0xd8c8ff);
-    const full = (220 / 90) * PX * sc;
+    const im = this.img(EX29F[0], DEPTH.fx, false).setPosition(x, y).setScale(PX * sc);
+    // Explosion29_Animation: цвет R,G = 0.3 / 0.4 / 0.5 (SV01 0 / 1 / 2), B = 1; кадр 1 белый, 2: +0.2, 3: +0.1, 4–11: сам цвет
+    const c = sv === 0 ? 0.3 : sv === 1 ? 0.4 : 0.5;
+    const tint = (d: number) => { const g = Math.round(Math.min(1, c + d) * 255); return (g << 16) | (g << 8) | 255; };
     this.addVis(im, (v) => {
       const f = Math.floor(v.t / 0.04) + 1;
       if (f > 11) {
@@ -300,10 +281,10 @@ class Blizzard extends DataSpell {
         return false;
       }
       if (f >= 3 && f < 8) boxDamage(x, y, 0, half, half, dmg, this.def.id, hits);
-      im.setScale(full * Math.min(1, f / 4)).setAlpha(f <= 6 ? 1 : 1 - (f - 6) / 6);
+      im.setTexture(EX29F[f - 1]);
+      if (f === 1) im.clearTint(); else im.setTint(tint(f === 2 ? 0.2 : f === 3 ? 0.1 : 0));
       return true;
     });
   }
 }
-
 export const BLIZZARD = defFromData(SPELL_BY_ID[17], (def) => new Blizzard(def, SPELL_BY_ID[17]));

@@ -52,14 +52,21 @@ function textures() {
   });
 }
 
-/** кадры оригинала (полные холсты Unity: TornadoA 400², C 600², B0 428² / B1..3 600², H 720², Incinerate15 220×148) */
+/** кадры оригинала (полные холсты Unity: TornadoA 400², C 600², B0 428² / B1..3 600², H 720², D/F 328², E 648², G 720², Incinerate15 220×148) */
 const DIR = 'vfx/cyclone/orig/';
 const FA = [1, 2, 3, 4].map((i) => `cy_TornadoA${i}`);
 const FC = [1, 2, 3, 4].map((i) => `cy_TornadoC${i}`);
 const FB = [0, 1, 2, 3].map((i) => `cy_TornadoB${i}`);
 const FH = [1, 2, 3].map((i) => `cy_TornadoH${i}`);
 const FL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `cy_Incinerate15_0${i}`);
-export const CYCLONE_LOAD: [string, string][] = [...FA, ...FC, ...FB, ...FH, ...FL]
+/** слияния 10 / 14 / 25 / 39 */
+const FD = [0, 1, 2, 3].map((i) => `cy_TornadoD${i}`);
+const FE = [1, 2, 3, 4].map((i) => `cy_TornadoE${i}`);
+const FF = [1, 2, 3, 4].map((i) => `cy_TornadoF${i}`);
+const FG = [1, 2, 3].map((i) => `cy_TornadoG${i}`);
+/** AnimationD: белый TornadoD0 0.09 с, далее шаг 0.04 с */
+const D0 = unityWait(0.09), TD = unityWait(0.04);
+export const CYCLONE_LOAD: [string, string][] = [...FA, ...FC, ...FB, ...FH, ...FD, ...FE, ...FF, ...FG, ...FL]
   .map((k): [string, string] => [k, `${DIR}${k.slice(3)}.png`]);
 /** ElectricD_Animation: [кадр (-1 пусто), длительность, сдвиг +0.2 ед. на этом шаге] */
 const ELEC: [number, number, number][] = [[0, 0.03, 0], [1, 0.03, 1], [-1, 0.03, 0], [2, 0.06, 1], [3, 0.06, 1],
@@ -135,7 +142,8 @@ class Cyclone extends DataSpell {
         this.winds[i] = this.winds[this.winds.length - 1]; this.winds.pop();
       }
     }
-    this.alive = this.winds.length;
+    // КД 39 ждёт только первые 3 тика угасания (как было), дальше вихрь лишь дорисовывается
+    this.alive = this.winds.filter((w) => w.kind !== 'super' || w.t - w.life < 3 * TC).length;
   }
 
   // ———— корутины каста ————
@@ -244,15 +252,16 @@ class Cyclone extends DataSpell {
         if (kind === 'b') { x += rnd(-3.8, 3.8) * U; y += rnd(-5.5, 5.5) * U; sc = S * 0.25; coll = 3.75; expand = 0.03; fade = 8; fadeA = 0.09375; }
         else { sc = S * 0.1 + 0.1; coll = 6; expand = 0.055; life += 1.0; fade = 20; tint = this.hasOrig() ? 0xffffff : 0x8040c0; }
         break;
-      case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = 0; tint = 0xff42ff; break;
-      case 'neutron': sc = S * 0.12 + 0.3 + 0.25 * S * (this.num - 1); coll = 5; v = 2.5; grow = 0; tint = 0xffe0a0; break;
-      case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0.01; tint = 0xd0f0ff; break;
-      case 'super': sc = S * 0.18 + 0.25; coll = 7; v = 0; grow = 0; break;
+      // fade — только картинка: AnimationD гаснет 5 шагов по 0.04, G — 10 тиков (урона при угасании нет)
+      case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = 0; tint = 0xff42ff; fade = (5 * TD) / TC; break;
+      case 'neutron': sc = S * 0.12 + 0.3 + 0.25 * S * (this.num - 1); coll = 5; v = 2.5; grow = 0; tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
+      case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0.01; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
+      case 'super': sc = S * 0.18 + 0.25; coll = 7; v = 0; grow = 0; fade = 10; break;
     }
     const [pd, ps] = this.power(kind);
     sc *= ps; grow *= ps; expand *= ps;
     const img = (this.pool.pop() ?? W.scene.add.image(0, 0, tex)).setTexture(tex).setVisible(true)
-      .setDepth(DEPTH.zone).setBlendMode(kind === 'b' || kind === 'hole' ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
+      .setDepth(DEPTH.zone).setBlendMode(kind === 'a' || kind === 'c' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setTint(tint).setAlpha(0.75).setRotation(ang);
     // слияние 10 (Bullet_Create case 0x4c): угол случайный, радиус по X и по Y отдельно Random(0.95, 4.65) ед.
     const oa = Math.random() * Math.PI * 2, orad = () => (0.95 + Math.random() * 3.7) * U;
@@ -329,7 +338,35 @@ class Cyclone extends DataSpell {
 
   private hasOrig() { return W.scene.textures.exists(FA[0]); }
 
+  /** кадры слияний 10/14/25/39: Tornado_AnimationD/E/F/G (кадр, альфа, поворот — по коду) */
+  private drawFusion(w: Wind) {
+    const over = w.t - w.life;
+    let f: string, a = 0.85, rot = w.h;
+    if (w.kind === 'orbit') {
+      // D0 белый непрозрачный 0.09 с; затем период 5 шагов: D1 D1 D2 D2 D3; цвет (1, 0.26, 1, 0.7), угасание −0.15 за шаг
+      const first = w.t < D0;
+      f = first ? FD[0] : FD[[1, 1, 2, 2, 3][Math.floor((w.t - D0) / TD) % 5]];
+      a = first ? 1 : over < 0 ? 0.7 : 0.7 - 0.15 * (Math.floor(over / TD) + 1);
+      w.img.setTint(first ? 0xffffff : 0xff42ff);
+      rot += w.n * 1.95 * DEG;                       // дочерний к вращающемуся центру
+    } else if (w.kind === 'super') {
+      // появление +0.05 за тик до 0.6; поворот +30° на каждом 3-м тике (Unity против часовой)
+      f = FG[w.n % 3];
+      a = over < 0 ? Math.min(0.6, 0.05 * (w.n + 1)) : 0.6 - 0.06 * (Math.floor(over / TC) + 1);
+      rot = -Math.floor((w.n + 1) / 3) * 30 * DEG;
+    } else {
+      // E: период 7 тиков E1 E1 E2 E2 E3 E3 E4; F: по тику F1..F4; угасание 0.85 − 0.2125·i
+      f = w.kind === 'neutron' ? FE[[0, 0, 1, 1, 2, 2, 3][w.n % 7]] : FF[w.n % 4];
+      if (over >= 0) a = 0.85 - 0.2125 * (Math.floor(over / TC) + 1);
+    }
+    w.img.setTexture(f).setPosition(w.x, w.y).setScale(PX * w.sc).setRotation(rot).setAlpha(Math.max(0, a));
+  }
+
   private draw(w: Wind, a: number) {
+    if (this.hasOrig() && (w.kind === 'orbit' || w.kind === 'neutron' || w.kind === 'typhoon' || w.kind === 'super')) {
+      this.drawFusion(w);
+      return;
+    }
     // кадры оригинала (если загружены): масштаб = localScale × PX на px холста
     if (this.hasOrig() && (w.kind === 'a' || w.kind === 'c' || w.kind === 'b' || w.kind === 'hole')) {
       let f: string;
