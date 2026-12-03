@@ -112,7 +112,8 @@ class Meteor extends DataSpell {
 
   // ———— Play_Meteor ————
   private *loop(): Generator<number, void, unknown> {
-    if (!this.once) yield this.pSpeed;
+    if (this.once) { yield* this.pandora(); this.castDone = true; return; }
+    yield this.pSpeed;
     if (this.hasCombo(5)) { yield* this.warClimate(); return; }
     for (;;) {
       if (this.hasCombo(41)) yield* this.flameStorm();
@@ -145,6 +146,29 @@ class Meteor extends DataSpell {
       }
       if (this.once) return;
       yield this.pSpeed;
+    }
+  }
+
+  /**
+   * Ящик Пандоры, ветка 2 (Play_Pandora, C_Battle_AllyUnit.c:18337): wait 0.5; изучено 10041 (слияние 41) — кольца
+   * как у Пламенного шторма; иначе MeteorNum метеоров текущего BulletID_Meteor из того же мешка 12 ячеек,
+   * пауза 0.2 с (у Play_Meteor — DSpeed 0.15). Без Небесного календаря и Портала (их нет в Play_Pandora).
+   * Ульта 35 (один метеор в точке мага) — ультимейтов в бете нет.
+   */
+  private *pandora(): Generator<number, void, unknown> {
+    yield 0.5;
+    if (this.hasCombo(41)) { yield* this.flameStorm(); return; }
+    const n = this.hasCombo(35) ? 3 : this.hasProp(445) ? 1 : this.count;
+    const area = this.hasProp(445) && !this.hasCombo(35) ? this.area + this.count * 0.5 : this.area;
+    for (let i = 0; i < n; i++) {
+      const [cx, cy] = this.cell();
+      const x = W.player.x + cx * U, y = W.player.y - cy * U;
+      if (this.hasCombo(35)) this.impact(x, y, area, i === 0, 1);
+      else if (this.hasCombo(5)) this.warFall(x, y);
+      else if (this.hasProp(445)) this.asteroid(x, y, area, 1);
+      else if (this.hasProp(443)) this.volcano(x, y, area, i, 1);
+      else this.fallA(x, y, area, 1);
+      if (i + 1 < n) yield 0.2;
     }
   }
 
@@ -239,15 +263,19 @@ class Meteor extends DataSpell {
   /** 5 Военный климат (Com01, ID 25, MeteorD): поток в ±4.6 × ±5.8 ед., пауза PSpeed'·Random(0.2, 1.0) */
   private *warClimate(): Generator<number, void, unknown> {
     for (;;) {
-      const x = W.player.x + rnd(-4.6, 4.6) * U, y = W.player.y - rnd(-5.8, 5.8) * U;
-      const area = this.area, dmg = this.dmg * (7 / 6);   // данные ×6, код ×7
-      this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {
-        this.explode(x, y, area, dmg, EX25);
-        this.scorch(x, y, area * 1.1, T.land1);
-      }, ROCK_A, TR_D);
+      this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U);
       const ps = Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
       yield ps * rnd(0.2, 1.0);
     }
+  }
+
+  /** один метеор ID 25 (MeteorD) */
+  private warFall(x: number, y: number) {
+    const area = this.area, dmg = this.dmg * (7 / 6);   // данные ×6, код ×7
+    this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {
+      this.explode(x, y, area, dmg, EX25);
+      this.scorch(x, y, area * 1.1, T.land1);
+    }, ROCK_A, TR_D);
   }
 
   /** 41 Пламенный шторм (Com03, ID 97): лучи 360/AddNum от 90°, шаг 1.84 ед., центр маг + 0.5 ед. вверх, ряд за рядом через 0.2 с */

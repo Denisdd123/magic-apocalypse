@@ -16,8 +16,12 @@ export const PROP_TINTS = [0xff8a6a, 0x7ab8ff, 0xffd25a];
 export abstract class DataSpell extends Spell {
   /** очаровано (0/1): оригинал кладёт метку 8000+id и гасит кнопку до конца забега */
   enchants = 0;
-  /** разовый каст без перезарядки (Ящик Пандоры): метеор / вихрь / цунами */
+  /** разовый каст по узору Play_Pandora (Ящик Пандоры): метеор / вихрь / цунами */
   once = false;
+  /** каст Пандоры закончился (корутина дошла до конца) — с этого момента идёт её перезарядка */
+  castDone = false;
+  /** множитель урона (Play_Pandora: ApplyDamageRatio = Synergy44_Var, «Хаос» ×2) */
+  dmgMul = 1;
   /** слияние, основой которого стало это заклинание */
   fusion: ComboData | null = null;
   private modCache: Mod[] | null = null;
@@ -61,7 +65,7 @@ export abstract class DataSpell extends Spell {
   /** Урон от произвольной базы в % ATK оригинала (для вторичных ударов: взрыв, осколки) */
   dmgOf(origPct: number, extraUp = 0): number {
     // оригинал: база × (Σ% урона заклинания + % всей магии + 100)% × clamp((100 − Σснижений)%) × Attack (balance.md §5)
-    let add = 0, up = extraUp, down = 0, mul = 1;
+    let add = 0, up = extraUp, down = 0, mul = this.dmgMul;
     for (const m of this.mods()) {
       if (m.stat !== 'dmg') continue;
       if (m.op === 'add' || m.op === 'sec') add += m.v;

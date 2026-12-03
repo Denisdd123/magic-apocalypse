@@ -320,16 +320,25 @@ export class ArtifactSet {
   private bondPending = false;
   /** окно «Связь» (показывает GameScene) */
   onBond: (() => void) | null = null;
-  /** разовые касты Ящика Пандоры (живут 8 с, чтобы снаряды долетели) */
+  /** разовые касты Ящика Пандоры (после конца каста живут ещё 6 с, чтобы снаряды долетели) */
   private ghosts: { sp: DataSpell; t: number }[] = [];
 
-  /** Play_Pandora: Random(1, 4) — вихрь / метеор / цунами с обычным уроном (эффект 69 = перезарядка) */
+  /**
+   * Play_Pandora (C_Battle_AllyUnit.c:17797): wait ApplyPandoraCooldown → wait 0.5 → Random(1, 4): вихрь / метеор / цунами.
+   * Каст берёт ТЕКУЩИЕ UnitApply_* и BulletID мага: число, свойства ур. 7 и слияния изученного заклинания;
+   * не изучено — базовые значения таблицы (= ур. 1). Урон × Synergy44_Var («Хаос» ×2). Перезарядка — после конца каста.
+   */
   pandora() {
     const def = [CYCLONE, METEOR, TSUNAMI][(Math.random() * 3) | 0];
     const sp = def.create() as DataSpell;
+    const own = W.book.spells.get(def.id) as DataSpell | undefined;
+    if (own) { sp.level = own.level; sp.attrs = new Set(own.attrs); sp.enchants = own.enchants; sp.fusion = own.fusion; }
+    sp.dmgMul = this.synNums.has(44) ? 2 : 1;
     sp.once = true; sp.onChange();
-    this.ghosts.push({ sp, t: 8 });
+    this.ghosts.push({ sp, t: 6 });
   }
+  /** идёт каст Пандоры — её таймер стоит */
+  private pandoraBusy() { return this.ghosts.some((g) => !g.sp.castDone); }
   private dynT = 0;
   private scanT = 0;
   private dyn: Record<DynKey, number> = Object.fromEntries(DYN_KEYS.map((k) => [k, 0])) as Record<DynKey, number>;
@@ -626,10 +635,12 @@ export class ArtifactSet {
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
       g.sp.update(dt);
-      if ((g.t -= dt) <= 0) { g.sp.destroy(); this.ghosts.splice(i, 1); }
+      if (g.sp.castDone && (g.t -= dt) <= 0) { g.sp.destroy(); this.ghosts.splice(i, 1); }
     }
     // периодические артефакты
+    const pandoraBusy = this.pandoraBusy();
     for (const [id, t] of this.timers) {
+      if (pandoraBusy && id === KEY_BY_NUM.get(83)) continue;
       const nt = t - dt;
       if (nt <= 0) {
         const def = artifactById(id);

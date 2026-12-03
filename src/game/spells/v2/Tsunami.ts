@@ -116,14 +116,16 @@ class Tsunami extends DataSpell {
 
   // ———— Play_Tsunami ————
   private *loop(): Generator<number, void, unknown> {
-    if (!this.once) yield this.pSpeed;
+    // Ящик Пандоры, ветка 3 (Play_Pandora, C_Battle_AllyUnit.c:18310): wait 0.5, затем тот же залп, что у Play_Tsunami
+    // (звук + wait 0.5, ветки по BulletID_Tsunami); Волшебной флейты в Play_Pandora нет
+    yield this.once ? 0.5 : this.pSpeed;
     for (;;) {
       const P = W.player, bx = P.x, by = P.y;
       yield 0.5;
       const n = this.count;
       // 146 Волшебная флейта (эффект 265 = 12 %): 3 накопления (+12 % урона, КД ×0.88), 4-й запуск — сброс
       const flute = (W.stats.artFx[265] ?? 0) / 100;
-      if (this.fusion || flute <= 0 || this.sumN > 2) { this.sumDmg = 1; this.sumCool = 1; this.sumN = 0; }
+      if (this.once || this.fusion || flute <= 0 || this.sumN > 2) { this.sumDmg = 1; this.sumCool = 1; this.sumN = 0; }
       else { this.sumDmg += flute; this.sumCool *= 1 - flute; this.sumN++; }
       if (this.hasCombo(61)) {
         // ID 123: кольцо, все в одном кадре
@@ -159,7 +161,7 @@ class Tsunami extends DataSpell {
           yield lava ? 0.095 + rnd(-0.03, 0.03) : 0.123 + rnd(-0.03, 0.06);
         }
       }
-      if (this.once) return;
+      if (this.once) { this.castDone = true; return; }
       yield this.pSpeed * this.sumCool + 0.5;
     }
   }

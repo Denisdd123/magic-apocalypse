@@ -140,6 +140,7 @@ class Cyclone extends DataSpell {
 
   // ———— корутины каста ————
   private *loop(): Generator<number, void, unknown> {
+    if (this.once) { yield* this.pandora(); this.castDone = true; return; }
     if (this.hasCombo(50)) { yield* this.blackHole(); return; }
     if (!this.once) yield this.pSpeed;
     for (;;) {
@@ -189,6 +190,23 @@ class Cyclone extends DataSpell {
   }
 
   /**
+   * Ящик Пандоры, ветка 1 (Play_Pandora, C_Battle_AllyUnit.c:18635): wait 0.5; TornadoNum вихрей текущего ApplyID_Tornado
+   * по одному через TornadoDelay (0.35 с), без нацеливания: цель E = маг + сдвиг у края квадрата —
+   * сторона Random(1,4): x ∈ ±[1.2, 2.625] при y ∈ [−2.625, 2.625] или наоборот (ед., y вверх). PowerVar = (1, 1).
+   */
+  private *pandora(): Generator<number, void, unknown> {
+    yield 0.5;
+    const kind: Kind = this.hasCombo(50) ? 'hole' : this.hasCombo(39) ? 'super' : this.hasCombo(10) ? 'orbit'
+      : this.hasCombo(14) ? 'neutron' : this.hasCombo(25) ? 'typhoon' : this.hasProp(463) ? 'b' : this.hasProp(462) ? 'c' : 'a';
+    for (let i = 0; i < this.num; i++) {
+      const side = 1 + ((Math.random() * 4) | 0), band = rnd(1.2, 2.625) * (side % 2 ? -1 : 1), free = rnd(-2.625, 2.625);
+      const ox = side <= 2 ? band : free, oy = side <= 2 ? free : band;
+      this.make(kind, Math.atan2(-oy, ox));
+      yield VOID_DELAY;
+    }
+  }
+
+  /**
    * 50 Чёрная дыра — Play_Tornado_Com05 (C_Battle_AllyUnit.c:28568): wait PSpeed + 1.0; серия Num дыр
    * через TornadoDelay 0.35 с (ID 104, в точке мага); после последней — wait PSpeed + TornadoTime + 1.8
    * (допкаст AddCastRan у нас не реализован ни у кого — база 0). Расписание жёсткое, конца дыр не ждёт.
@@ -207,7 +225,7 @@ class Cyclone extends DataSpell {
   /** 141 Опахало (эффект 410 = 5): каждый 6-й вихрь — урон ×2, размер ×1.75 (в коде; Пустоты и слияние 50 — ×1.5) */
   private power(kind: Kind): [number, number] {
     const n = W.stats.artFx[410] ?? 0;
-    if (n < 1 || (kind !== 'a' && kind !== 'c' && kind !== 'b' && kind !== 'hole')) return [1, 1];
+    if (this.once || n < 1 || (kind !== 'a' && kind !== 'c' && kind !== 'b' && kind !== 'hole')) return [1, 1];
     if (this.powerN < n) { this.powerN++; return [1, 1]; }
     this.powerN = 0;
     return [2, kind === 'a' || kind === 'c' ? 1.75 : 1.5];
