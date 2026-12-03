@@ -491,7 +491,7 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .modal.levelup.combolist { display: flex; flex-direction: column; align-items: center; background: #000; padding: calc(var(--safe-top) + 14px) 10px calc(var(--safe-bottom) + 12px); box-sizing: border-box; }
 .combolist h2 { margin: 0; font-size: 21px; font-weight: 500; color: #ff5587; }
 .combolist p { margin: 6px 12px 10px; font-size: 11px; text-align: center; color: #ff8aaa; }
-.clist { flex: 1; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-content: start; }
+.clist { flex: 1; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
 /* Д4: карточка = рваная рамка Sheet_Artifact, картинка слияния на всю карточку, внизу слева «А + Б» */
 .citem { position: relative; aspect-ratio: 210 / 285; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; isolation: isolate; color: #fff; }
 .citem::before, .citem::after { content: ""; position: absolute; z-index: -1; pointer-events: none;
