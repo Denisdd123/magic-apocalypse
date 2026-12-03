@@ -64,31 +64,31 @@ export function showHistory() {
 
 function statsHtml() {
   const s = W.stats, P = W.player;
-  type Row = [string, string, string, string];
+  type Row = [string, string, string]; // значок StatusIcon_* оригинала, название, значение
   const L: Row[] = [
-    ['♥', '#ff4d5e', 'Здоровье', `${Math.ceil(P.hp)} / ${Math.round(s.maxHp)}`],
-    ['✚', '#5dff6a', 'Исцеление в сек', pct(s.regen, false)],
-    ['❤', '#ff6b6b', 'Исцеление от сферы', String(Math.round(s.maxHp * 0.2 * (1 + s.lifeOrbHeal)))],
-    ['◈', '#8fd3ff', 'Получаемый урон', pct(-s.dmgTaken)],
-    ['➶', '#9fb6ff', 'Уклонение', pct(s.evasion, false)],
-    ['➤', '#e9ecf2', 'Скорость движения', String(Math.round(100 * (1 + s.speed)))],
-    ['⊕', '#ff7ad9', 'Шанс крит. удара', pct(s.crit, false)],
-    ['✷', '#ff9a5a', 'Усиление крит. удара', pct(s.critMult, false)],
+    ['HpMax', 'Здоровье', `${Math.ceil(P.hp)} / ${Math.round(s.maxHp)}`],
+    ['HpRegen', 'Исцеление в сек', pct(s.regen, false)],
+    ['HpOrbRecovery', 'Исцеление от сферы', String(Math.round(s.maxHp * 0.2 * (1 + s.lifeOrbHeal)))],
+    ['HitDmg', 'Получаемый урон', pct(-s.dmgTaken)],
+    ['Evasion', 'Уклонение', pct(s.evasion, false)],
+    ['MoveSpeed', 'Скорость движения', String(Math.round(100 * (1 + s.speed)))],
+    ['CriRan', 'Шанс крит. удара', pct(s.crit, false)],
+    ['CriMul', 'Усиление крит. удара', pct(s.critMult, false)],
   ];
   const R: Row[] = [
-    ['⚗', '#6ff2d8', 'Сила атаки', String(Math.round(s.atk * 10))],
-    ['⚗', '#ff7ad9', 'Приумножение атаки', pct(s.amp + s.tempAmp)],
-    ['⚗', '#8cf28c', 'Весь магический урон', pct(s.magicDmg)],
-    ['✺', '#ffb05a', 'Размер заклинаний', pct(s.size)],
-    ['◎', '#8cf28c', 'Длительность заклинаний', pct(s.duration)],
-    ['⧗', '#e9ecf2', 'Перезарядка заклинаний', pct(-s.cdr)],
-    ['☠', '#c06bff', 'Макс. HP врагов', '+0%'],
-    ['●', '#46d6ff', 'Получение маны', pct(s.xpGain)],
-    ['⌕', '#e9ecf2', 'Радиус сбора', pct(s.pickup)],
+    ['Attack', 'Сила атаки', String(Math.round(s.atk * 10))],
+    ['AttackAmp', 'Приумножение атаки', pct(s.amp + s.tempAmp)],
+    ['MagicDmg', 'Весь магический урон', pct(s.magicDmg)],
+    ['MagicArea', 'Размер заклинаний', pct(s.size)],
+    ['MagicDuration', 'Длительность заклинаний', pct(s.duration)],
+    ['MagicCooldown', 'Перезарядка заклинаний', pct(-s.cdr)],
+    ['EnemyHP', 'Макс. HP врагов', '+0%'],
+    ['ManaObtain', 'Получение маны', pct(s.xpGain)],
+    ['ItemObtainArea', 'Радиус сбора', pct(s.pickup)],
   ];
-  const col = (rows: Row[]) => rows.map(([ic, c, n, v]) => {
+  const col = (rows: Row[]) => rows.map(([ic, n, v]) => {
     const dim = v === '+0%' || v === '0%' ? 'dim' : '';
-    return `<div class="st"><i style="color:${c}">${ic}</i><span>${n}</span><b class="${dim}">${v}</b></div>`;
+    return `<div class="st"><img src="art/ui/si_${ic}.webp" alt=""><span>${n}</span><b class="${dim}">${v}</b></div>`;
   }).join('');
   return `<div class="stgrid"><div>${col(L)}</div><div>${col(R)}</div></div>`;
 }
@@ -103,10 +103,10 @@ export function showPause(onResume: () => void, onQuit: () => void) {
     ${statsHtml()}
     <button class="resume">Продолжить игру</button>
     <div class="roundbtns">
-      <button class="rb" data-k="magic"><img src="${icon('ico_magic')}"></button>
-      <button class="rb" data-k="art"><img src="${icon('ico_grail')}"></button>
-      <button class="rb" data-k="syn"><img src="${icon('ico_synergy')}"></button>
-      <button class="rb quit" data-k="quit">✕</button>
+      <button class="rb" data-k="magic"><img src="art/ui/pause_magic.webp"></button>
+      <button class="rb" data-k="art"><img src="art/ui/pause_art.webp"></button>
+      <button class="rb" data-k="syn"><img src="art/ui/pause_syn.webp"></button>
+      <button class="rb quit" data-k="quit"><span>✕</span></button>
     </div>`);
   m.querySelector('.histbtn')!.addEventListener('click', showHistory);
   m.querySelector('.resume')!.addEventListener('click', () => { clearModals(); onResume(); });

@@ -226,8 +226,9 @@ export class OrigBullets {
         b.smokeT -= dt;
         if (b.smokeT <= 0) {
           b.smokeT += b.smokeDt;
-          if (b.smokeFrames) { const tn = b.smokeTint; W.fx.anim(b.x, b.y, b.smokeFrames, 0.05, 0.05, b.smokeScale, b.smokeScale,
-            tn !== 0xffffff ? { hook: (im) => { im.setTint(tn); } } : {}); }
+          // след повёрнут по курсу снаряда (BulletSmokeAngle = BulletAngle), иначе чёрточки ложатся поперёк
+          if (b.smokeFrames) { const tn = b.smokeTint, an = b.ang; W.fx.anim(b.x, b.y, b.smokeFrames, 0.05, 0.05, b.smokeScale, b.smokeScale,
+            { hook: (im) => { im.setRotation(an); if (tn !== 0xffffff) im.setTint(tn); } }); }
           else smoke(b.x, b.y, b.smokeTint);
         }
       }
