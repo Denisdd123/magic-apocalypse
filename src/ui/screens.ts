@@ -125,6 +125,21 @@ export function showPause(onResume: () => void, onQuit: () => void) {
   root().appendChild(m);
 }
 
+// ---------------- Жизнь или смерть (Field_Revive) ----------------
+export function showRevive(onRevive: () => void, onDie: () => void) {
+  clearModals();
+  const m = div('modal revive', `
+    <div class="rcv">
+      <i class="rv-ground"></i><i class="rv-ankh"></i>
+      <h1 class="rv-title">Жизнь или смерть</h1>
+      <button class="rv-btn rv-yes"><i style="background-image:url('/art/ui/rev_select.webp')"></i>Возродиться</button>
+      <button class="rv-btn rv-no"><i style="background-image:url('/art/ui/rev_cancel.webp')"></i>Умереть</button>
+    </div>`);
+  m.querySelector('.rv-yes')!.addEventListener('click', () => { clearModals(); onRevive(); });
+  m.querySelector('.rv-no')!.addEventListener('click', () => { clearModals(); onDie(); });
+  root().appendChild(m);
+}
+
 // ---------------- Смерть ----------------
 export function showDeath(onRetry: () => void, onMenu: () => void) {
   void onRetry; // у оригинала на экране результата только «OK» (Button_ResultSceneMove) — в главное меню

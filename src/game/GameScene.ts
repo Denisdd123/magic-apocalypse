@@ -37,7 +37,7 @@ import { ARMAGEDDON_LOAD } from './spells/v2/Armageddon';
 const CRITICAL = /^v2\/(spell_fx|world|spell_icons|passives)\//;
 import { W } from './World';
 import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu } from '../ui/ui';
-import { showDeath, showPause } from '../ui/screens';
+import { showDeath, showPause, showRevive } from '../ui/screens';
 import { showBond, showChest, toast } from '../ui/chest';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
@@ -53,6 +53,8 @@ export class GameScene extends Phaser.Scene {
   private joy: Joystick | null = null;
   private paused = true;
   private inModal = false;
+  /** «Жизнь или смерть» (Field_Revive): у оригинала — за рекламу, 1 раз, после 30 с; у нас бесплатно (решение Дениса) */
+  private freeRevive = true;
   private hudT = 0;
   private running = false;
   /** подобранные сундуки, ждущие окна */
@@ -142,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.cleanupRun();
     W.scene = this;
     W.time = 0; W.kills = 0; W.mana = 0; W.dmgBy = new Map();
+    this.freeRevive = true;
     W.stats = new Stats();
     W.waves = new Waves(1);
     W.fx = new Effects(this);
@@ -270,6 +273,19 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
+  /** Field_Revive: «Возродиться» → Unit_RevivalON (полное HP) + Play_Arise / Unit_AriseDivine, как у артефактного воскрешения */
+  private offerRevive() {
+    this.freeRevive = false;
+    this.paused = true; this.inModal = true;
+    this.joy?.release();
+    showRevive(() => {
+      const P = W.player;
+      P.dead = false; P.hp = W.stats.maxHp; P.invulnT = 3;
+      W.pickups.activate('cleanse');
+      this.inModal = false; this.paused = false;
+    }, () => this.die());
+  }
+
   private die() {
     this.paused = true; this.inModal = true;
     this.joy?.release();
@@ -330,7 +346,11 @@ export class GameScene extends Phaser.Scene {
       this.hud!.states(states);
     }
 
-    if (W.player.dead && !this.tryRevive()) { document.body.classList.remove('fury'); this.die(); return; }
+    if (W.player.dead && !this.tryRevive()) {
+      document.body.classList.remove('fury');
+      if (this.freeRevive && W.time >= 30) this.offerRevive(); else this.die();
+      return;
+    }
     if ((W.player.pendingLevels > 0 || W.player.pendingSpecial > 0) && !this.inModal) this.openLevelUp();
     // «Золотая рулетка»: очередь экранов (AbilityStatApply @0x1110628) сразу открывает окно артефакта
     else if (W.artifacts.deck.roulette && !this.inModal) this.openChest(5);
