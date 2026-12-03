@@ -14,7 +14,7 @@ export { runClass } from './classState';
 export const CLASS_IDS = Array.from({ length: 24 }, (_, i) => i + 1);
 export const CLASS_EN = ['wizard', 'astronomer', 'cryomancer', 'shaman', 'warlock', 'arcanist', 'summoner', 'bishop', 'occultist', 'druid',
   'pyromancer', 'sorcerer', 'alchemist', 'scholar', 'witch', 'electromancer', 'arbiter', 'archmage', 'archaeologist', 'magician', 'mage',
-  'battlemage', 'warlord', 'blackmage'];
+  'battlemage', 'warlord', 'black_mage'];
 export const classIcon = (id: number) => `art/icons/class_${String(id).padStart(2, '0')}_${CLASS_EN[id - 1]}.webp`;
 
 /** Эффект-ID → [заклинание, стат, знак]. Смысл ID — по полям AllyUnitVar_* (balance.md §3), stat/op — как у тех же текстов в spells_data */

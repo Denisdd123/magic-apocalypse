@@ -595,27 +595,24 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .levelup.big .refund { margin-left: calc(var(--u) * -230); width: calc(var(--u) * 460); height: calc(var(--u) * 78); top: calc(50% - var(--u) * var(--ry, -420) - var(--u) * 39); font-size: calc(var(--u) * 28); }
 
 /* Е7: выбор класса — сетка портретов (рваная рамка Sheet_Artifact), снизу описание и кнопки */
-.modal.classsel { display: flex; flex-direction: column; align-items: center; background: #000; padding: calc(var(--safe-top) + 14px) 10px calc(var(--safe-bottom) + 12px); box-sizing: border-box; color: #fff; }
-.classsel h2 { margin: 0 0 10px; font-size: 22px; font-weight: 500; color: #ffd75a; }
-.clgrid { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: start; }
-.clitem { position: relative; aspect-ratio: 210 / 260; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; isolation: isolate; color: #ddd; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
-.clitem::before, .clitem::after { content: ""; position: absolute; z-index: -1; pointer-events: none;
-  -webkit-mask: url("/art/ui/card_frame.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/card_frame.webp") 0 0 / 100% 100% no-repeat; }
-.clitem::before { inset: 0; background: #3a3438; }
-.clitem::after { inset: 2px; background: #0b090a; }
-.clitem.sel::before { background: #fff; }
-.clitem.sel { color: #ffd75a; }
-.clitem img { position: absolute; left: 14%; top: 8%; width: 72%; height: 66%; object-fit: contain; opacity: .55; }
-.clitem.sel img { opacity: 1; }
-.clitem span { position: relative; margin-bottom: 7%; font-size: 11px; line-height: 1.1; text-align: center; padding: 0 3px; }
-.clitem:active { transform: scale(0.97); }
-.clinfo { flex: none; width: 100%; max-height: 40%; overflow-y: auto; margin-top: 10px; padding: 0 8px; box-sizing: border-box; text-align: center; font-size: 14px; line-height: 1.35; }
-.clinfo .cname { display: block; font-size: 24px; font-weight: 500; color: #ffd75a; margin-bottom: 6px; }
-.clinfo .cmain { margin-bottom: 8px; }
-.clinfo .cmast { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+/* Е7 выбор класса — по оригиналу (rsm_frames/f_0070.jpg, кадр 612×1088): чёрный фон, без рамок */
+.modal.classsel { display: flex; flex-direction: column; align-items: center; background: #000; padding: calc(var(--safe-top) + 34px) 14px calc(var(--safe-bottom) + 18px); box-sizing: border-box; color: #fff; }
+.classsel .clx { position: absolute; top: calc(var(--safe-top) + 10px); right: 12px; width: 44px; height: 44px; padding: 0; border: none; background: none; box-shadow: none; color: #fff; font-size: 30px; line-height: 44px; }
+.clinfo { flex: none; width: 100%; min-height: 230px; text-align: center; font-size: 13.5px; line-height: 1.4; }
+.clinfo .cname { display: block; font-size: 27px; font-weight: 500; color: #fff; }
+.clinfo .clvl { margin-top: 8px; font-size: 14px; color: #fff; }
+.clinfo .cline { width: 52%; height: 4px; margin: 8px auto 10px; background: url("/art/ui/death_line.webp") center / 100% 100% no-repeat; opacity: 0.6; filter: grayscale(1) brightness(1.6); }
+.clinfo .chead, .clinfo .chead .ct, .clinfo .chead .cn { color: #94fddf; font-weight: 400; }
+.clinfo .cmain { margin-top: 2px; color: #fff; }
+.clinfo .cmast { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; font-size: 13px; color: #8d8d8d; }
+.clinfo .cmast .cn, .clinfo .cmast .ck, .clinfo .cmast .ct { color: inherit; font-weight: inherit; }
 .clinfo .ct { font-weight: 500; color: #fff; }
 .clinfo .cn { color: #7dff32; font-weight: 500; }
 .clinfo .ck { color: #ffd75a; }
-.clinfo i { color: #aaa; font-size: 12px; }
-.clbtns { flex: none; display: flex; gap: 14px; margin-top: 12px; }
-.clbtns button { width: 140px; height: 46px; font-size: 18px; }
+.clinfo i { color: #888; font-size: 12px; }
+.clgrid { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 330px; margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; row-gap: 14px; }
+.clitem { width: 20%; height: 58px; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; display: flex; align-items: center; justify-content: center; }
+.clitem i { display: block; width: 50px; height: 50px; background: #4d4d4d; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.clitem.sel i { background: #fffde1; }
+.clitem:active i { transform: scale(0.94); }
+.classsel .go { flex: none; margin-top: 10px; min-width: 160px; height: 52px; border: none; background: none; box-shadow: none; color: #fff; font-size: 30px; }
