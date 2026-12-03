@@ -14,13 +14,13 @@ const RUN: [number, number][] = [[-2.9, 1.0], [-2.28, 2.2], [-1.17, 4.5], [0, 6.
 /** белая вспышка земли: alpha по шагам 0.035 с */
 const GROUND = [0.02, 0.03, 0.04, 0.05, 0.04, 0.03, 0.02];
 
-// ——— кадры оригинала: Incinerate12 (ID 1 и 544 — набор по умолчанию префаба) и Incinerate20 (ID 2 Рагнарок: Int01 = 20), холст 848×400, PPU 100 ———
+// ——— кадры оригинала: Incinerate12 (ID 1: Int01 = 12) и Incinerate20 (ID 2 Рагнарок и ID 3 Когти дьявола: Int01 = 20, BulletAttack 0x1030300), холст 848×400, PPU 100 ———
 const seq = (pre: string) => Array.from({ length: 10 }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 const F12 = seq('Incinerate12'), F20 = seq('Incinerate20');
 /** список загрузки (ключ, путь от public) — подключает GameScene.preload */
 export const FLASH_LOAD: [string, string][] = [...F12, ...F20].map((k): [string, string] => [k, `vfx/flash/orig/${k}.webp`]);
 /** набор кадров по режиму (слияния в бете выключены: 7/44 — набор 20 по таблице §12.1, 49/59 — пока 12 вместо 34/37) */
-const framesOf = (m: Mode) => (m === 'rag' || m === 'c7' || m === 'c44' ? F20 : F12);
+const framesOf = (m: Mode) => (m === 'rag' || m === 'devil' || m === 'c7' || m === 'c44' ? F20 : F12);
 function textures() {
   const tx = W.scene.textures;
   void tx; // фильтр по умолчанию (LINEAR): гладкие края по STYLE_GUIDE
