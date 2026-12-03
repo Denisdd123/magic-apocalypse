@@ -56,7 +56,8 @@ export function synChip(s: SynergyDef, plus: 0 | 1) {
   let n = row.artifacts.filter((x) => W.artifacts.hasNum(x)).length + plus;
   if (W.artifacts.synergies.has(s.id)) n = max;
   const f = Math.min(1, n / max);
-  const ring = `url('/art/ui/synnum${Math.min(5, Math.max(1, max))}.webp')`;
+  // полный адрес: «/art/…» на Pages (подпапка репо) даёт 404, а относительный в CSS-переменной считается от assets/
+  const ring = `url('${new URL(`art/ui/synnum${Math.min(5, Math.max(1, max))}.webp`, document.baseURI).href}')`;
   return `<button class="chip syn${f >= 1 ? ' full' : ''}" data-s="${s.id}" title="${esc(s.name)}" style="--f:${f};--ring:${ring}">${artIcon(s, 'ci')}<i class="snb"></i><i class="snw"><i class="snf"></i></i></button>`;
 }
 

@@ -132,8 +132,8 @@ export function showRevive(onRevive: () => void, onDie: () => void) {
     <div class="rcv">
       <i class="rv-ground"></i><i class="rv-ankh"></i>
       <h1 class="rv-title">RISE AGAIN?</h1>
-      <button class="rv-btn rv-yes"><i style="background-image:url('/art/ui/rev_select.webp')"></i>Возродиться</button>
-      <button class="rv-btn rv-no"><i style="background-image:url('/art/ui/rev_cancel.webp')"></i>Умереть</button>
+      <button class="rv-btn rv-yes"><i style="background-image:url('art/ui/rev_select.webp')"></i>Возродиться</button>
+      <button class="rv-btn rv-no"><i style="background-image:url('art/ui/rev_cancel.webp')"></i>Умереть</button>
     </div>`);
   m.querySelector('.rv-yes')!.addEventListener('click', () => { clearModals(); onRevive(); });
   m.querySelector('.rv-no')!.addEventListener('click', () => { clearModals(); onDie(); });

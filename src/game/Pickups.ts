@@ -18,11 +18,11 @@ const PXI = ORIG_U / 100 * 0.8;
 
 /** Кадры оригинала sprite_ui: Item5/6/7 (сундуки) + ItemEffect5/6/7 (белый силуэт), Item17/18/31–34, ItemArrow, ItemPos5/6/7/18 */
 export const PICKUPS_LOAD: [string, string][] = [
-  ...[5, 6, 7].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`], ['pkPos' + n, `art/pickups/ItemPos${n}_x4.png`]]),
+  ...[5, 6, 7].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`], ['pkPos' + n, `art/pickups/ItemPos${n}_s.png`]]),
   ...[31, 32, 33, 34].map((n): [string, string] => ['pkRune' + n, `art/pickups/Item${n}.png`]),
-  ['pkTree', 'art/pickups/Item17.png'], ['pkCurse', 'art/pickups/Item18.png'], ['pkPos18', 'art/pickups/ItemPos18_x4.png'],
+  ['pkTree', 'art/pickups/Item17.png'], ['pkCurse', 'art/pickups/Item18.png'], ['pkPos18', 'art/pickups/ItemPos18_s.png'],
   // указатель — те же спрайты ×4 со сглаженным краем (Д9: в оригинале альфа 0/255 и растяжение ×2 давали рваные края)
-  ['pkArrow', 'art/pickups/ItemArrow_x4.png'],
+  ['pkArrow', 'art/pickups/ItemArrow_s.png'],
   // обелиски 10 / 11 (после волны-зачистки)
   ...[10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`]]),
 ];
@@ -95,9 +95,9 @@ export class Pickups {
 
   /** Obj_ItemPos: масштаб 1.25, круг со стрелкой ItemArrow ×1.5, портрет ×0.78 */
   private arrow(tint: number, portrait?: string): Pick<Item, 'arrow' | 'port'> {
-    const k = ORIG_U / 100 * 1.25 / 4; // текстуры ×4
-    const arrow = this.scene.add.image(0, 0, 'pkArrow').setDepth(DEPTH.top).setScale(k * 1.5).setTint(tint).setVisible(false);
-    const port = portrait ? this.scene.add.image(0, 0, portrait).setDepth(DEPTH.top).setScale(k * 0.78).setVisible(false) : undefined;
+    const k = ORIG_U / 100 * 1.25 * 100; // исходник 100 px; _s: стрелка 320, портрет 168 (research/tools/smooth_pointers.py)
+    const arrow = this.scene.add.image(0, 0, 'pkArrow').setDepth(DEPTH.top).setScale(k * 1.5 / 320).setTint(tint).setVisible(false);
+    const port = portrait ? this.scene.add.image(0, 0, portrait).setDepth(DEPTH.top).setScale(k * 0.78 / 168).setVisible(false) : undefined;
     return { arrow, port };
   }
 
