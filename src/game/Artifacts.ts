@@ -95,7 +95,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     const [k, op] = sp;
     if (op === 'dmg') s.addSpellDmg(k, v / 100);
     else if (op === 'count') s.addSpellCount(k, v);
-    else if (op === 'cd') s.spellCdr[k] = (s.spellCdr[k] ?? 0) + v / 100;
+    else if (op === 'cd') s.spellCdr[k] = 1 - (1 - (s.spellCdr[k] ?? 0)) * (1 - v / 100); // PSpeedRatioU *= (100 − v)% — перемножается (balance.md §3)
     else if (op === 'crit') s.spellCrit[k] = (s.spellCrit[k] ?? 0) + v / 100;
     else s.artFx['countPct:' + k] = (s.artFx['countPct:' + k] ?? 0) + v / 100; // применяет ArtifactSet через spellCount
     return;

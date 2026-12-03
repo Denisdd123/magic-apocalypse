@@ -83,7 +83,7 @@ function statsHtml() {
     ['MagicArea', 'Размер заклинаний', pct(s.size)],
     ['MagicDuration', 'Длительность заклинаний', pct(s.duration)],
     ['MagicCooldown', 'Перезарядка заклинаний', pct(-s.cdr)],
-    ['EnemyHP', 'Макс. HP врагов', '+0%'],
+    ['EnemyHP', 'Макс. HP врагов', pct(-s.enemyHpRed)],
     ['ManaObtain', 'Получение маны', pct(s.xpGain)],
     ['ItemObtainArea', 'Радиус сбора', pct(s.pickup)],
   ];

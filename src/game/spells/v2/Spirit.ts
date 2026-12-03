@@ -108,7 +108,8 @@ class Spirit extends DataSpell {
   private get num(): number {
     let n = this.data.base.count ?? 1;
     for (const l of this.data.levels) if (l.level <= this.level) for (const m of l.mods) if (m.stat === 'count' && m.op === 'add') n += m.v;
-    return Math.max(1, Math.round(n + W.stats.sc(this.def.id)));
+    // StartInformation_B (@0x11c8260 / @0x11c8730): ⌊(база + Σ+N) × (100 + Σ%U)% × clamp((100 − Σ%D)%)⌋ — % от ВСЕГО числа, вниз
+    return Math.max(1, Math.floor((n + W.stats.sc(this.def.id)) * Math.max(0, 1 + this.pctOf('count') / 100) + 1e-6));
   }
   private get unitSet(): 1 | 2 | 3 | 8 { return this.familiar ? UNIT_SET.familiar : this.blade ? UNIT_SET.blade : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8; }
   private get familiar() { return this.hasProp(382); }
