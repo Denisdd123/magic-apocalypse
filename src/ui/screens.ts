@@ -127,18 +127,21 @@ export function showPause(onResume: () => void, onQuit: () => void) {
 
 // ---------------- Смерть ----------------
 export function showDeath(onRetry: () => void, onMenu: () => void) {
+  void onRetry; // у оригинала на экране результата только «OK» (Button_ResultSceneMove) — в главное меню
   clearModals();
   const m = div('modal dead dres', `
     <div class="dcv">
+      <button class="dstat" aria-label="О персонаже"></button>
+      <button class="ddmg" aria-label="История боя"></button>
       <h1 class="dtitle">Эксперимент провален</h1>
       <i class="dline"></i>
       <div class="darea">Разлом · первая зона</div>
       <i class="dico dtime"></i><b class="dnum dtn">${fmtTime(W.time)}</b>
       <i class="dico dkill"></i><b class="dnum dkn">${W.kills}</b>
-      <div class="dbtns"><button class="retry">Ещё раз</button><button class="histopen">История боя</button><button class="menu">В меню</button></div>
+      <button class="dok">OK</button>
     </div>`);
-  m.querySelector('.histopen')!.addEventListener('click', showHistory);
-  m.querySelector('.retry')!.addEventListener('click', () => { clearModals(); onRetry(); });
-  m.querySelector('.menu')!.addEventListener('click', () => { clearModals(); onMenu(); });
+  m.querySelector('.ddmg')!.addEventListener('click', showHistory);
+  m.querySelector('.dstat')!.addEventListener('click', () => subPanel('О персонаже', `Уровень персонажа : ${W.player.level}`, statsHtml()));
+  m.querySelector('.dok')!.addEventListener('click', () => { clearModals(); onMenu(); });
   root().appendChild(m);
 }

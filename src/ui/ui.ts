@@ -119,40 +119,33 @@ export class Hud {
   private xp = el('div');
   private mana = el('div', 'mana');
   private timer = el('div', 'timer');
-  private lvl = el('div', 'hlvl');
   private cds = el('div', 'cdicons');
   private cdMap = new Map<string, HTMLElement>();
   private st = el('div', 'stateicons');
   private stKey = '';
   private bossEl: HTMLElement | null = null;
   private merchEl: HTMLElement | null = null;
-  private lastLvl = -1;
   private lastMana = -1;
 
   constructor(onPause: () => void) {
+    // Obj_ManaBar (опыт, 720×14 у верхнего края) + Field_BattleUI (720×58, чёрный α .314): мана слева, таймер по центру, пауза справа
     const shade = el('div', 'hudshade');
     const bar = el('div', 'xpbar'); bar.appendChild(this.xp);
     const top = el('div', 'topline');
-    const left = el('div', 'left');
-    left.append(this.mana);
-    const right = el('div', 'right');
-    const pb = el('button', 'pausebtn', '<span></span><span></span>');
+    const pb = el('button', 'pausebtn');
     pb.setAttribute('aria-label', 'Пауза');
     pb.addEventListener('click', onPause);
-    right.append(this.lvl, pb);
-    top.append(left, this.timer, right);
+    top.append(this.mana, this.timer, pb);
     this.wrap.append(shade, bar, top, this.cds, this.st);
     root().appendChild(this.wrap);
   }
 
-  /** Сверху: полоса опыта, кристаллы (собранная мана) слева, таймер по центру, уровень справа */
+  /** Сверху: полоса опыта, мана (Img_Money + Text_Money) слева, таймер по центру; уровня в полосе у оригинала нет */
   set(xpFrac: number, time: number, mana: number) {
     this.xp.style.width = Math.min(100, xpFrac * 100).toFixed(1) + '%';
     const mn = Math.floor(mana);
-    if (mn !== this.lastMana) { this.lastMana = mn; this.mana.innerHTML = `<i></i>${mn}`; }
+    if (mn !== this.lastMana) { this.lastMana = mn; this.mana.innerHTML = `<i></i><b>${mn}</b>`; }
     this.timer.textContent = fmtTime(time);
-    const lv = W.player?.level ?? 1;
-    if (lv !== this.lastLvl) { this.lastLvl = lv; this.lvl.innerHTML = `<small>ур.</small>${lv}`; }
   }
 
   /** Obj_MonsterClearBar: клякса с черепом, череп «сливается» сверху вниз (fill = осталось убить / надо). null — убрать. */
