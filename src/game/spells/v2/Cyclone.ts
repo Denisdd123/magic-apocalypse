@@ -156,14 +156,14 @@ class Cyclone extends DataSpell {
     for (;;) {
       if (this.hasCombo(50)) { yield* this.blackHole(); return; }
       if (this.hasCombo(39)) { yield* this.superTyphoon(); return; }
-      if (this.hasCombo(10)) { this.make('orbit', 0); yield this.pSpeed; continue; }
+      if (this.hasCombo(10)) { this.make('orbit', 0); yield this.pSpeed * this.fifth(); continue; }
       if (this.hasProp(463)) {
         // Play_Void: по одному через 0.35 с, Num штук, затем КД
         for (let i = 0; i < this.num; i++) {
           this.make('b', 0);
           if (i < this.num - 1) yield VOID_DELAY;
         }
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       const P = W.player;
@@ -178,7 +178,7 @@ class Cyclone extends DataSpell {
           for (let i = 0; i < this.num; i++) this.make('typhoon', a0 + (i / this.num) * Math.PI * 2 + rnd(-25, 25) * DEG);
           if (x < 2) yield 0.25;
         }
-        yield this.pSpeed + 0.03;
+        yield (this.pSpeed + 0.03) * this.fifth();
         continue;
       }
       const n = this.hasCombo(14) ? 1 : this.num;
@@ -189,7 +189,7 @@ class Cyclone extends DataSpell {
         this.make(this.hasCombo(14) ? 'neutron' : this.hasProp(462) ? 'c' : 'a', a);
       }
       if (this.once) return;
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -221,7 +221,7 @@ class Cyclone extends DataSpell {
         this.make('super', 0);
         if (i < this.num - 1) yield VOID_DELAY;
       }
-      yield this.pSpeed + this.durSec + 0.5;
+      yield (this.pSpeed + this.durSec + 0.5) * this.fifth();
     }
   }
 
@@ -237,7 +237,7 @@ class Cyclone extends DataSpell {
         this.make('hole', 0);
         if (i < this.num - 1) yield VOID_DELAY;
       }
-      yield this.pSpeed + this.durSec + 1.8;
+      yield (this.pSpeed + this.durSec + 1.8) * this.fifth();
     }
   }
 

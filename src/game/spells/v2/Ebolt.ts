@@ -76,20 +76,20 @@ class Ebolt extends DataSpell {
       const n = this.count;
       if (this.hasCombo(3)) {
         // Com01: wait PSpeed; 4 залпа по FireNum·0.25 без цели через DSpeed
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         const k = Math.max(1, Math.round(n * 0.25));
         for (let j = 0; j < 4; j++) { for (let i = 0; i < k; i++) this.fire('c3', Math.random() * Math.PI * 2); if (j < 3) yield DSPEED; }
         continue;
       }
       if (this.hasCombo(29)) {
         for (let i = 0; i < n; i++) this.fire('c29', Math.random() * Math.PI * 2);
-        yield this.pSpeed + 0.1;
+        yield (this.pSpeed + 0.1) * this.fifth(0.7);   // Com02: ×0.7
         continue;
       }
       if (this.hasProp(499)) {
         // Play_Flare: все пули сразу, без цели, AccuracyAim 900 (±180°)
         for (let i = 0; i < n; i++) this.fire('flare', Math.random() * Math.PI * 2);
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       const P = W.player;
@@ -107,7 +107,7 @@ class Ebolt extends DataSpell {
         this.fire(mode, a);
         yield DSPEED;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 

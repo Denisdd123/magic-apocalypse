@@ -77,7 +77,7 @@ class Incinerate extends DataSpell {
   // ———— Play_Incinerate ————
   private *loop(): Generator<number, void, unknown> {
     for (;;) {
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
       const n = this.count;
       if (this.hasCombo(19)) {
         const cyc = [0, 8, -8, 16, -16];

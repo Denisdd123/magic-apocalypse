@@ -210,7 +210,7 @@ class Spirit extends DataSpell {
         this.fire(s, T[0].x, T[0].y);
         yield this.rhythm[0];
       }
-      yield this.rhythm[1];
+      yield this.rhythm[1] * this.fifth();
     }
   }
 
@@ -225,7 +225,7 @@ class Spirit extends DataSpell {
         this.familiarShot(o.x, o.y, Math.random() * Math.PI * 2);
         yield this.rhythm[0];
       }
-      yield this.rhythm[1];
+      yield this.rhythm[1] * this.fifth();
     }
   }
 
@@ -249,7 +249,7 @@ class Spirit extends DataSpell {
       }
       yield 0.15;
       // SpiritPSpeed ветки 53 = 2·PSpeed + 0.2 (StartInformation_B @0x11ded80, слагаемое = константа @0x636248)
-      yield Math.max(0.05, this.rhythm[1] + 0.2);
+      yield Math.max(0.05, this.rhythm[1] + 0.2) * this.fifth();
     }
   }
 

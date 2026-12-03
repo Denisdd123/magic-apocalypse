@@ -145,7 +145,7 @@ class Meteor extends DataSpell {
         this.extraCast = false;
       }
       if (this.once) return;
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -265,7 +265,7 @@ class Meteor extends DataSpell {
     for (;;) {
       this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U);
       const ps = Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
-      yield ps * rnd(0.2, 1.0);
+      yield ps * rnd(0.2, 1.0) * this.fifth();
     }
   }
 

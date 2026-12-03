@@ -159,7 +159,7 @@ class Eshock extends DataSpell {
         }
         if (i < this.attackNum) yield 0.225;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -181,7 +181,7 @@ class Eshock extends DataSpell {
         }
         yield 0.15;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -195,7 +195,7 @@ class Eshock extends DataSpell {
         for (let k = 0; k < this.count; k++) this.run(this.shockE(P.x, P.y, Math.random() * Math.PI * 2));
         if (r < n) yield 0.16;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -209,7 +209,7 @@ class Eshock extends DataSpell {
         for (let k = 0; k < 4; k++) this.run(this.shockG(P.x, P.y, ang));
         yield 0.075;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 

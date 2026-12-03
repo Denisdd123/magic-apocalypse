@@ -112,7 +112,7 @@ class Thunder extends DataSpell {
         else this.strike(t.e.x, t.e.y);
       }
       if (far) { yield 0.1; continue; }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -129,7 +129,7 @@ class Thunder extends DataSpell {
         else this.blast(P.x + (Math.random() * 6.6 - 3.3) * U, P.y + (Math.random() * 10 - 5) * U);
         yield wrath ? 0.035 : 0.1;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -141,7 +141,7 @@ class Thunder extends DataSpell {
       const cx = P.x + Math.cos(a) * (1 + Math.random() * 3) * U, cy = P.y + Math.sin(a) * (1 + Math.random() * 4) * U;
       const n = this.num;
       for (let i = 0; i < n; i++) this.orbital(cx, cy, i);
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -159,7 +159,7 @@ class Thunder extends DataSpell {
         } while (k < tgt);
         yield 0.2;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 

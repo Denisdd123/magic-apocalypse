@@ -115,7 +115,7 @@ class Mcircle extends DataSpell {
   private end() {
     W.stats.tempAmp = 0; W.stats.cdSpeedBonus = 0;
     this.a?.setVisible(false); this.b?.setVisible(false);
-    this.cdLeft = this.cdTotal; // пауза — после окончания круга
+    this.cdLeft = this.cdTotal * this.fifth(0.5, 0, false); // пауза — после окончания круга
   }
 
   /** один предмет CreateItem_Character_MagicCircle: угол случайный, по осям Random(2, 3) ед.; Random(1, 501) */

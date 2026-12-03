@@ -110,7 +110,7 @@ class Frostnova extends DataSpell {
       } else {
         this.nova(P.x, P.y, this.dmg, this.area, 1.33, 3.3, id === 30);
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 

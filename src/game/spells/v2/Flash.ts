@@ -105,7 +105,7 @@ class Flash extends DataSpell {
         // Play_FlashShock_Devil: серии 1, 2, 3, 4, 1, … (Num не используется)
         this.series = (this.series % 4) + 1;
         for (let i = 0; i < this.series; i++) { this.make('devil', i === 0); if (i + 1 < this.series) yield 0.22; }
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       if (this.hasCombo(7)) {
@@ -113,16 +113,16 @@ class Flash extends DataSpell {
         this.series = this.series < 3 || this.series >= 7 ? 3 : this.series + 1;
         const m = n + this.series;
         for (let i = 0; i < m; i++) { this.make('c7', i === 0); if (i + 1 < m) yield 0.125; }
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       if (this.hasCombo(44)) {
         const slots = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
         for (let i = 0; i < n; i++) { this.make('c44', i === 0, slots[i % 5]); if (i + 1 < n) yield 0.075; }
-        yield Math.min(999, Math.max(0.5, this.pSpeed - 1));
+        yield Math.min(999, Math.max(0.5, this.pSpeed - 1)) * this.fifth();
         continue;
       }
-      if (this.hasCombo(49)) { for (let i = 0; i < n; i++) { this.make('c49', i === 0); if (i + 1 < n) yield 0.08; } yield this.pSpeed; continue; }
+      if (this.hasCombo(49)) { for (let i = 0; i < n; i++) { this.make('c49', i === 0); if (i + 1 < n) yield 0.08; } yield this.pSpeed * this.fifth(); continue; }
       if (this.hasCombo(59)) {
         // Эксидиум: 7 тиков по 0.04 с × 2 = 14 вспышек; боевая только центральная
         const angs = Array.from({ length: 18 }, (_, k) => k * 20).sort(() => Math.random() - 0.5);
@@ -130,7 +130,7 @@ class Flash extends DataSpell {
           for (let j = 0; j < 2; j++) this.make('c59', k === 0 && j === 0, k === 0 && j === 0 ? -1 : angs[(k * 2 + j) % 18]);
           yield 0.04;
         }
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       const rag = this.hasProp(543);
@@ -138,7 +138,7 @@ class Flash extends DataSpell {
         this.make(rag ? 'rag' : 'a', rag ? i % 2 === 0 : i === 0);
         if (i + 1 < n) yield GAP;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 

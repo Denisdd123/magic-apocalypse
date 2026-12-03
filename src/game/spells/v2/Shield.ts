@@ -106,7 +106,7 @@ class Shield extends DataSpell {
         // Start_Shield: первый раз — сразу до максимума, дальше +ProductNum
         this.charges = this.first ? this.maxCharges : Math.min(this.maxCharges, this.charges + this.productNum);
         this.first = false;
-        delay = this.cdTotal;
+        delay = this.cdTotal * this.fifth(0.5, 0, false);   // Play_Shield: ShieldDelay ×0.5
       }
       this.cdLeft = this.charges < this.maxCharges ? Math.max(0, delay) : 0;
       yield 0.1;
@@ -117,7 +117,7 @@ class Shield extends DataSpell {
   private *quantumLoop(hud = true): Generator<number, void, unknown> {
     for (;;) {
       if (hud) this.cdLeft = this.cdTotal;
-      yield this.cdTotal;
+      yield this.cdTotal * this.fifth();
       this.quantum();
       yield 0.3;
     }

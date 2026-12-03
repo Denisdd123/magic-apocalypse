@@ -80,7 +80,7 @@ class Armageddon extends DataSpell {
       if (this.delay > 0) continue;
       this.fx = new Co(this.effect());
       this.casts++;
-      this.delay = this.pSpeed;
+      this.delay = this.pSpeed * this.fifth(0.5, 0, false);
       if (this.hasProp(479)) { this.apoRatio = 0.6; this.apoT = 0; this.apoN = 0; }
       yield 5.0;
     }

@@ -178,30 +178,33 @@ class Bolt extends DataSpell {
         if (!T) { yield 0.1; continue; }
         yield* this.salvo(() => W.player, T.map((e) => ({ x: e.x, y: e.y })), 0.03, true);
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
   /** Play_Doppelganger_Attack: старт через Random(0.2, 3), цель — от позиции фантома, пауза ShotNum 0.075 с */
+  private phSlot = 0;
   private *phantomLoop(ph: Phantom): Generator<number, void, unknown> {
     yield 0.2 + Math.random() * 2.8;
+    const slot = ++this.phSlot;   // у каждой Play_Doppelganger_Attack свой ApplyCooltimeEditCastNum
     const at = () => ({ x: W.player.x + ph.ox, y: W.player.y + ph.oy });
     for (;;) {
       const o = at();
       const T = origTargets(o.x, o.y, RANGE);
       if (!T) { yield 0.1; continue; }
-      yield* this.salvo(at, T.map((e) => ({ x: e.x, y: e.y })), 0.075, false);
-      yield this.pSpeed;
+      yield* this.salvo(at, T.map((e) => ({ x: e.x, y: e.y })), 0.075, false, slot);
+      yield this.pSpeed * this.fifth(0.5, slot);
     }
   }
 
   /** Залп: Num × TargetNum × ShotNum; пауза ShotNum (0.03 / 0.075 с), между пулями — DSpeed */
-  private *salvo(src: () => Pt, pts: Pt[], shotGap: number, main: boolean): Generator<number, void, unknown> {
+  private *salvo(src: () => Pt, pts: Pt[], shotGap: number, main: boolean, slot = 0): Generator<number, void, unknown> {
     const N = this.num, Tn = Math.min(3, this.targetNum), Sn = this.shotNum;
     for (let r = 1; r <= N; r++) {
       for (let t = 0; t < Tn; t++) {
         for (let s = 1; s <= Sn; s++) {
-          this.shoot(src(), pts[t], main && t === 0);
+          if (slot) { const keep = this.castDmg; this.castDmg = this.fifthDmg(slot); this.shoot(src(), pts[t], main && t === 0); this.castDmg = keep; }
+          else this.shoot(src(), pts[t], main && t === 0);
           if (Sn > s) yield shotGap;
         }
       }

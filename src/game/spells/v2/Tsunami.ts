@@ -128,7 +128,7 @@ class Tsunami extends DataSpell {
         }
       }
       if (this.once) { this.castDone = true; return; }
-      yield this.pSpeed * this.sumCool + 0.5;
+      yield (this.pSpeed * this.sumCool + 0.5) * this.fifth();
     }
   }
 

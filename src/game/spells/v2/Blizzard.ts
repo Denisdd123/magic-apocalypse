@@ -136,7 +136,7 @@ class Blizzard extends DataSpell {
         yield this.aSpeed;
       }
       this.storm = false; this.coldEnd();
-      yield this.pSpeed + 0.15;
+      yield (this.pSpeed + 0.15) * this.fifth();
     }
   }
 
@@ -146,7 +146,7 @@ class Blizzard extends DataSpell {
     for (;;) {
       const n = this.count;
       for (let i = 0; i < n; i++) { this.fire(); yield this.aSpeed; }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
@@ -161,7 +161,7 @@ class Blizzard extends DataSpell {
         const ex: Ex = { base: r * 0.35, plus: 0.25, coll: 3.5, frames: EX105F, vb: r * 0.35, vp: 0.25, anim: { f0: 0.045, f: 0.045, last: 0.09 } };
         // BlizzardD: старт 17.5 ед., 50 тиков × 0.35 ед. (1.5 с); кадры D1..3 по 0.06 с, scale 1; удар — окно 6 кадров × 0.045 с
         this.fall(x, y, rnd(70, 75) * DEG, 17.5, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, this.dmg, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
       }
     }
   }

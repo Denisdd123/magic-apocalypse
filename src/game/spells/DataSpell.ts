@@ -23,6 +23,9 @@ export abstract class DataSpell extends Spell {
   castDone = false;
   /** множитель урона (Play_Pandora: ApplyDamageRatio = Synergy44_Var, «Хаос» ×2) */
   dmgMul = 1;
+  /** ApplyDamageRatio текущего цикла каста (5-е применение: × Synergy08_Var) */
+  castDmg = 1;
+  private fifthN = new Map<number, number>();
   /** «заместитель» для чужого снаряда (Фокусник, Unit_DistanceAttack): своего каста нет, только снаряды */
   proxy = false;
   /** Bullet_Create(маг, BulletID_<это заклинание>, цель) — один снаряд текущего вида (Фокусник: замена пули) */
@@ -71,7 +74,7 @@ export abstract class DataSpell extends Spell {
   /** Урон от произвольной базы в % ATK оригинала (для вторичных ударов: взрыв, осколки) */
   dmgOf(origPct: number, extraUp = 0): number {
     // оригинал: база × (Σ% урона заклинания + % всей магии + 100)% × clamp((100 − Σснижений)%) × Attack (balance.md §5)
-    let add = 0, up = extraUp + classMagicUp(), down = 0, mul = this.dmgMul * classDmgMul(this.data.key);
+    let add = 0, up = extraUp + classMagicUp(), down = 0, mul = this.dmgMul * this.castDmg * classDmgMul(this.data.key);
     for (const m of this.mods()) {
       if (m.stat !== 'dmg') continue;
       if (m.op === 'add' || m.op === 'sec') add += m.v;
@@ -108,6 +111,32 @@ export abstract class DataSpell extends Spell {
   get durSec(): number { return this.stat('duration', this.data.base.duration ?? 1) * W.stats.durMul; }
   get speedMul(): number { return this.stat('speed', 1); }
   get tickSec(): number { return this.stat('interval', this.data.base.tick ?? 0.5); }
+
+  /**
+   * «Созидание» (арт. 57, эффект 123 → Z_Database.CooltimeEditCastNumCondition = 5) и «Пятый элемент» (син. 8).
+   * StartInformation_B @0x11c6640: Cond = round(эф.123), Inc = 1 (без артефакта Cond = 9999999, Inc = 0);
+   * @0x11c4300: Synergy08_Var = 1 + uniq·0.01 = 1.5 (как Synergy44_Var = 2).
+   * Каждая Play_* перед паузой цикла: ApplyDamageRatio = 1; счётчик += Inc; при ≥ Cond → 0, пауза × k (0.5; у EnergyBullet_Com02 0.7),
+   * ApplyDamageRatio ×= Synergy08_Var — действует на снаряды следующего цикла. Возвращает множитель паузы.
+   */
+  fifth(k = 0.5, slot = 0, dmg = true): number {
+    const r = this.fifthTick(slot) ? k : 1;
+    const ratio = r < 1 && dmg && W.artifacts.synNum(8) ? 1.5 : 1;
+    this.fifthR.set(slot, ratio);
+    if (slot === 0) this.castDmg = ratio;
+    return r;
+  }
+  /** ApplyDamageRatio отдельной корутины (slot ≠ 0: фантомы Двойника — у каждой свой счётчик) */
+  fifthDmg(slot: number) { return this.fifthR.get(slot) ?? 1; }
+  private fifthR = new Map<number, number>();
+  private fifthTick(slot: number): boolean {
+    if (this.once) return false;
+    const cond = Math.round(W.stats.artFx[123] ?? 0);
+    if (cond <= 0) return false;
+    const n = (this.fifthN.get(slot) ?? 0) + 1;
+    this.fifthN.set(slot, n >= cond ? 0 : n);
+    return n >= cond;
+  }
 
   /** перезарядка по данным (глобальные сокращения применяет Spell.ready) */
   protected readyData(dt: number) { return this.ready(dt, this.cdSec); }

@@ -85,17 +85,17 @@ class Ray extends DataSpell {
         // Play_ArcaneRay_Electromagnetic: Random(1, Num+1) лучей в случайные стороны
         const k = 1 + Math.floor(Math.random() * n);
         for (let i = 0; i < k; i++) { this.ray(this.hasCombo(4) ? 'c4' : 'em', Math.random() * Math.PI * 2); yield this.aSpeed; }
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
-      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2); yield this.aSpeed; } yield this.pSpeed; continue; }
-      if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield this.pSpeed + 0.1; continue; }
-      if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2; continue; }
+      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2); yield this.aSpeed; } yield this.pSpeed * this.fifth(); continue; }
+      if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield (this.pSpeed + 0.1) * this.fifth(); continue; }
+      if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2 * this.fifth(); continue; }
       if (this.hasCombo(16)) {
         // постоянные лучи по кругу: 7/6/5/4 по PSpeed
         const ps = this.pSpeed, m = ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4;
         for (let i = 0; i < m; i++) this.ray('c16', (i / m) * Math.PI * 2 - this.rot);
-        yield this.durSec + 4 * TICK;
+        yield (this.durSec + 4 * TICK) * this.fifth();
         continue;
       }
       const P = W.player;
@@ -113,7 +113,7 @@ class Ray extends DataSpell {
         else this.ray('a', a);
         yield this.aSpeed;
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 

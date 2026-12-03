@@ -97,14 +97,14 @@ class Lava extends DataSpell {
       if (this.hasCombo(21)) {
         // Com01: лужа прямо под магом, паузы 0.5 с; wait PSpeed + Time + 0.6
         for (let i = 0; i < n; i++) { this.make('furnace', W.player.x, W.player.y, 0); if (i + 1 < n) yield 0.5; }
-        yield this.pSpeed + this.time + 0.6;
+        yield (this.pSpeed + this.time + 0.6) * this.fifth();
         continue;
       }
       if (this.hasCombo(56)) {
         // Com02: лужи катятся от мага, start Random(−50, 50)°, шаг 360/Num ± 5°
         const start = rnd(-50, 50), step = 360 / n;
         for (let k = 1; k <= n; k++) this.make('sun', W.player.x, W.player.y, -(start + k * step + rnd(-5, 5)) * Math.PI / 180);
-        yield this.pSpeed + this.time;
+        yield (this.pSpeed + this.time) * this.fifth();
         continue;
       }
       const P = W.player;
@@ -115,7 +115,7 @@ class Lava extends DataSpell {
         this.make('base', p.x + rnd(-2, 2) * U, p.y + rnd(-2, 2) * U, 0);
         yield GAP;
       }
-      yield this.pSpeed + this.time;
+      yield (this.pSpeed + this.time) * this.fifth();
     }
   }
 

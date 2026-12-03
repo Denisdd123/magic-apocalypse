@@ -132,8 +132,8 @@ class Fireball extends DataSpell {
   private *loop(): Generator<number, void, unknown> {
     yield 0.1;
     for (;;) {
-      if (this.hasCombo(46)) { yield* this.blackDeath(); yield this.pSpeed; continue; }
-      if (this.hasCombo(6)) { this.demonEq(); yield this.pSpeed; continue; }
+      if (this.hasCombo(46)) { yield* this.blackDeath(); yield this.pSpeed * this.fifth(); continue; }
+      if (this.hasCombo(6)) { this.demonEq(); yield this.pSpeed * this.fifth(); continue; }
       if (!this.hasCombo(8) && this.hasProp(373)) {
         // Play_IsConstellation: шары по одному через 0.1 с, цель не выбирается
         if (!W.enemies.list.some((e) => e.alive)) { yield 0.1; continue; }
@@ -141,7 +141,7 @@ class Fireball extends DataSpell {
           this.constellation(i);
           if (i < this.num) yield 0.1;
         }
-        yield this.pSpeed;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       const P = W.player;
@@ -156,7 +156,7 @@ class Fireball extends DataSpell {
         // 8 Пандемониум: обычный Play_Fireball (залп в цели), пуля 27
         if (this.hasCombo(8)) this.pandemonium(a); else this.shoot(a, this.power(i));
       }
-      yield this.pSpeed;
+      yield this.pSpeed * this.fifth();
     }
   }
 
