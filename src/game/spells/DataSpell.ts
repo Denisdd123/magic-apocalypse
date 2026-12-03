@@ -23,6 +23,10 @@ export abstract class DataSpell extends Spell {
   castDone = false;
   /** множитель урона (Play_Pandora: ApplyDamageRatio = Synergy44_Var, «Хаос» ×2) */
   dmgMul = 1;
+  /** «заместитель» для чужого снаряда (Фокусник, Unit_DistanceAttack): своего каста нет, только снаряды */
+  proxy = false;
+  /** Bullet_Create(маг, BulletID_<это заклинание>, цель) — один снаряд текущего вида (Фокусник: замена пули) */
+  bulletCreate?(tx: number, ty: number): void;
   /** слияние, основой которого стало это заклинание */
   fusion: ComboData | null = null;
   private modCache: Mod[] | null = null;

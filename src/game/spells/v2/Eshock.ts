@@ -120,8 +120,10 @@ class Eshock extends DataSpell {
   }
 
   update(dt: number) {
-    if (!this.co) this.onChange();
-    this.co!.update(dt);
+    if (!this.proxy) {
+      if (!this.co) this.onChange();
+      this.co!.update(dt);
+    }
     for (let i = this.seq.length - 1; i >= 0; i--) {
       const j = this.seq[i];
       j.co.update(dt);
@@ -198,6 +200,19 @@ class Eshock extends DataSpell {
       }
       yield this.pSpeed;
     }
+  }
+
+  /**
+   * Bullet_Create(маг, BulletID_Electric, цель) из Unit_DistanceAttack (Фокусник): один разряд текущего вида от мага.
+   * 2/59/124/85 — Aim 900 (цель не важна), 57 Сверхпроводимость — в цель ±12°, 47 — по направлению мага.
+   */
+  bulletCreate(tx: number, ty: number) {
+    const P = W.player, k = this.kind, ang = Math.random() * Math.PI * 2;
+    if (k === 472) this.run(this.superB(P.x, P.y, Math.atan2(ty - P.y, tx - P.x) + rnd(-60, 60) * 0.2 * DEG));
+    else if (k === 10022) this.run(this.shockE(P.x, P.y, ang));
+    else if (k === 10047) this.run(this.shockG(P.x, P.y, Math.atan2(P.faceY, P.faceX)));
+    else if (this.hasProp(471)) this.run(this.high(P.x, P.y, ang));
+    else this.run(this.shockA(P.x, P.y, ang, this.size * rnd(0.92, 1.15), this.hasProp(470) ? ((1 + Math.random() * 3) | 0) * 10 : 0));
   }
 
   /** запустить анимацию разряда отдельной корутиной */

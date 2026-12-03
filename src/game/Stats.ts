@@ -5,6 +5,7 @@ export class Stats {
   atkPct = 0;        // +% к силе
   amp = 0;           // приумножение атаки (отдельный множитель)
   tempAmp = 0;       // временное приумножение от Руны силы (пересчитывается каждый кадр)
+  shieldAmp = 0;     // Епископ: +ShieldAttackNum % приумножения за каждый активный щит (Unit_StatBuff)
   runeAmp = 0;       // приумножение от руны Ярости
   magicDmg = 0;      // +% урона всей магии
   cdr = 0;           // сокращение перезарядки (асимптотически)
@@ -88,6 +89,6 @@ export class Stats {
    * (StartInformation_B @0x11c4700) — DataSpell считает это сам и передаёт magicIn = true.
    */
   spellDamage(pct: number, spellMul = 1, magicIn = false) {
-    return this.atk * (pct / 100) * (1 + this.amp + this.tempAmp + this.runeAmp) * (magicIn ? 1 : 1 + this.magicDmg) * spellMul;
+    return this.atk * (pct / 100) * (1 + this.amp + this.tempAmp + this.runeAmp + this.shieldAmp) * (magicIn ? 1 : 1 + this.magicDmg) * spellMul;
   }
 }

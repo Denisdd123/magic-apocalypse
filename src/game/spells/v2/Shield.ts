@@ -5,6 +5,7 @@ import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
 import { boxDamage, Co, PX, U } from './_orig';
 import { addGuard, keepGuard, removeGuard } from './_utilGuard';
+import { runClass } from '../../classState';
 
 /** UnitBase_ShieldMaxNum = 2 (код; текст «1 раз» и note в данных расходятся) */
 const MAX_BASE = 2;
@@ -68,19 +69,29 @@ class Shield extends DataSpell {
   /** Area = (100 + MSizeU + ShieldSizeRatio)% */
   private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
 
+  /**
+   * Слияние 18 (StartInformation_B @0x11db4b0): если Z.Game_BattleClassID != 8 — IsShieldActive = false, ShieldAllOFF = 1
+   * (обычный щит выключен). У Епископа (класс 8) обычный щит остаётся и работает вместе с Play_Shield_Com01.
+   */
+  private get normalOn() { return !this.hasCombo(18) || runClass.id === 8; }
+  /** Play_Shield_Com01 рядом с обычным щитом (только Епископ + 18) */
+  private qco: Co | null = null;
+
   onChange() {
     super.onChange();
-    if (this.hasCombo(18)) { removeGuard(this.guard); this.charges = 0; }
+    if (!this.normalOn) { removeGuard(this.guard); this.charges = 0; }
     else addGuard(this.guard, 0);
     if (this.charges > this.maxCharges) this.charges = this.maxCharges;
     if (!this.img) this.img = W.scene.add.image(0, 0, SH[0][0]).setDepth(DEPTH.projectile).setVisible(false);
-    if (!this.co) this.co = new Co(this.hasCombo(18) ? this.quantumLoop() : this.loop());
+    if (!this.co) this.co = new Co(this.normalOn ? this.loop() : this.quantumLoop());
+    if (this.hasCombo(18) && this.normalOn && !this.qco) this.qco = new Co(this.quantumLoop(false));
   }
 
   destroy() {
     removeGuard(this.guard);
     this.img?.destroy(); this.img = null;
-    this.co = null;
+    this.co = null; this.qco = null;
+    W.stats.shieldAmp = 0;
     this.fields.length = 0;
     this.quanta.length = 0;
   }
@@ -89,7 +100,7 @@ class Shield extends DataSpell {
   private *loop(): Generator<number, void, unknown> {
     let delay = 0;
     for (;;) {
-      if (this.hasCombo(18)) { this.co = new Co(this.quantumLoop()); return; }
+      if (!this.normalOn) { this.co = new Co(this.quantumLoop()); return; }
       if (this.charges < this.maxCharges) delay -= 0.1;
       if (delay <= 0) {
         // Start_Shield: первый раз — сразу до максимума, дальше +ProductNum
@@ -103,9 +114,9 @@ class Shield extends DataSpell {
   }
 
   /** Play_Shield_Com01 */
-  private *quantumLoop(): Generator<number, void, unknown> {
+  private *quantumLoop(hud = true): Generator<number, void, unknown> {
     for (;;) {
-      this.cdLeft = this.cdTotal;
+      if (hud) this.cdLeft = this.cdTotal;
       yield this.cdTotal;
       this.quantum();
       yield 0.3;
@@ -162,6 +173,9 @@ class Shield extends DataSpell {
     keepGuard();
     if (!this.co) this.onChange();
     this.co!.update(dt);
+    this.qco?.update(dt);
+    // Епископ (эффект 238 → AllyUnitVar_ShieldAttackNum): Unit_StatBuff — множитель атаки += ShieldAttackNum × ShieldNum × 0.01
+    W.stats.shieldAmp = (W.stats.artFx[238] ?? 0) * this.charges * 0.01;
     const P = W.player;
 
     for (let i = this.fields.length - 1; i >= 0; i--) {

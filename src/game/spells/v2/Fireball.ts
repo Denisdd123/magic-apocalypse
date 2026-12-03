@@ -118,8 +118,10 @@ class Fireball extends DataSpell {
   }
 
   update(dt: number) {
-    if (!this.co) this.onChange();
-    this.co!.update(dt);
+    if (!this.proxy) {
+      if (!this.co) this.onChange();
+      this.co!.update(dt);
+    }
     this.bullets.update(dt);
     this.updateBooms(dt);
   }
@@ -154,6 +156,20 @@ class Fireball extends DataSpell {
       }
       yield this.pSpeed;
     }
+  }
+
+  /**
+   * Bullet_Create(маг, BulletID_Fireball, цель) из Unit_DistanceAttack (Фокусник): один снаряд текущего BulletID —
+   * 6/52 шар в цель (power 1), 75 Созвездие (цель не берёт), 26 шар Уравнения демона в цель, 27 Пандемониум в цель,
+   * 100 Чёрная смерть — взрыв прямо в точке цели.
+   */
+  bulletCreate(tx: number, ty: number) {
+    const P = W.player, a = Math.atan2(ty - P.y, tx - P.x);
+    if (this.hasCombo(46)) this.boom100(tx, ty);
+    else if (this.hasCombo(6)) this.demonBall(a);
+    else if (this.hasCombo(8)) this.pandemonium(a);
+    else if (this.hasProp(373)) this.constellation(2);
+    else this.shoot(a, 1);
   }
 
   /** Большой взрыв: шар с номером CastPowerNum (=1) — power 1.5 */
@@ -223,9 +239,14 @@ class Fireball extends DataSpell {
 
   /** Уравнение демона (ID 26): N шаров по кругу 360/N·k, без цели, пробой 999, 0.6·Speed ед/с, 60 тиков */
   private demonEq() {
-    const P = W.player, n = this.num, S = this.size, dmg = this.dmg;
-    for (let k = 0; k < n; k++) {
-      const ang = (k / n) * Math.PI * 2;
+    const n = this.num;
+    for (let k = 0; k < n; k++) this.demonBall((k / n) * Math.PI * 2);
+  }
+
+  /** один шар ID 26 */
+  private demonBall(ang: number) {
+    const P = W.player, S = this.size, dmg = this.dmg;
+    {
       this.bullets.fire({
         x: P.x, y: P.y, ang, sp: 0.6 * MSPEED * this.speedMul * U, life: 60 * TICK,
         tex: T.ball, scaleX: 0.5 * K_BALL * S, scaleY: 0.45 * K_BALL * S, tint: 0xd8a0ff,
@@ -274,17 +295,26 @@ class Fireball extends DataSpell {
 
   /** Чёрная смерть (Explosion100): Num = floor(Num·(1+0.5·Pierce)), ячейки 3×4 вокруг мага ±0.2, пауза 0.2 с */
   private *blackDeath(): Generator<number, void, unknown> {
-    const n = Math.floor(this.num * (1 + 0.5 * this.pierce)), S = this.size;
+    const n = Math.floor(this.num * (1 + 0.5 * this.pierce));
     for (let i = 0; i < n; i++) {
       const cell = this.bdCell++ % 12;
       const ox = (BD_X[cell % 3] + (Math.random() * 0.4 - 0.2)) * U;
       const oy = -(BD_Y[(cell / 3) | 0] + (Math.random() * 0.4 - 0.2)) * U;
+      this.boom100(W.player.x + ox, W.player.y + oy, ox, oy);
+      if (i < n - 1) yield 0.2;
+    }
+  }
+
+  /** Bullet_Create кейс 100: взрыв Explosion100 в точке (x, y) */
+  private boom100(x: number, y: number, ox = 0, oy = 0) {
+    const S = this.size;
+    {
       const half = (2.35 * 0.4 * S / 2) * U;
-      this.addBoom(W.player.x + ox, W.player.y + oy, this.dmg * S, half, [0, 0.165, 0.39, 0.615], true, false, ox, oy);
+      this.addBoom(x, y, this.dmg * S, half, [0, 0.165, 0.39, 0.615], true, false, ox, oy);
       // Explosion100: кадры Explosion52 (1-й 0.045 с, дальше 0.075), масштаб 0.4·S + 0.5, рост ×(1.03 − 0.0008i)
       // 26 раз по 0.03 с, с 3-го кадра фиолетовый (0.4, 0.1, 0.9)
       const s0 = (0.4 * S + 0.5) * PX;
-      W.fx.anim(W.player.x + ox, W.player.y + oy, EX52, 0.045, 0.075, s0, s0, {
+      W.fx.anim(x, y, EX52, 0.045, 0.075, s0, s0, {
         hook: (img, t, f) => {
           let k = 1;
           for (let j = 0, steps = Math.min(26, Math.floor(t / (2 * TICK))); j < steps; j++) k *= 1.03 - 0.0008 * j;
@@ -292,7 +322,6 @@ class Fireball extends DataSpell {
           if (f >= 2) img.setTint(0x661ae6); else img.clearTint();
         },
       });
-      if (i < n - 1) yield 0.2;
     }
   }
 

@@ -63,8 +63,10 @@ class Ebolt extends DataSpell {
   }
 
   update(dt: number) {
-    if (!this.co) this.onChange();
-    this.co!.update(dt);
+    if (!this.proxy) {
+      if (!this.co) this.onChange();
+      this.co!.update(dt);
+    }
     this.bullets.update(dt);
   }
 
@@ -107,6 +109,19 @@ class Ebolt extends DataSpell {
       }
       yield this.pSpeed;
     }
+  }
+
+  /**
+   * Bullet_Create(маг, BulletID_EnergyBullet, цель) из Unit_DistanceAttack (Фокусник): одна пуля текущего вида,
+   * курс на цель с разбросом AccuracyAim (как в обычном залпе); Вспышка / слияния 3, 29 — без цели (Aim 900).
+   */
+  bulletCreate(tx: number, ty: number) {
+    const P = W.player;
+    if (this.hasCombo(3)) { this.fire('c3', Math.random() * Math.PI * 2); return; }
+    if (this.hasCombo(29)) { this.fire('c29', Math.random() * Math.PI * 2); return; }
+    if (this.hasProp(499)) { this.fire('flare', Math.random() * Math.PI * 2); return; }
+    const mode: Mode = this.hasCombo(9) ? 'c9' : this.hasProp(498) ? 'spark' : this.hasProp(497) ? 'back' : 'a';
+    this.fire(mode, Math.atan2(ty - P.y, tx - P.x) + (mode === 'c9' ? rnd(-100, 100) : rnd(-AIM, AIM)) * DEG);
   }
 
   /** Bullet_Create + BulletAttack (кейсы 16 / 66 / 36 / 33 / 20 / 28 / 89) */

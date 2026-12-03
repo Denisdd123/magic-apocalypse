@@ -143,6 +143,7 @@ class Spirit extends DataSpell {
   // ———————— жизненный цикл ————————
   onChange() {
     super.onChange();
+    if (this.proxy) return;                      // Фокусник: только снаряды, духов на поле нет
     if (this.off) { this.destroy(); return; }   // слияние 22: Obj_UnitSpiritMid.SetActive(false)
     const N = this.num, L = layout(N);
     const need = this.familiar ? 1 : N;
@@ -173,6 +174,7 @@ class Spirit extends DataSpell {
   }
 
   update(dt: number) {
+    if (this.proxy) { this.bullets.update(dt); return; }
     if (!this.co) this.onChange();
     if (this.familiar) this.famCo?.update(dt); else this.co!.update(dt);
     const P = W.player;
@@ -268,9 +270,15 @@ class Spirit extends DataSpell {
   }
 
   // ———————— снаряды ————————
+  /** Bullet_Create(маг, BulletID_Spirit, цель) из Unit_DistanceAttack (Фокусник): снаряд духа летит от мага */
+  bulletCreate(tx: number, ty: number) { this.fireFrom({ x: W.player.x, y: W.player.y }, tx, ty); }
+
   private fire(i: number, tx: number, ty: number) {
-    const o = this.pos(i);
     this.units[i].shotT = 0;
+    this.fireFrom(this.pos(i), tx, ty);
+  }
+
+  private fireFrom(o: { x: number; y: number }, tx: number, ty: number) {
     if (this.blade && this.hasCombo(2)) { this.swordsAt(tx, ty); return; }
     if (this.blade) { this.bladeAt(o, tx, ty); return; }
     const ang = aimAngle(o.x, o.y, tx, ty, 10);

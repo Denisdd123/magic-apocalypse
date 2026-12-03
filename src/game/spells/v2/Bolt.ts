@@ -4,6 +4,13 @@ import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
 import { aimAngle, boxDamage, Co, ensureOrigTextures, OrigBullets, OT, origTargets, PX, smoke, TICK, U, type OBullet } from './_orig';
+import { EBOLT } from './Ebolt';
+import { ESHOCK } from './Eshock';
+import { FIREBALL } from './Fireball';
+import { SPIRIT } from './Spirit';
+
+/** Фокусник (эффект 168 → AllyUnitVar_MagicBulletRandomRatio): Random.Range(1, 5) → BulletID_Fireball / EnergyBullet / Spirit / Electric */
+const RANDOM_DEFS = [FIREBALL, EBOLT, SPIRIT, ESHOCK];
 
 /** UnitApply_ShootingRange (StartInformation_B @0x11c488c) */
 const RANGE = 23;
@@ -53,6 +60,8 @@ class Bolt extends DataSpell {
   private phantoms: Phantom[] = [];
   /** BulletFireCount Бластера (каждая 6-я пуля мага) */
   private fireCount = 0;
+  /** заместители заклинаний, которых нет в книге (снаряды Фокусника: Bullet_Create берёт их UnitApply_* — уровень 1) */
+  private proxies = new Map<string, DataSpell>();
 
   // ———————— числа (StartInformation_B) ————————
   private get avatar() { return this.hasCombo(33); }
@@ -123,6 +132,8 @@ class Bolt extends DataSpell {
 
   destroy() {
     this.bullets.destroy();
+    this.proxies.forEach((p) => p.destroy());
+    this.proxies.clear();
     this.phantoms.forEach((p) => p.img.destroy());
     this.phantoms = [];
     this.co = null;
@@ -133,6 +144,7 @@ class Bolt extends DataSpell {
     this.co!.update(dt);
     if (this.phantoms.length) this.updatePhantoms(dt);
     this.bullets.update(dt);
+    this.proxies.forEach((p) => p.update(dt));
   }
 
   /** Play_Doppelganger_MotionAll / Motion: копия кадра мага, прозрачность A01→A02→A03→A02 по 0.2 с */
@@ -202,6 +214,10 @@ class Bolt extends DataSpell {
     const id = this.bulletId;
     let spec = false;
     if (id === 108 && main && ++this.fireCount >= 6) { spec = true; this.fireCount = 0; }
+    // Фокусник: UnitApply_MagicBulletRandomRan = round(UnitBase 0 + Z.MagicBulletRandomRatio); Random(1, 101) ≤ шанс →
+    // вместо пули — Bullet_Create с BulletID другого заклинания (Unit_DistanceAttack / Play_WildShot / Play_Doppelganger_Attack)
+    const rr = Math.round(W.stats.artFx[168] ?? 0);
+    if (rr > 0 && 1 + Math.floor(Math.random() * 100) <= rr) { this.foreign(pt); return; }
     const ang = aimAngle(o.x, o.y, pt.x, pt.y, this.aim);
     const S = this.size, v = this.speed, dmg = this.bulletDmg, src = this.def.id;
     const cs = Math.cos(ang), sn = Math.sin(ang);
@@ -245,6 +261,17 @@ class Bolt extends DataSpell {
           onHit: (b) => { const r = Math.random() * Math.PI * 2; W.fx.anim(b.x, b.y, HIT1, 0.06, 0.06, PX, PX, { hook: (img) => { img.setRotation(r); } }); },
         });
     }
+  }
+
+  /** снаряд случайного из 4 заклинаний: изученное — со своими уровнем/свойствами/слиянием, иначе заместитель ур. 1 */
+  private foreign(pt: Pt) {
+    const def = RANDOM_DEFS[(Math.random() * 4) | 0];
+    let sp = W.book.spells.get(def.id) as DataSpell | undefined;
+    if (!sp) {
+      sp = this.proxies.get(def.id);
+      if (!sp) { sp = def.create() as DataSpell; sp.proxy = true; sp.onChange(); this.proxies.set(def.id, sp); }
+    }
+    sp.bulletCreate?.(pt.x, pt.y);
   }
 
   /**

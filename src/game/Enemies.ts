@@ -6,6 +6,11 @@ import { RUNE_BY_ID } from './Pickups';
 import { ensureMobTextures, mobDeath, mobFrames, mobTex, mobTexScale, mobVisible, ucolor } from './mobLook';
 import { W } from './World';
 
+/** DetonateDead_Area по UnitID (Start_Unit, C_Battle_EnemyUnit.c:7337–8625): обычные 0.65, боссы 41–46 — свои */
+const DET_AREA: Record<number, number> = { 41: 1.05, 42: 1.1, 43: 1.15, 44: 1.0, 45: 1.0, 46: 0.95 };
+/** кадры Explosion24 (vfx/class) */
+export const EX24 = Array.from({ length: 8 }, (_, i) => `Explosion24_0${i + 1}`);
+
 /**
  * Мобы 3.0 — по коду оригинала (`C_Battle_EnemyUnit.Start_Unit`, `Unit_Move`, `Unit_Attack`, `Unit_HitEffect`;
  * спавн — `C_Battle_Manager.Create_UnitEnemy`). Библия: balance.md §1–§2, spawn.md §1, visual.md §2, §3.2, §7.
@@ -76,6 +81,8 @@ export class Enemy {
   frame = 0; frames = 3;
   /** масштаб юнита UnitApply_UnitSize */
   unitSize = 1;
+  /** DetonateDead_Area (Start_Unit): 0.65 (боссы 41–46 — свои) × (ApplyUnitSizeRatioU + 100) × 0.01 */
+  detArea = 0.65;
   elite = false;
   /** 0 обычный, 1 элитка (красная), 2 элитка UP (фиолетовая), 3 эпик (tag "100"), 4 босс (tag "109") */
   cat = 0;
@@ -247,6 +254,7 @@ export class Enemies {
     // размер: Math.Round(유닛크기 × (100 + SizeU + BossWave_Size)%) × 0.01
     const S = Math.round(st.size * kSize * (100 + Wv.sizeU * kSizeU + Wv.bossSize) * 0.01) * 0.01;
     e.unitSize = S;
+    e.detArea = (DET_AREA[type.uid] ?? 0.65) * (100 + Wv.sizeU * kSizeU) * 0.01;
     // хитбокс: Start_Unit ставит BoxCollider_ObjUnit по UnitID (C_Battle_EnemyUnit.c:7342–8622) — и обычным, и элиткам;
     // без кейса остаётся префаб: обычный 0.44×0.55, элитка 1.66×1.66 (C_BattleField). Объект масштабирован на S
     const box = UNIT_BOX[type.uid] ?? (elite ? [1.66, 1.66] : [0.44, 0.55]);
@@ -415,6 +423,7 @@ export class Enemies {
     const g = this.grid;
     g.clear();
     for (const e of this.list) if (e.alive) g.insert(e);
+    if (this.dets.length) this.detonate();
     const nb = this.nb;
 
     for (const e of this.list) {
@@ -562,9 +571,47 @@ export class Enemies {
     return false;
   }
 
+  /** взрывы «DetonateDead», ждущие следующего кадра (коллайдер оригинала включается в Explosion24_Animation) */
+  private dets: { x: number; y: number; dmg: number; area: number }[] = [];
+
+  /**
+   * Тёмный маг (эффект 118 → AllyUnitVar_DetonateDeadRan). Play_Unit_Death (C_Battle_EnemyUnit.c:2286):
+   * не IsDestroySimple и нет спецэффекта 11 → ApplyDetonateDeadRan (Random(1, 101) из Start_Unit) ≤ UnitApply_DetonateDeadRan
+   * (= round(Z), StartInformation_B @0x11c6d18) → DetonateDead_Damage = HpMax × 0.75 (UnitApply_DetonateDeadDamageRatioNum,
+   * константа @0x11c6dd4) → ExplosionAttack(ID 24, Area = DetonateDead_Area). Элиткам Unit_DetonateDead_Elite — только
+   * с EliteMonsterExplosionON, у нас его нет, поэтому элитки взрываются по обычной ветке.
+   */
+  private tryDetonate(e: Enemy) {
+    const ran = Math.round(W.stats.artFx[118] ?? 0);
+    if (ran <= 0 || e.type.stat.abilities.includes(11)) return;
+    if (1 + Math.floor(Math.random() * 100) > ran) return;
+    this.dets.push({ x: e.x, y: e.y, dmg: e.maxHp * 0.75, area: e.detArea });
+  }
+
+  /**
+   * ExplosionAttack ID 24, SpecialVar01 = 0 (C_Battle_AllyExplosion.c:25374): BaseExplosionScale 0.88, коллайдер 1.9 × 1.9,
+   * Area × UnitApply_DetonateDeadSizeRatio (= 1), Delay 0.03; Explosion24_Animation: кадры 01–02 белые (на 1-м — коллайдер),
+   * с 3-го — цвет (1, 0, 0); 8 кадров по 0.03 с. Урон — один раз всем, кого коснулся квадрат.
+   */
+  private detonate() {
+    const list = this.dets; this.dets = [];
+    for (const d of list) {
+      const half = (1.9 * 0.88 * d.area / 2) * ORIG_U;
+      this.grid.query(d.x, d.y, half * Math.SQRT2, (o) => {
+        if (!o.alive) return;
+        const qx = Math.max(-half, Math.min(half, o.x - d.x)), qy = Math.max(-half, Math.min(half, o.y - d.y));
+        if ((o.x - d.x - qx) ** 2 + (o.y - d.y - qy) ** 2 > o.r * o.r) return;
+        this.damage(o, d.dmg);
+      });
+      const sc = 0.88 * d.area * ORIG_U / 100;
+      W.fx.anim(d.x, d.y, EX24, 0.03, 0.03, sc, sc, { hook: (img, _t, n) => { if (n >= 2) img.setTint(0xff0000); else img.clearTint(); } });
+    }
+  }
+
   kill(e: Enemy) {
     if (!e.alive) return;
     e.alive = false;
+    this.tryDetonate(e);
     this.release(e);
     W.kills++;
     W.waves.onKill();

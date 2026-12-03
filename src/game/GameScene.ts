@@ -4,7 +4,7 @@ import { makeTextures } from '../textures';
 import { Ground, LOCATION_LOAD } from './Ground';
 import { Stats } from './Stats';
 import { Player, MAGE_LOAD } from './Player';
-import { Enemies } from './Enemies';
+import { Enemies, EX24 } from './Enemies';
 import { Orbs, ORBS_LOAD } from './Orbs';
 import { Projectiles } from './Projectiles';
 import { Effects } from './Effects';
@@ -86,6 +86,7 @@ export class GameScene extends Phaser.Scene {
       'BulletSmoke75_01', 'BulletSmoke75_02', 'BulletSmoke75_03']) this.load.image(k + '_s', `${o}${k}_s.png`);
     // Магическая пуля: кадры оригинала (vfx/bolt/orig, мелкие сглажены ×4 — _s)
     for (const [k, p] of BOLT_LOAD) this.load.image(k, `vfx/bolt/orig/${p.split('/').pop()}`);
+    for (const k of EX24) this.load.image(k, `vfx/class/${k}.png`);   // Тёмный маг: взрыв 24 (DetonateDead)
     for (const [k, p] of MAGE_LOAD) this.load.image(k, p);    // Маг AUnit1 + тень (art/mage)
     for (const [k, p] of ORBS_LOAD) this.load.image(k, p);    // Сферы маны и сердце (art/orbs)
     for (const [k, p] of PICKUPS_LOAD) this.load.image(k, p); // Сундуки, руны, Древо, указатели (art/pickups)
