@@ -143,6 +143,7 @@ class Spirit extends DataSpell {
   // ———————— жизненный цикл ————————
   onChange() {
     super.onChange();
+    if (this.off) { this.destroy(); return; }   // слияние 22: Obj_UnitSpiritMid.SetActive(false)
     const N = this.num, L = layout(N);
     const need = this.familiar ? 1 : N;
     while (this.units.length < need) {

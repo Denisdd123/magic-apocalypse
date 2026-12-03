@@ -14,8 +14,10 @@ const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 /** Incinerate11 600×200 (база, 470), Incinerate45 220×100 (471), Explosion124 512² (взрыв 471), Incinerate16 848×300 (472) */
 const I11 = seq('Incinerate11', 10), I45 = seq('Incinerate45', 9), EX124 = seq('Explosion124', 6), I16 = seq('Incinerate16', 11);
+/** слияния: Incinerate28 800×160 (22, ID 85), Incinerate32 700×128 (47, ID 101) */
+const I28 = seq('Incinerate28', 11), I32 = seq('Incinerate32', 11);
 const DIR = 'vfx/eshock/orig/';
-export const ESHOCK_LOAD: [string, string][] = [...I11, ...I45, ...EX124, ...I16].map((k): [string, string] => [k, `${DIR}${k}.png`]);
+export const ESHOCK_LOAD: [string, string][] = [...I11, ...I45, ...EX124, ...I16, ...I28, ...I32].map((k): [string, string] => [k, `${DIR}${k}.png`]);
 /** ElectricB: кадр Incinerate16 на шаг (−1 = Sprite_Trans) */
 const FRAMES_B = [0, 1, -1, 2, 3, -1, 4, 5, -1, 6, 7, 8, 9, 10];
 
@@ -40,6 +42,18 @@ const STEPS_B: [boolean, number, number, number][] = [
   [true, 0, 0, 0.04], [true, 0, 0, 0.03],
 ];
 
+/** ElectricE_Animation (22, ID 85): [кадр Incinerate28, центр x, размер x, пауза]; последний шаг — коллайдер OFF */
+const STEPS_E: [number, number, number, number][] = [
+  [0, -3.7, 0.5, 0.03], [1, -3, 1.5, 0.03], [2, -1.75, 4, 0.04], [3, -0.5, 6.5, 0.04], [4, 0.5, 7, 0.04],
+  [5, 1, 6, 0.05], [6, 2, 4, 0.05], [7, 2.5, 3, 0.06], [8, 3, 2, 0.06], [9, 3.5, 1, 0.07], [10, 0, 0, 0.07],
+];
+/** ElectricG_Animation (47, ID 101), после паузы Random(0.03, 0.15): [кадр Incinerate32, центр x, размер x, пауза, сдвиг корня вперёд (ед.)] */
+const STEPS_G: [number, number, number, number, number][] = [
+  [0, -3.22, 0.3, 0.03, 0], [1, -2.75, 1.1, 0.03, 0.07], [2, -1.6, 3.2, 0.04, 0.07], [3, -0.3, 4.8, 0.05, 0.07],
+  [4, 0.9, 5, 0.05, 0.07], [5, 1.33, 4.2, 0.05, 0.07], [6, 1.7, 3.5, 0.05, 0.07], [7, 2.33, 2, 0.04, 0.07],
+  [8, 3.03, 0.5, 0.04, 0.07], [9, 0, 0, 0.04, 0], [10, 0, 0, 0.04, 0],
+];
+
 interface Shock {
   x: number; y: number; ang: number; s: number; dmg: number;
   hits: Set<number>; img: Phaser.GameObjects.Image; flip: boolean;
@@ -57,7 +71,13 @@ interface Shock {
  * Свойства: 470 Цепная молния (1–3 звена из EndPoint01 через 0.24 с, зигзаг ±40°/±16°, ×0.925),
  * 471 Высокая производительность (ID 124: короткая молния ×1.5 летит 0–6 шагов по 0.62 ед. за 0.05 с, взрыв 3.125 ед.),
  * 472 Сверхпроводимость (ID 57: по одному каждые 0.15 с в ближайшего, ±12°, Incinerate16, жизнь 0.63 с).
- * Слияния 22/34/47/63: Play_Electric_Com01/03 не разобраны — пока как своё свойство-основа (партия 6).
+ * Слияния (StartInformation_B, docs/orig/spells/eshock.md §9.3–9.4):
+ *  22 Буйство — Play_Electric_Com01: 3–7 залпов через 0.16 с, ID 85 (Incinerate28, масштаб 1.05×0.925·Size, +1.285 ед., ElectricE), урон ×8;
+ *  47 Дыхание молнии — Play_Electric_Com03: Num раз по 4 разряда ID 101 по направлению движения (Aim 0) через 0.075 с
+ *     (Incinerate32, масштаб 1.8 × (0.5·Size + 0.8), +1.25 ед., ElectricG), урон ×6 в коде (текст ×7);
+ *  63 Дисчардж — Play_Electric, ID 125: молния 471 (0–4 шага по 0.6 ед.) → взрыв 124 + 3 молнии (Random(0,90) + 0/120/240°),
+ *     каждая 15 шагов по 1.15 ед. за 0.03 с; урон ×20 в коде (текст ×12).
+ *  Доноры этих слияний выключаются (SpellBook DONOR_OFF).
  */
 class Eshock extends DataSpell {
   private co: Co | null = null;
@@ -70,18 +90,27 @@ class Eshock extends DataSpell {
   private get sizePct(): number { return this.pctOf('size') + W.stats.size * 100; }
   /** ElectricSize = (100 + AreaU + MSizeU)%; у 471 = 1 (бонусы размера идут в урон) */
   private get size(): number { return this.hasProp(471) ? 1 : Math.round(100 + this.sizePct) / 100; }
-  private get damage(): number { return this.hasProp(471) ? this.dmgOf(this.data.base.dmgPct ?? 500, this.sizePct) : this.dmg; }
+  private get damage(): number { return (this.hasProp(471) ? this.dmgOf(this.data.base.dmgPct ?? 500, this.sizePct) : this.dmg) * this.codeFix; }
+  /** ElectricDamage слияния зашит в StartInformation_B, а в данных — текст (эффект 1121): 47 ×6 вместо ×7, 63 ×20 вместо ×12 */
+  private get codeFix(): number { return this.hasCombo(47) ? 6 / 7 : this.hasCombo(63) ? 20 / 12 : 1; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 2) * this.cdGlobal); }
   /** AttackNum: эффект 423 в данных не используется → 1 */
   private readonly attackNum = 1;
   /** ElectricEnforceRan (Z+0xf28): источник бонуса (артефакт/класс) ещё не перенесён → 0 */
   private readonly enforceRan = 0;
-  private get kind(): number { return this.hasProp(472) ? 472 : 0; }
+  private get kind(): number {
+    if (this.hasCombo(22)) return 10022;
+    if (this.hasCombo(47)) return 10047;
+    return this.hasProp(472) ? 472 : 0;
+  }
 
   onChange() {
     super.onChange();
     const k = this.kind;
-    if (!this.co || k !== this.mode) { this.mode = k; this.co = new Co(k === 472 ? this.loopSC() : this.loop()); }
+    if (!this.co || k !== this.mode) {
+      this.mode = k;
+      this.co = new Co(k === 472 ? this.loopSC() : k === 10022 ? this.loopCom01() : k === 10047 ? this.loopCom03() : this.loop());
+    }
   }
 
   destroy() {
@@ -138,6 +167,34 @@ class Eshock extends DataSpell {
           this.run(this.superB(P.x, P.y, ang));
         }
         yield 0.15;
+      }
+      yield this.pSpeed;
+    }
+  }
+
+  // ———— Play_Electric_Com01 (22): AttackNum = Random(3, 8) залпов, между ними 0.16 с ————
+  private *loopCom01(): Generator<number, void, unknown> {
+    yield this.pSpeed;
+    for (;;) {
+      const n = 3 + ((Math.random() * 5) | 0);
+      for (let r = 1; r <= n; r++) {
+        const P = W.player;
+        for (let k = 0; k < this.count; k++) this.run(this.shockE(P.x, P.y, Math.random() * Math.PI * 2));
+        if (r < n) yield 0.16;
+      }
+      yield this.pSpeed;
+    }
+  }
+
+  // ———— Play_Electric_Com03 (47): Num раз по 4 разряда к точке маг + moveVector (или _moveVectorLast), пауза 0.075 с ————
+  private *loopCom03(): Generator<number, void, unknown> {
+    yield this.pSpeed;
+    for (;;) {
+      const n = this.count;
+      for (let x = 0; x < n; x++) {
+        const P = W.player, ang = Math.atan2(P.faceY, P.faceX);   // Aim = TestAim 0 → точно по направлению
+        for (let k = 0; k < 4; k++) this.run(this.shockG(P.x, P.y, ang));
+        yield 0.075;
       }
       yield this.pSpeed;
     }
@@ -229,7 +286,9 @@ class Eshock extends DataSpell {
     let rx = px - c * 3 * U, ry = py - s * 3 * U;
     const sh = this.add(rx, ry, ang, S, dmg, 0.35 * S / 2 * U, I45[0]);
     sh.on = true;
-    const N = (Math.random() * 7) | 0;
+    const c63 = this.hasCombo(63);
+    // 471: ApplyTimeNum = Random(0, 7), шаг 0.62; 63 (ElectricHC01): Random(0, 5), шаг 0.6
+    const N = (Math.random() * (c63 ? 5 : 7)) | 0, stepU = c63 ? 0.6 : 0.62;
     const d = 2.85 * S * U;
     const set = (cx: number, sx: number, f: number) => {
       sh.x = rx; sh.y = ry;
@@ -240,16 +299,79 @@ class Eshock extends DataSpell {
     set(-0.35, 1.0, 1); yield 0.05;
     set(-0.2, 1.25, 2); yield 0.05;
     for (let count = 1; count <= N; count++) {
-      rx += c * 0.62 * U; ry += s * 0.62 * U;
+      rx += c * stepU * U; ry += s * stepU * U;
       set(0.05, 2.0, 3 + (count - 1) % 3); yield 0.05;
     }
     const ex = rx + c * 3.9 * S * U, ey = ry + s * 3.9 * S * U;
     this.explode124(ex, ey, dmg);
+    // 63: три молнии ID 125 (SpecialVar01 = 1) из EndPoint01, угол Random(0, 90) + 0/120/240° (свой у каждой)
+    if (c63) for (let a = 0; a < 360; a += 120) this.run(this.child125(ex, ey, -((Math.random() * 91) | 0) - a, dmg));
     sh.on = false;
     // кадры 07, 08, 09 по 0.03 с (позиция корня — последняя)
     for (let f = 6; f < 9; f++) {
       sh.img.setTexture(I45[f]).setPosition(rx + c * d, ry + s * d);
       yield 0.03;
+    }
+    this.remove(sh);
+  }
+
+  /** ElectricHC01 «ребёнок» (63): корень на 3 ед. позади точки, масштаб 1.25; 3 кадра на месте, затем 5 × (04, 05, 06) с шагом 1.15 ед. по 0.03 с */
+  private *child125(px: number, py: number, deg: number, dmg: number): Generator<number, void, unknown> {
+    const S = 1.25, ang = deg * DEG, c = Math.cos(ang), s = Math.sin(ang);
+    let rx = px - c * 3 * U, ry = py - s * 3 * U;
+    const sh = this.add(rx, ry, ang, S, dmg, 0.35 * S / 2 * U, I45[0]);
+    sh.on = true;
+    const d = 2.85 * S * U;
+    const set = (cx: number, sx: number, f: number) => {
+      sh.x = rx; sh.y = ry;
+      sh.a = cx - sx / 2 + 2.85; sh.b = cx + sx / 2 + 2.85;
+      sh.img.setVisible(true).setTexture(I45[f]).setPosition(rx + c * d, ry + s * d).setScale(S * PX);
+    };
+    set(-0.7, 0.3, 0); yield 0.03;
+    set(-0.35, 1.0, 1); yield 0.03;
+    set(-0.2, 1.25, 2); yield 0.03;
+    for (let i = 0; i < 5; i++) {
+      for (let f = 3; f < 6; f++) { rx += c * 1.15 * U; ry += s * 1.15 * U; set(0.05, 2.0, f); yield 0.03; }
+    }
+    sh.on = false;
+    for (let f = 6; f < 9; f++) { sh.img.setTexture(I45[f]); yield 0.03; }
+    this.remove(sh);
+  }
+
+  /** ElectricE_Animation (22, ID 85): у мага +1.285 ед., масштаб (1.05, 0.925)·ElectricSize, высота коллайдера 0.3; не летит, 0.54 с */
+  private *shockE(px: number, py: number, ang: number): Generator<number, void, unknown> {
+    let dmg = this.damage, tint: number | undefined;
+    if (Math.random() * 100 + 1 <= this.enforceRan) { dmg *= 2.5; tint = 0xff3333; }
+    const sx = 1.05 * this.size, sy = 0.925 * this.size;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const sh = this.add(px + c * 1.285 * U, py + s * 1.285 * U, ang, sx, dmg, 0.3 * sy / 2 * U, I28[0]);
+    if (tint !== undefined) sh.img.setTint(tint);
+    sh.on = true;
+    const d = 2.85 * sx * U;
+    for (const [f, cx, w0, w] of STEPS_E) {
+      if (f === 10) sh.on = false;
+      else { sh.a = cx - w0 / 2 + 2.85; sh.b = cx + w0 / 2 + 2.85; }
+      sh.img.setVisible(true).setTexture(I28[f]).setPosition(sh.x + c * d, sh.y + s * d).setScale(sx * PX, sy * PX);
+      yield w;
+    }
+    this.remove(sh);
+  }
+
+  /** ElectricG_Animation (47, ID 101): у мага +1.25 ед., масштаб (1.8, 0.5·Size + 0.8), высота 0.42; ползёт по 0.07 ед. */
+  private *shockG(px: number, py: number, ang: number): Generator<number, void, unknown> {
+    const sx = 1.8, sy = 0.5 * this.size + 0.8;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const sh = this.add(px + c * 1.25 * U, py + s * 1.25 * U, ang, sx, this.damage, 0.42 * sy / 2 * U, I32[0]);
+    sh.img.setVisible(false);                      // Sprite_Trans на время паузы
+    yield rnd(0.03, 0.15);
+    sh.on = true;
+    const d = 2.85 * sx * U;
+    for (const [f, cx, w0, w, mv] of STEPS_G) {
+      sh.x += c * mv * U; sh.y += s * mv * U;
+      if (f >= 9) sh.on = false;
+      else { sh.a = cx - w0 / 2 + 2.85; sh.b = cx + w0 / 2 + 2.85; }
+      sh.img.setVisible(true).setTexture(I32[f]).setPosition(sh.x + c * d, sh.y + s * d).setScale(sx * PX, sy * PX);
+      yield w;
     }
     this.remove(sh);
   }

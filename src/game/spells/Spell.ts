@@ -25,6 +25,8 @@ export interface SpellDef {
 export abstract class Spell {
   level = 1;
   attrs = new Set<string>();
+  /** выключено слиянием (StartInformation_B: StopCoroutine донора) — SpellBook не вызывает update */
+  off = false;
   protected cd = 0;
   constructor(public def: SpellDef) {}
 

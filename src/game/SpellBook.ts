@@ -92,7 +92,14 @@ const randInt = (a: number, b: number) => a + Math.floor(Math.random() * (b - a)
 /** Слияния 26–28 в оригинале закрыты до зоны 4 (Game_AreaMaxNum ≤ 3) — решение Дениса 2026-11-26: в 3.0 открыты всегда. 60 не делаем. */
 
 /** Демо 3.0 beta (решение Дениса 2026-11-26): игроку предлагаются только эти слияния, остальные включим позже */
-export const BETA_MERGES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62]);
+export const BETA_MERGES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 63]);
+
+/**
+ * Слияния, после которых заклинание-донор замолкает: секция слияний StartInformation_B (после секций заклинаний)
+ * делает StopCoroutine его корутин. Проверено по asm: 22 (0x11dbb9c: Дух — Obj_UnitSpiritMid off, Spirit01_Motion,
+ * Familiar_Attack), 47 (0x11de7c0: Play_Incinerate), 63 (0x11dfac8: Play_ThunderA/C). Остальные слияния — HOLES.md Г7.
+ */
+const DONOR_OFF = new Set([22, 47, 63]);
 
 export class SpellBook {
   spells = new Map<string, Spell>();
@@ -179,7 +186,7 @@ export class SpellBook {
   private dropCopy(id: number) { const i = this.possible.indexOf(id); if (i >= 0) this.possible.splice(i, 1); }
 
   update(dt: number) {
-    for (const s of this.spells.values()) s.update(dt);
+    for (const s of this.spells.values()) if (!s.off) s.update(dt);
     if (this.globalCombos.size && (this.globT -= dt) <= 0) { this.globT = 0.5; this.applyGlobal(); }
   }
 
@@ -409,6 +416,10 @@ export class SpellBook {
     const base = this.spells.get(KEY_BY_ID[c.base.spell]) as DataSpell | undefined;
     if (base) { base.fusion = c; base.onChange(); }
     else this.globalCombos.add(c.id);
+    if (DONOR_OFF.has(c.id)) {
+      const donor = this.spells.get(KEY_BY_ID[c.donor.spell]);
+      if (donor) { donor.off = true; donor.destroy(); }
+    }
     for (const m of c.mods) if (m.stat === 'revive' && m.op === 'add') W.stats.revives += m.v;
   }
 
