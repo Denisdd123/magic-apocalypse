@@ -144,24 +144,18 @@ class Cyclone extends DataSpell {
         this.winds[i] = this.winds[this.winds.length - 1]; this.winds.pop();
       }
     }
-    // КД 39 ждёт только первые 3 тика угасания (как было), дальше вихрь лишь дорисовывается
-    this.alive = this.winds.filter((w) => w.kind !== 'super' || w.t - w.life < 3 * TC).length;
+    this.alive = this.winds.length;
   }
 
   // ———— корутины каста ————
   private *loop(): Generator<number, void, unknown> {
     if (this.once) { yield* this.pandora(); this.castDone = true; return; }
     if (this.hasCombo(50)) { yield* this.blackHole(); return; }
+    if (this.hasCombo(39)) { yield* this.superTyphoon(); return; }
     if (!this.once) yield this.pSpeed;
     for (;;) {
       if (this.hasCombo(50)) { yield* this.blackHole(); return; }
-      if (this.hasCombo(39)) {
-        this.make('super', 0);
-        yield 0.1;
-        while (this.alive) yield 0.1;
-        yield this.pSpeed;
-        continue;
-      }
+      if (this.hasCombo(39)) { yield* this.superTyphoon(); return; }
       if (this.hasCombo(10)) { this.make('orbit', 0); yield this.pSpeed; continue; }
       if (this.hasProp(463)) {
         // Play_Void: по одному через 0.35 с, Num штук, затем КД
@@ -217,6 +211,21 @@ class Cyclone extends DataSpell {
   }
 
   /**
+   * 39 Супертайфун — Play_Tornado_Com04 (C_Battle_AllyUnit.c:28367): wait PSpeed + 0.5; серия Num вихрей (ID 95)
+   * через TornadoDelay 0.35 с; после последнего — wait PSpeed + TornadoTime + 0.5 (допкаст AddCastRan — база 0). Конца вихрей не ждёт.
+   */
+  private *superTyphoon(): Generator<number, void, unknown> {
+    yield this.pSpeed + 0.5;
+    for (;;) {
+      for (let i = 0; i < this.num; i++) {
+        this.make('super', 0);
+        if (i < this.num - 1) yield VOID_DELAY;
+      }
+      yield this.pSpeed + this.durSec + 0.5;
+    }
+  }
+
+  /**
    * 50 Чёрная дыра — Play_Tornado_Com05 (C_Battle_AllyUnit.c:28568): wait PSpeed + 1.0; серия Num дыр
    * через TornadoDelay 0.35 с (ID 104, в точке мага); после последней — wait PSpeed + TornadoTime + 1.8
    * (допкаст AddCastRan у нас не реализован ни у кого — база 0). Расписание жёсткое, конца дыр не ждёт.
@@ -235,10 +244,10 @@ class Cyclone extends DataSpell {
   /** 141 Опахало (эффект 410 = 5): каждый 6-й вихрь — урон ×2, размер ×1.75 (в коде; Пустоты и слияние 50 — ×1.5) */
   private power(kind: Kind): [number, number] {
     const n = W.stats.artFx[410] ?? 0;
-    if (this.once || n < 1 || (kind !== 'a' && kind !== 'c' && kind !== 'b' && kind !== 'hole')) return [1, 1];
+    if (this.once || n < 1 || (kind !== 'a' && kind !== 'c' && kind !== 'b' && kind !== 'hole' && kind !== 'super')) return [1, 1];
     if (this.powerN < n) { this.powerN++; return [1, 1]; }
     this.powerN = 0;
-    return [2, kind === 'a' || kind === 'c' ? 1.75 : 1.5];
+    return [2, kind === 'a' || kind === 'c' ? 1.75 : kind === 'super' ? 1.6 : 1.5];   // Com04: PowerVar (2.0, 1.6)
   }
 
   // ———— создание (TornadoAttack) ————
