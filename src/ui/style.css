@@ -421,6 +421,13 @@ button:disabled { opacity: 0.38; }
 .synpop .part { font-size: 16px; padding: 6px 10px; gap: 12px; }
 .synpop .part .pi { width: 48px; height: 48px; font-size: 36px; }
 
+/* Е13: окно «Мастерство» — картинка как в окне комбинации (470u), эффект под списком частей */
+.synpop.mastery .syn { display: flex; flex-direction: column; align-items: center; }
+.synpop.mastery .sh .se { width: calc(var(--u) * 470); height: calc(var(--u) * 470); }
+.synpop.mastery .sh .se img { width: 100%; height: 100%; object-fit: contain; }
+.synpop.mastery .parts { align-self: stretch; }
+.synpop.mastery .stext { order: 1; margin: 24px 0 0; }
+
 /* артефакты в паузе */
 .artrow { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #1d181b; }
 .artrow .ae { width: 46px; height: 46px; padding: 4px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--rc, #888); flex: none; background: #0d0a0c; }

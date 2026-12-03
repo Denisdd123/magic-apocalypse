@@ -39,6 +39,11 @@ export function synergyHtml(syn: SynergyDef, highlight: string[] = []) {
 export function synergyPopup(syn: SynergyDef, highlight: string[]) {
   // Д6: название и крупный значок сверху, ниже описание и состав (значок + имя по строке)
   const p = div('modal synpop', `<button class="close">✕</button>${synergyHtml(syn, highlight)}`);
+  // Е13: у «Мастерства» — без префикса в заголовке, крупная картинка, эффект после состава (по отзыву, отступление)
+  if (syn.name.startsWith('Мастерство : ')) {
+    p.classList.add('mastery');
+    p.querySelector('.sh b')!.textContent = syn.name.slice('Мастерство : '.length);
+  }
   p.querySelector('.close')!.addEventListener('click', () => p.remove());
   p.addEventListener('click', (e) => { if (e.target === p) p.remove(); });
   root().appendChild(p);
