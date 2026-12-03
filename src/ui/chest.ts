@@ -92,8 +92,9 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
   const ids = choices.map((c) => c.id);
 
   /** x слотов по числу (ui.md §5, таблица 0x654009), y = 180 */
-  const XS: number[][] = [[], [0], [-90, 90], [-180, 0, 180], [-234, -78, 78, 234]];
+  const XS: number[][] = [[], [0], [-110, 110], [-212, 0, 212], [-252, -84, 84, 252]]; // на весь экран: 1–3 карточки x1, 4 — x.8 с зазором
   const xs = XS[Math.min(choices.length, 4)];
+  if (choices.length >= 4) cards.classList.add('n4');
   choices.forEach((a, i) => {
     const c = div('ccard r-' + a.rarity, artIcon(a));
     c.style.setProperty('--cx', String(xs[i] ?? 0));
