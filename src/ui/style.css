@@ -219,6 +219,8 @@ button:disabled { opacity: 0.38; }
 .ap-combos button { width: calc(var(--u) * 120); height: calc(var(--u) * 120); padding: 0; background: none; border: none; }
 .ap-combos img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
 .ap-combos button:active { transform: scale(0.94); }
+/* общее button:active { scale } стирало translate(-50%,-50%) — значок прыгал вправо-вниз */
+.attrpick > button:active, .cdetail > button:active { transform: translate(-50%, -50%) scale(0.97); }
 .attrpick .ap-learn { --y: -535; width: calc(var(--u) * 250); height: calc(var(--u) * 72); padding: 0; font-size: calc(var(--u) * 34); } /* Button_AbilityCh_Decision (0,−485) 250×80 size 42 */
 .attrpick .learn { margin: 0; }
 /* окно комбинации — Field_MagicComDetail: портрет (0,197) 512×.85, имя (0,−88) size 33, состав (0,−148) size 18, черта (0,−183) 455×3, эффект (0,−358) 685×245 size 18; крупнее (Д5) */
