@@ -152,8 +152,8 @@ function orbKillsNeed() {
 }
 /** Unit_AttackDelay (@0x11c7328): 0.15 с */
 const ATTACK_DELAY = 0.15;
-/** Коллайдеры мага (C_BattleField «1000»/«1002», px): половины коробки урона 0.21×0.5 и стены 0.5×0.6; contact = 2 × DefaultContactOffset 0.01 */
-const BODY = { hitX: 0.105 * U, hitY: 0.25 * U, wallX: 0.25 * U, wallY: 0.3 * U, contact: 0.02 * U };
+/** Тело мага (C_BattleField «1000», px): половины BoxCollider 0.21×0.5; contact = 2 × DefaultContactOffset 0.01 */
+const BODY = { hitX: 0.105 * U, hitY: 0.25 * U, contact: 0.02 * U };
 
 export class Enemies {
   list: Enemy[] = [];
@@ -448,41 +448,41 @@ export class Enemies {
       }
     }
 
+    // Касание мага (Г8). Мобов касается только тело «1000» (BoxCollider 0.21×0.5, z 5…15): мобы стоят на z 10.1–10.2
+    // (Create_UnitEnemy), а «1001»/«1002»/«1005» — дети мага на мировом z 20.5/19.5 (там же сундуки, z 19.5) — они для
+    // предметов, мобов не держат. Призрак сдвигает тело на z +8 (Play_GhostEffect) — поэтому мобы сквозь него проходят.
+    // Любой контакт с телом → OnCollisionStay → Unit_Attack (раз в 0.15 с у каждого моба). Контакты — по позициям ПОСЛЕ
+    // шагов (Translate) и ДО расталкивания этого кадра, как контакты шага PhysX.
+    for (const e of this.list) {
+      if (!e.alive) continue;
+      if (e.atkT > 0) e.atkT -= dt;
+      if (P.ghost || e.atkT > 0) continue;
+      const dx = P.x - e.x, dy = P.y - e.y;
+      if ((dx < 0 ? -dx : dx) >= BODY.hitX + e.hx + BODY.contact || (dy < 0 ? -dy : dy) >= BODY.hitY + e.hy + BODY.contact) continue;
+      e.atkT = ATTACK_DELAY;
+      P.hitBy = e; // Щит: кто коснулся (Unit_AttackShield)
+      P.hurt(e.dmg);
+      P.hitBy = null;
+      if (!e.alive) continue; // щит уничтожил врага
+      if (e.type.kami && !e.elite) {
+        W.fx.burst(e.x, e.y, KAMI.ring * 0.5 * e.unitSize, KAMI.tint, KAMI.life, 'kami_ring');
+        this.despawn(e);
+      }
+    }
+
     this.separate();
 
     for (const e of this.list) {
       if (!e.alive) continue;
-      const boss = e.cat >= 3;
-      // касание мага (C_BattleField «1000»): все коллайдеры — BoxCollider без поворота (constraints 120).
-      // 1000 — тело с уроном 0.21×0.5 (OnCollisionStay → Unit_Attack, раз в 0.15 с у каждого моба);
-      // 1002 — неподвижная «стена» 0.5×0.6 вокруг (Rigidbody с замороженной позицией): мобы упираются в неё
-      // и бьют, только если шагом залезли внутрь 1000. Касание проверяется ДО выталкивания (как контакты шага физики).
-      if (e.atkT > 0) e.atkT -= dt;
-      const dx = P.x - e.x, dy = P.y - e.y;
-      const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
-      const bx = BODY.wallX + e.hx, by = BODY.wallY + e.hy;
-      if (!P.ghost && ax < bx && ay < by) {
-        const hit = ax < BODY.hitX + e.hx + BODY.contact && ay < BODY.hitY + e.hy + BODY.contact;
-        // мага двигает только тело 1000 (масса 1), если моб залез в него
-        const ox = BODY.hitX + e.hx - ax, oy = BODY.hitY + e.hy - ay;
+      // тело 1000 — обычный Rigidbody (масса 1, заморожен только поворот): моб и маг расталкивают друг друга
+      // по оси меньшего проникновения (босс/элитка тяжелее). Толчок мага копится в pushX/Y и гасится в Player.move.
+      if (!P.ghost) {
+        const dx = P.x - e.x, dy = P.y - e.y;
+        const ox = BODY.hitX + e.hx - (dx < 0 ? -dx : dx), oy = BODY.hitY + e.hy - (dy < 0 ? -dy : dy);
         if (ox > 0 && oy > 0) {
-          const wp = boss ? 1 : e.elite ? 0.8 : 0.5;
-          if (ox < oy) P.pushX += (dx < 0 ? -ox : ox) * wp; else P.pushY += (dy < 0 ? -oy : oy) * wp;
-        }
-        // стену 1002 не сдвинуть: моб выталкивается целиком по оси меньшего проникновения
-        if (bx - ax < by - ay) e.x -= dx < 0 ? -(bx - ax) : bx - ax;
-        else e.y -= dy < 0 ? -(by - ay) : by - ay;
-        if (hit && e.atkT <= 0) {
-          e.atkT = ATTACK_DELAY;
-          P.hitBy = e; // Щит: кто коснулся (Unit_AttackShield)
-          P.hurt(e.dmg);
-          P.hitBy = null;
-          if (!e.alive) continue; // щит уничтожил врага
-          if (e.type.kami && !e.elite) {
-            W.fx.burst(e.x, e.y, KAMI.ring * 0.5 * e.unitSize, KAMI.tint, KAMI.life, 'kami_ring');
-            this.despawn(e);
-            continue;
-          }
+          const wp = e.cat >= 3 ? 1 : e.elite ? 0.8 : 0.5;
+          if (ox < oy) { const k = dx < 0 ? -ox : ox; P.pushX += k * wp; e.x -= k * (1 - wp); }
+          else { const k = dy < 0 ? -oy : oy; P.pushY += k * wp; e.y -= k * (1 - wp); }
         }
       }
 
