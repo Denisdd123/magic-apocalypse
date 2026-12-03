@@ -195,14 +195,15 @@ const TICK: Record<number, () => void> = {
   // Копьё Лонгина: Play_LonginusActive @0x1076xxx — без «Гадхэнд» (синергия 20) 3 удара через 0.5 с, с ней — 1 удар;
   // Bullet_Create 106: точка = маг + (R(−4.5, 4.5), R(−6.5, 6.5)) ед.; урон UnitApply_LonginusDamage = (100 + 10·(Level + LevelAdd))% атаки
   // (StartInformation_B @0x11c6c18). Взрыв 106 = как у Астрапе (thunder.md §52): ×0.5, квадрат 2.5·s, затем 5.8·s с оглушением 0.2 с
+  // Гадхэнд: «как задумано» (решение Дениса 2026-12-03, BUGS_ORIG «Баг 5») — один удар ×3 урона
   201: () => { W.artifacts.longinusQ.push(...(W.artifacts.synNum(20) ? [0] : [0, 0.5, 1])); },
 };
 
 /** Один удар Копья Лонгина (взрыв 106). Area = 1 (Bullet_Create передаёт 0 — масштаб 0.3·1 + 0.35; HOLES) */
-function longinusStrike() {
+function longinusStrike(k = 1) {
   const P = W.player, U = ORIG_U, PXs = U / 100;
   const x = P.x + (Math.random() * 9 - 4.5) * U, y = P.y + (Math.random() * 13 - 6.5) * U;
-  const d = origDmg(100 + 10 * (P.level + P.levelAdd)) * 0.5, sc = 0.3 + 0.35;
+  const d = origDmg(100 + 10 * (P.level + P.levelAdd)) * 0.5 * k, sc = 0.3 + 0.35;
   boxDamage(x, y, 0, 2.5 * sc / 2 * U, 2.5 * sc / 2 * U, d, 'Копьё Лонгина');
   boxDamage(x, y, 0, 5.8 * sc / 2 * U, 5.8 * sc / 2 * U, d, 'Копьё Лонгина', undefined, 0.2);
   const H = Array.from({ length: 7 }, (_, i) => `ThunderH${i}`), EX = Array.from({ length: 10 }, (_, i) => `Explosion106_${String(i + 1).padStart(2, '0')}`);
@@ -643,7 +644,7 @@ export class ArtifactSet {
     const P = W.player, s = W.stats;
     if (this.longinusQ.length) {
       for (let i = 0; i < this.longinusQ.length; i++) this.longinusQ[i] -= dt;
-      while (this.longinusQ.length && this.longinusQ[0] <= 0) { this.longinusQ.shift(); longinusStrike(); }
+      while (this.longinusQ.length && this.longinusQ[0] <= 0) { this.longinusQ.shift(); longinusStrike(this.synNums.has(20) ? 3 : 1); }
     }
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
