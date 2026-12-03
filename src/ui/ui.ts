@@ -454,8 +454,7 @@ export const comboIconKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2
 export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef) => void) {
   clearModals();
   const m = el('div', 'modal attrpick');
-  m.appendChild(el('h1', '', 'Выбор свойства'));
-  m.appendChild(el('div', 'sub', esc(sp.def.name)));
+  m.appendChild(el('h1', '', 'Choose One')); // просьба Дениса: без «Выбор свойства» и имени заклинания, как на выборе заклинаний (Д2)
   const hint = el('div', 'ap-hint', 'При помощи свойств можно повышать силу заклинаний.<br>Выберите свойство.');
   const name = el('div', 'ap-name'), eff = el('div', 'ap-eff'), cmb = el('div', 'ap-combos');
   let sel: AttrDef | null = null;
@@ -465,7 +464,7 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
   options.forEach((a, i) => {
     const col = hex(a.tint);
     const combos = /^\d+$/.test(a.id) ? combosForProp(Number(a.id)).filter((c) => BETA_MERGES.has(c.id)) : [];
-    const opt = el('button', `opt o${i} n${options.length}`, `<img src="${icon(sp.def.icon, a.tint)}" alt=""><span>${esc(a.name)}</span>`);
+    const opt = el('button', `opt o${i} n${options.length}`, `<img src="${icon(sp.def.icon, a.tint)}" alt="${esc(a.name)}">`);
     opt.style.setProperty('--c', col);
     opt.addEventListener('click', () => {
       opts.forEach((o) => o.classList.toggle('sel', o === opt));

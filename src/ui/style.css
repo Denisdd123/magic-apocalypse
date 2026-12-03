@@ -201,27 +201,25 @@ button:disabled { opacity: 0.38; }
 /* ---------- Выбор свойства (Canvas_AbilityCh, ui.md §3): всё от центра холста 720×1280, y вверх; --y — центр элемента ---------- */
 .modal.attrpick { display: block; padding: 0; background: #000; --v: calc(var(--app-h, 100lvh) / 1280); } /* Img_Background001 чёрный α 1; --v — позиции растянуты на всю высоту телефона */
 .attrpick > * { position: absolute; left: 50%; top: calc(50% - var(--v) * var(--y)); transform: translate(-50%, -50%); margin: 0; text-align: center; }
-.attrpick h1 { --y: 500; font-size: calc(var(--u) * 45); color: #fff096; text-shadow: none; white-space: nowrap; } /* (0,500) size 45 (1,.941,.588) */
-.attrpick .sub { --y: 425; color: #fac882; font-family: var(--font); font-size: calc(var(--u) * 38); white-space: nowrap; } /* (0,412) size 38 (.98,.784,.51) */
+.attrpick h1 { --y: 490; font-family: var(--font); font-weight: 400; font-size: calc(var(--u) * 38); letter-spacing: calc(var(--u) * 2); color: #cfcfcf; text-shadow: none; white-space: nowrap; } /* «Choose One» вместо «Выбор свойства» + имени (просьба Дениса) */
 /* карточки: Field_AbilityChButton (0,405) ×.98: «1» (0,−110), «2» (−135,−300), «3» (135,−300) → центры (0,297) (∓132,111); значок крупнее (136 → 170) */
 .opt { width: calc(var(--u) * 280); background: none; border: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 8); transition: opacity 0.15s; }
-.opt.o0 { --y: 280; } .opt.o1 { --y: 88; left: calc(50% - var(--u) * 150); } .opt.o2 { --y: 88; left: calc(50% + var(--u) * 150); }
+.opt.o0 { --y: 305; } .opt.o1 { --y: 125; left: calc(50% - var(--u) * 150); } .opt.o2 { --y: 125; left: calc(50% + var(--u) * 150); }
 .opt.n2.o0 { --y: 190; left: calc(50% - var(--u) * 150); } .opt.n2.o1 { --y: 190; left: calc(50% + var(--u) * 150); } .opt.n1 { --y: 190; }
 .opt img { width: calc(var(--u) * 170); height: calc(var(--u) * 170); object-fit: contain; transition: transform 0.15s, filter 0.15s; filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8)); }
-.opt span { font-size: calc(var(--u) * 27); color: var(--c); line-height: 1.2; }
 .attrpick.has .opt:not(.sel) { opacity: 0.42; }
 .opt.sel img { transform: scale(1.1); filter: drop-shadow(0 0 14px var(--c)); }
 /* Field_AbilityChEffect (+105): имя (0,−155) size 32, описание (0,−330) 720×220 size 18; у нас крупнее */
-.ap-hint { --y: -120; width: calc(var(--u) * 640); font-size: calc(var(--u) * 26); line-height: 1.5; color: #fffeeb; } /* (0,−120) size 22 (1,1,.922) */
-.ap-name { --y: -45; width: calc(var(--u) * 680); font-family: var(--font); font-size: calc(var(--u) * 40); color: var(--c); }
-.ap-eff { top: calc(50% + var(--v) * 85); transform: translateX(-50%); width: calc(var(--u) * 660); font-size: calc(var(--u) * 26); line-height: 1.45; color: #fff; }
+.ap-hint { --y: -60; width: calc(var(--u) * 640); font-size: calc(var(--u) * 26); line-height: 1.5; color: #fffeeb; } /* (0,−120) size 22 (1,1,.922) */
+.ap-name { --y: -40; width: calc(var(--u) * 680); font-family: var(--font); font-size: calc(var(--u) * 34); color: var(--c); }
+.ap-eff { top: calc(50% + var(--v) * 75); transform: translateX(-50%); width: calc(var(--u) * 620); font-size: calc(var(--u) * 22); line-height: 1.45; color: #fff; }
 .ap-eff b { font-weight: normal; color: var(--blue); }
 /* Field_MagicComPossible: до 5 значков в ряд (y −445+105 = −340); у нас 120 вместо 70, без рамки */
-.ap-combos { --y: -350; display: flex; justify-content: center; gap: calc(var(--u) * 18); }
+.ap-combos { --y: -400; display: flex; justify-content: center; gap: calc(var(--u) * 18); }
 .ap-combos button { width: calc(var(--u) * 120); height: calc(var(--u) * 120); padding: 0; background: none; border: none; }
 .ap-combos img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
 .ap-combos button:active { transform: scale(0.94); }
-.ap-learn { --y: -495; } /* Button_AbilityCh_Decision (0,−485) 250×80 size 42 */
+.attrpick .ap-learn { --y: -535; width: calc(var(--u) * 250); height: calc(var(--u) * 72); padding: 0; font-size: calc(var(--u) * 34); } /* Button_AbilityCh_Decision (0,−485) 250×80 size 42 */
 .attrpick .learn { margin: 0; }
 /* окно комбинации — Field_MagicComDetail: портрет (0,197) 512×.85, имя (0,−88) size 33, состав (0,−148) size 18, черта (0,−183) 455×3, эффект (0,−358) 685×245 size 18; крупнее (Д5) */
 .modal.cdetail { display: block; padding: 0; background: #000; z-index: 50; --v: calc(var(--app-h, 100lvh) / 1280); }
