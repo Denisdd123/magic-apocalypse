@@ -4,6 +4,8 @@
 /* шрифты оригинала (Assets/Font): тексты - Noto Sans Display, цифры - Jeju Hallasan (кириллица есть в обоих; Jeju урезан до латиницы/кириллицы/цифр) */
 @font-face { font-family: "Noto Sans Display"; font-weight: 400 500; font-style: normal; font-display: swap; src: url("/fonts/NotoSansDisplay-Medium.woff2") format("woff2"); }
 @font-face { font-family: "Noto Sans Display"; font-weight: 600 800; font-style: normal; font-display: swap; src: url("/fonts/NotoSansDisplay-Bold.woff2") format("woff2"); }
+/* Д3: тексты — Kurale по выбору Дениса (отступление от оригинала: там Noto Sans); один вес, без ложного жирного */
+@font-face { font-family: "Kurale"; font-weight: 300 900; font-style: normal; font-display: swap; src: url("/fonts/Kurale.woff2") format("woff2"); }
 @font-face { font-family: "Jeju Hallasan"; font-weight: 400 700; font-style: normal; font-display: swap; src: url("/fonts/JejuHallasan.woff2") format("woff2"); }
 :root {
   --u: calc(min(100vw / 720, var(--app-h, 100lvh) / 1280)); /* 1 px холста оригинала 720x1280 */
@@ -16,8 +18,8 @@
   --gold: #b9b1a3;
   --gold2: #f3efe7;
   --amber: #d8b46a;
-  --font: "Noto Sans Display", "Alegreya Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-  --head: "Noto Sans Display", "Alegreya SC", Georgia, serif;
+  --font: "Kurale", "Noto Sans Display", "Alegreya Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --head: "Kurale", "Noto Sans Display", "Alegreya SC", Georgia, serif;
   --num: "Jeju Hallasan", "Noto Sans Display", system-ui, sans-serif;
   --shadow-px: 1px 1px 0 #000, -1px 0 0 rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.8);
   --crimson: #d0293d;
