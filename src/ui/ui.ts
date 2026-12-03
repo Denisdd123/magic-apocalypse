@@ -369,12 +369,6 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
   root().appendChild(m);
 }
 
-/** Половина слияния: маленькая картинка, заклинание (или пассивка) и свойство; ✓ — свойство уже изучено */
-function comboSide(s: ComboData['base']) {
-  const sp = SPELL_BY_ID[s.spell], src = icon(sp ? 'spell_' + sp.key : 'pas_' + s.spell);
-  return `<div class="cside">${src ? `<img src="${src}" alt="">` : ''}<span>${esc(sp?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}${W.book.learn.includes(s.prop) ? ' ✓' : ''}</small></span></div>`;
-}
-
 /** Маленький значок заклинания (или пассивки) половины слияния, без подписи */
 function comboMini(s: ComboData['base']) {
   const sp = SPELL_BY_ID[s.spell], src = icon(sp ? 'spell_' + sp.key : 'pas_' + s.spell);
@@ -403,13 +397,22 @@ function showComboList(onBack: () => void) {
 
 /** Field_MagicComDetail: описание комбинации; тап — закрыть */
 function showComboDetail(c: ComboData) {
-  const m = el('div', 'modal levelup combos detail');
+  // Field_MagicComDetail (ui.md, строка 492): большой портрет сверху, имя, строка «А + Б», черта, описание; крупнее оригинала (Д5)
+  const m = el('div', 'modal cdetail');
   const lines = W.book.comboChoice(c).lines.slice(1), src = icon(comboIconKey(c));
-  const cards = el('div', 'cinfo', `${src ? `<img class="cpic" src="${src}" alt="">` : ''}<b>${esc(c.name)}</b>${comboSide(c.base)}<em>+</em>${comboSide(c.donor)}${lines.map((l) => `<div>${numHl(l)}</div>`).join('')}`);
-  const back = el('button', 'learn', 'Назад');
+  m.innerHTML = `${src ? `<img class="cd-pic" src="${src}" alt="">` : ''}<div class="cd-name">${esc(c.name)}</div>`
+    + `<div class="cd-ab">${comboPart(c.base)}<em>+</em>${comboPart(c.donor)}</div><i class="cd-line"></i>`
+    + `<div class="cd-eff">${lines.map((l) => `<div>${numHl(l)}</div>`).join('')}</div>`;
+  const back = el('button', 'learn cd-back', 'Назад');
   back.addEventListener('click', () => m.remove());
-  m.append(cards, back);
+  m.append(back);
   root().appendChild(m);
+}
+
+/** Половина слияния в строку «А + Б»: значок, имя, свойство мелко (✓ — уже изучено) */
+function comboPart(s: ComboData['base']) {
+  const sp = SPELL_BY_ID[s.spell];
+  return `<span class="cd-part">${comboMini(s)}<span>${esc(sp?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}${W.book.learn.includes(s.prop) ? ' ✓' : ''}</small></span></span>`;
 }
 
 /** Canvas_MagicCom: одно слияние за раз, стрелки листают весь список, «Изучить» (ui.md §3) */
@@ -446,38 +449,44 @@ function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: (
 /** Ключ иконки слияния: 'combo_17_lightning_bolts' */
 export const comboIconKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-/** Как в оригинале: иконка заклинания в 3 цветах треугольником, выбранная ярче; ниже описание и «Изучить» */
+/** Canvas_AbilityCh (ui.md §3): чёрный экран, иконка в 3 цветах треугольником, ниже имя, описание,
+ *  значки комбинаций (y −445 + 105, шаг 95 — у нас крупнее, Д5) и «Изучить» внизу (−485). Всё — от центра холста 720×1280. */
 export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef) => void) {
   clearModals();
   const m = el('div', 'modal attrpick');
   m.appendChild(el('h1', '', 'Выбор свойства'));
   m.appendChild(el('div', 'sub', esc(sp.def.name)));
-  const tri = el('div', 'tri n' + options.length);
-  const desc = el('div', 'adesc', '<div class="hint">При помощи свойств можно повышать силу заклинаний.<br>Выберите свойство.</div>');
+  const hint = el('div', 'ap-hint', 'При помощи свойств можно повышать силу заклинаний.<br>Выберите свойство.');
+  const name = el('div', 'ap-name'), eff = el('div', 'ap-eff'), cmb = el('div', 'ap-combos');
   let sel: AttrDef | null = null;
-  const learn = el('button', 'learn', 'Изучить') as HTMLButtonElement;
+  const learn = el('button', 'learn ap-learn', 'Изучить') as HTMLButtonElement;
   learn.disabled = true;
+  const opts: HTMLElement[] = [];
   options.forEach((a, i) => {
     const col = hex(a.tint);
     const combos = /^\d+$/.test(a.id) ? combosForProp(Number(a.id)).filter((c) => BETA_MERGES.has(c.id)) : [];
-    const opt = el('button', 'opt o' + i, `<img src="${icon(sp.def.icon, a.tint)}" alt=""><span>${esc(a.name)}</span>`);
+    const opt = el('button', `opt o${i} n${options.length}`, `<img src="${icon(sp.def.icon, a.tint)}" alt=""><span>${esc(a.name)}</span>`);
     opt.style.setProperty('--c', col);
     opt.addEventListener('click', () => {
-      tri.querySelectorAll('.opt').forEach((r) => r.classList.remove('sel'));
-      tri.classList.add('has');
-      opt.classList.add('sel'); sel = a; learn.disabled = false;
-      desc.style.setProperty('--c', col);
-      desc.innerHTML = `<div class="title">${esc(a.name)}</div>${a.lines.map((l) => `<div class="line">${numHl(l)}</div>`).join('')}`
-        + (combos.length ? `<div class="cnames">Комбинации (нажми):</div><div class="cbtns">${combos.map((c) => {
-          const src = icon(comboIconKey(c));
-          return `<button data-c="${c.id}">${src ? `<img src="${src}" alt="">` : ''}<span>${esc(c.name)}</span></button>`;
-        }).join('')}</div>` : '');
-      desc.querySelectorAll<HTMLButtonElement>('.cbtns button').forEach((btn) => btn.addEventListener('click', () => showComboDetail(combos.find((c) => String(c.id) === btn.dataset.c)!)));
+      opts.forEach((o) => o.classList.toggle('sel', o === opt));
+      m.classList.add('has');
+      sel = a; learn.disabled = false;
+      hint.remove();
+      name.style.setProperty('--c', col);
+      name.textContent = a.name;
+      eff.innerHTML = a.lines.map((l) => `<div>${numHl(l)}</div>`).join('');
+      cmb.innerHTML = '';
+      for (const c of combos.slice(0, 5)) {
+        const src = icon(comboIconKey(c));
+        const b = el('button', '', src ? `<img src="${src}" alt="${esc(c.name)}">` : esc(c.name));
+        b.addEventListener('click', () => showComboDetail(c));
+        cmb.appendChild(b);
+      }
     });
-    tri.appendChild(opt);
+    opts.push(opt);
   });
   learn.addEventListener('click', () => { if (!sel) return; m.remove(); onPick(sel); });
-  m.append(tri, desc, learn);
+  m.append(...opts, hint, name, eff, cmb, learn);
   root().appendChild(m);
 }
 

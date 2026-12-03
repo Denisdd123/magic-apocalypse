@@ -18,10 +18,11 @@ const PXI = ORIG_U / 100 * 0.8;
 
 /** Кадры оригинала sprite_ui: Item5/6/7 (сундуки) + ItemEffect5/6/7 (белый силуэт), Item17/18/31–34, ItemArrow, ItemPos5/6/7/18 */
 export const PICKUPS_LOAD: [string, string][] = [
-  ...[5, 6, 7].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`], ['pkPos' + n, `art/pickups/ItemPos${n}.png`]]),
+  ...[5, 6, 7].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`], ['pkPos' + n, `art/pickups/ItemPos${n}_x4.png`]]),
   ...[31, 32, 33, 34].map((n): [string, string] => ['pkRune' + n, `art/pickups/Item${n}.png`]),
-  ['pkTree', 'art/pickups/Item17.png'], ['pkCurse', 'art/pickups/Item18.png'], ['pkPos18', 'art/pickups/ItemPos18.png'],
-  ['pkArrow', 'art/pickups/ItemArrow.png'],
+  ['pkTree', 'art/pickups/Item17.png'], ['pkCurse', 'art/pickups/Item18.png'], ['pkPos18', 'art/pickups/ItemPos18_x4.png'],
+  // указатель — те же спрайты ×4 со сглаженным краем (Д9: в оригинале альфа 0/255 и растяжение ×2 давали рваные края)
+  ['pkArrow', 'art/pickups/ItemArrow_x4.png'],
   // обелиски 10 / 11 (после волны-зачистки)
   ...[10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`]]),
 ];
@@ -94,7 +95,7 @@ export class Pickups {
 
   /** Obj_ItemPos: масштаб 1.25, круг со стрелкой ItemArrow ×1.5, портрет ×0.78 */
   private arrow(tint: number, portrait?: string): Pick<Item, 'arrow' | 'port'> {
-    const k = ORIG_U / 100 * 1.25;
+    const k = ORIG_U / 100 * 1.25 / 4; // текстуры ×4
     const arrow = this.scene.add.image(0, 0, 'pkArrow').setDepth(DEPTH.top).setScale(k * 1.5).setTint(tint).setVisible(false);
     const port = portrait ? this.scene.add.image(0, 0, portrait).setDepth(DEPTH.top).setScale(k * 0.78).setVisible(false) : undefined;
     return { arrow, port };
@@ -217,8 +218,10 @@ export class Pickups {
         const inView = view.contains(it.x, it.y);
         it.arrow.setVisible(!inView); it.port?.setVisible(!inView);
         if (!inView) {
-          const ax = Phaser.Math.Clamp(it.x, view.x + view.width * 0.1, view.right - view.width * 0.1);
-          const ay = Phaser.Math.Clamp(it.y, view.y + view.height * 0.1, view.bottom - view.height * 0.1);
+          // привязка к пикселям холста: без полупиксельной дрожи при движении камеры
+          const z = this.scene.cameras.main.zoom, snap = (v: number, o: number) => o + Math.round((v - o) * z) / z;
+          const ax = snap(Phaser.Math.Clamp(it.x, view.x + view.width * 0.1, view.right - view.width * 0.1), view.x);
+          const ay = snap(Phaser.Math.Clamp(it.y, view.y + view.height * 0.1, view.bottom - view.height * 0.1), view.y);
           it.arrow.setPosition(ax, ay).setRotation(Math.atan2(it.y - P.y, it.x - P.x));
           it.port?.setPosition(ax, ay);
         }

@@ -198,31 +198,45 @@ button:disabled { opacity: 0.38; }
   font-size: calc(var(--u) * 24); box-shadow: none; -webkit-mask: url("/art/ui/sheet_ability.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/sheet_ability.webp") 0 0 / 100% 100% no-repeat; /* Sheet_Ability (0,0,0) */
 }
 
-/* ---------- Выбор свойства: три цвета треугольником ---------- */
-.modal.attrpick { background: #000; } /* Img_Background001 чёрный α 1 */
-.attrpick h1 { font-size: calc(var(--u) * 45); color: #fff096; text-shadow: none; } /* size 45 (1,.941,.588) */
-.attrpick .sub { color: #fac882; font-family: var(--font); font-size: calc(var(--u) * 38); } /* name size 38 (.98,.784,.51) */
-.tri { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 34px; width: min(330px, 88vw); margin: 6px 0 10px; }
-.tri.n3 .o0 { grid-column: 1 / span 2; justify-self: center; }
-.tri.n1 { grid-template-columns: 1fr; }
-.opt { background: none; border: none; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity 0.15s; }
-.opt img { width: 96px; height: 96px; object-fit: contain; transition: transform 0.15s, filter 0.15s; filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8)); }
-.opt span { font-size: 13px; color: var(--c); max-width: 140px; line-height: 1.25; text-align: center; }
-.tri.has .opt:not(.sel) { opacity: 0.42; }
-/* иконки слияний, в которые ведёт свойство (пустая рамка — картинка ещё грузится) */
-.cchips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 150px; }
-.cchips i { width: 24px; height: 24px; display: block; background: #000; box-shadow: 0 0 0 1px var(--gold), 0 0 0 2px #000, 0 0 0 3px rgba(180, 140, 255, 0.45); }
-.cchips img { width: 100%; height: 100%; display: block; }
-.adesc .cnames { margin-top: 8px; font-size: 12.5px; color: #c9b0ff; line-height: 1.4; }
+/* ---------- Выбор свойства (Canvas_AbilityCh, ui.md §3): всё от центра холста 720×1280, y вверх; --y — центр элемента ---------- */
+.modal.attrpick { display: block; padding: 0; background: #000; --v: calc(var(--app-h, 100lvh) / 1280); } /* Img_Background001 чёрный α 1; --v — позиции растянуты на всю высоту телефона */
+.attrpick > * { position: absolute; left: 50%; top: calc(50% - var(--v) * var(--y)); transform: translate(-50%, -50%); margin: 0; text-align: center; }
+.attrpick h1 { --y: 500; font-size: calc(var(--u) * 45); color: #fff096; text-shadow: none; white-space: nowrap; } /* (0,500) size 45 (1,.941,.588) */
+.attrpick .sub { --y: 425; color: #fac882; font-family: var(--font); font-size: calc(var(--u) * 38); white-space: nowrap; } /* (0,412) size 38 (.98,.784,.51) */
+/* карточки: Field_AbilityChButton (0,405) ×.98: «1» (0,−110), «2» (−135,−300), «3» (135,−300) → центры (0,297) (∓132,111); значок крупнее (136 → 170) */
+.opt { width: calc(var(--u) * 280); background: none; border: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 8); transition: opacity 0.15s; }
+.opt.o0 { --y: 280; } .opt.o1 { --y: 88; left: calc(50% - var(--u) * 150); } .opt.o2 { --y: 88; left: calc(50% + var(--u) * 150); }
+.opt.n2.o0 { --y: 190; left: calc(50% - var(--u) * 150); } .opt.n2.o1 { --y: 190; left: calc(50% + var(--u) * 150); } .opt.n1 { --y: 190; }
+.opt img { width: calc(var(--u) * 170); height: calc(var(--u) * 170); object-fit: contain; transition: transform 0.15s, filter 0.15s; filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8)); }
+.opt span { font-size: calc(var(--u) * 27); color: var(--c); line-height: 1.2; }
+.attrpick.has .opt:not(.sel) { opacity: 0.42; }
 .opt.sel img { transform: scale(1.1); filter: drop-shadow(0 0 14px var(--c)); }
-.adesc {
-  width: 100%; max-width: 420px; min-height: 130px; padding: 14px 16px; text-align: center;
-  background: rgba(6, 5, 6, 0.9); border-top: 2px solid var(--c, var(--edge)); box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.9);
-}
-.adesc .hint { margin-top: 36px; font-size: max(12px, calc(var(--u) * 22)); color: #fffeeb; }
-.adesc .title { font-family: var(--font); font-weight: 500; font-size: max(15px, calc(var(--u) * 32)); color: var(--c); margin-bottom: 6px; }
-.adesc .line { font-size: max(11.5px, calc(var(--u) * 18)); color: #fff; line-height: 1.45; }
-.adesc .line b { font-weight: normal; color: var(--blue); }
+/* Field_AbilityChEffect (+105): имя (0,−155) size 32, описание (0,−330) 720×220 size 18; у нас крупнее */
+.ap-hint { --y: -120; width: calc(var(--u) * 640); font-size: calc(var(--u) * 26); line-height: 1.5; color: #fffeeb; } /* (0,−120) size 22 (1,1,.922) */
+.ap-name { --y: -45; width: calc(var(--u) * 680); font-family: var(--font); font-size: calc(var(--u) * 40); color: var(--c); }
+.ap-eff { top: calc(50% + var(--v) * 85); transform: translateX(-50%); width: calc(var(--u) * 660); font-size: calc(var(--u) * 26); line-height: 1.45; color: #fff; }
+.ap-eff b { font-weight: normal; color: var(--blue); }
+/* Field_MagicComPossible: до 5 значков в ряд (y −445+105 = −340); у нас 120 вместо 70, без рамки */
+.ap-combos { --y: -350; display: flex; justify-content: center; gap: calc(var(--u) * 18); }
+.ap-combos button { width: calc(var(--u) * 120); height: calc(var(--u) * 120); padding: 0; background: none; border: none; }
+.ap-combos img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
+.ap-combos button:active { transform: scale(0.94); }
+.ap-learn { --y: -495; } /* Button_AbilityCh_Decision (0,−485) 250×80 size 42 */
+.attrpick .learn { margin: 0; }
+/* окно комбинации — Field_MagicComDetail: портрет (0,197) 512×.85, имя (0,−88) size 33, состав (0,−148) size 18, черта (0,−183) 455×3, эффект (0,−358) 685×245 size 18; крупнее (Д5) */
+.modal.cdetail { display: block; padding: 0; background: #000; z-index: 50; --v: calc(var(--app-h, 100lvh) / 1280); }
+.cdetail > * { position: absolute; left: 50%; top: calc(50% - var(--v) * var(--y)); transform: translate(-50%, -50%); margin: 0; text-align: center; }
+.cd-pic { --y: 230; width: calc(var(--u) * 470); height: calc(var(--u) * 470); object-fit: contain; }
+.cd-name { --y: -45; width: calc(var(--u) * 680); font-family: var(--font); font-size: calc(var(--u) * 44); color: #fffaeb; }
+.cd-ab { --y: -115; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 14); width: calc(var(--u) * 700); color: #fff; font-size: calc(var(--u) * 26); }
+.cd-ab em { font-style: normal; font-size: calc(var(--u) * 36); color: #eb96ff; }
+.cd-part { display: flex; align-items: center; gap: calc(var(--u) * 8); text-align: left; line-height: 1.15; }
+.cd-part img { width: calc(var(--u) * 64); height: calc(var(--u) * 64); object-fit: contain; flex: none; }
+.cd-part small { display: block; font-size: calc(var(--u) * 21); color: #eb96ff; }
+.cd-line { --y: -165; width: calc(var(--u) * 455); height: calc(var(--u) * 3); background: rgba(255, 250, 235, 0.35); }
+.cd-eff { top: calc(50% + var(--v) * 190); transform: translateX(-50%); width: calc(var(--u) * 670); font-size: calc(var(--u) * 26); line-height: 1.5; color: #fff; }
+.cd-eff b { font-weight: normal; color: var(--blue); }
+.cd-back { --y: -540; }
 .learn { margin-top: 18px; font-family: var(--head); font-weight: 500; letter-spacing: 0; font-size: max(18px, calc(var(--u) * 42)); padding: 12px 48px; background: #000; border: none; color: var(--gold2); clip-path: var(--torn-btn); box-shadow: inset 0 0 0 1px rgba(236, 232, 224, 0.45); }
 
 /* ---------- Главное меню (A_MainMenu: холст 720x1280, 1 px = --u) ---------- */
@@ -456,7 +470,6 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 
 /* низкие экраны (iPhone SE, альбомная) — плотнее */
 @media (max-height: 640px) {
-  .opt img { width: 76px; height: 76px; }
 }
 
 /* Отзыв пользователя: экран выбора тёмный, рисунки светлые/белые — иконки на карточках одноцветные, без кислотных цветов */
@@ -483,17 +496,11 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .citem .cab img { width: 24px; height: 24px; object-fit: contain; }
 .citem .cab em { font-style: normal; font-size: 13px; color: #eb96ff; line-height: 1; }
 .cinfo small { display: block; font-size: 11px; color: #eb96ff; }
-.cside { display: flex; align-items: center; gap: 6px; text-align: left; line-height: 1.25; }
-.cside img, .cinfo .cside img { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .combolist .learn { margin-top: 10px; width: 160px; height: 44px; flex: none; font-size: 18px; }
 .cinfo { display: flex; flex-direction: column; align-items: center; gap: 6px; max-height: 75%; overflow-y: auto; touch-action: pan-y; padding: 0 18px; margin-bottom: 16px; text-align: center; color: #fff; font-size: 14px; }
 .cinfo img.cpic { width: 120px; height: 120px; object-fit: contain; flex: none; }
 .cinfo b { font-weight: 500; font-size: 20px; color: #ff8aaa; }
 .cinfo em { font-style: normal; color: #eb96ff; margin-bottom: 6px; }
-.modal.levelup.combos.detail { z-index: 50; }
-.cbtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
-.cbtns button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 8px; background: #0d0a12; border: 1px solid rgba(180, 140, 255, 0.5); border-radius: 3px; color: #c9b0ff; font-size: 12px; }
-.cbtns img { width: 30px; height: 30px; object-fit: contain; }
 /* Canvas_MagicCom (ui.md §4): фон чёрный α1, заголовок (0,510) size 45 (1,.333,.529), крестик (300,575) 65x65 */
 .modal.levelup.combos { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; }
 .combos h1 { top: calc(50% - var(--u) * 560); height: calc(var(--u) * 100); line-height: calc(var(--u) * 100); font-size: calc(var(--u) * 45); color: #ff5587; }
