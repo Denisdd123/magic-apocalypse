@@ -10,7 +10,7 @@ const MAGE_CLASS = 1;
 const MAGE_DIR = 'art/mage/';
 /** AUnit<класс>Motion1..21 (sprite_unit, холст 128 px) + тень UnitAllyShadow01 */
 export const MAGE_LOAD: [string, string][] = [
-  ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}.png`]),
+  ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}_x4.png`]),
   ['mage_shadow', `${MAGE_DIR}UnitAllyShadow01.png`],
 ];
 /** Sprite_UnitAlly: локальный y +0.1 ед. (сцена C_BattleField); тень: y −0.27, масштаб 0.65, цвет (0,0,0,0.196) */
@@ -57,7 +57,7 @@ export class Player {
 
   constructor(scene: Phaser.Scene) {
     this.shadow = scene.add.image(0, 0, 'mage_shadow').setDepth(DEPTH.orb).setScale(0.65 * PX).setTint(0x000000).setAlpha(0.196);
-    this.img = scene.add.image(0, 0, `mage_u${MAGE_CLASS}_1`).setDepth(DEPTH.player).setScale(PX);
+    this.img = scene.add.image(0, 0, `mage_u${MAGE_CLASS}_1`).setDepth(DEPTH.player).setScale(PX / 4); // _x4: сглаженный край (research/tools/smooth_mage.py)
     this.hpBg = scene.add.rectangle(0, 0, HPBAR.w, HPBAR.h, HPBAR.back).setDepth(DEPTH.player);
     this.hpBar = scene.add.rectangle(0, 0, HPBAR.w, HPBAR.h, 0x00ff00).setDepth(DEPTH.player).setOrigin(0, 0.5);
   }
