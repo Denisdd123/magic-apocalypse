@@ -37,10 +37,12 @@ import { ARMAGEDDON_LOAD } from './spells/v2/Armageddon';
 const CRITICAL = /^v2\/(spell_fx|world|spell_icons|passives)\//;
 import { W } from './World';
 import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu } from '../ui/ui';
+import { showClassSelect } from '../ui/classes';
 import { showDeath, showPause, showRevive } from '../ui/screens';
 import { showBond, showChest, toast } from '../ui/chest';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
+import { applyClass } from './Classes';
 import { ArtifactSet } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves } from './Waves';
@@ -116,13 +118,18 @@ export class GameScene extends Phaser.Scene {
     this.load.start();
   }
 
+  /** Game_BattleClassID: выбранный класс (1–24) */
+  private classId = 1;
+  /** Главное меню → выбор класса → забег */
+  private menu = (): void => showMenu(() => showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu));
+
   create() {
     makeTextures(this);
     initUi(this.textures);
     this.land = new Ground(this);
     this.scale.on('resize', this.fitCamera, this);
     this.fitCamera();
-    showMenu(() => this.startRun());
+    this.menu();
     this.loadRest();
   }
 
@@ -154,8 +161,8 @@ export class GameScene extends Phaser.Scene {
     W.player = new Player(this);
     W.artifacts = new ArtifactSet();
     W.book = new SpellBook();
-    W.book.learnStart(1); // Магическая пуля (классы — позже)
     W.pickups = new Pickups(this);
+    applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
     // круг зачистки Obj_EnemyClearGround_Destroy: Box 7.2×12.8 ед. × масштаб шага (spawn.md §2 «Конец зачистки»)
     W.waves.onClearCircle = (s) => {
@@ -238,7 +245,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.inModal = true; this.paused = true; this.joy?.release();
       document.body.classList.remove('fury');
-      showZoneClear(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); showMenu(() => this.startRun()); },
+      showZoneClear(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); },
         () => { W.waves.loopOn = true; close(); });
     }
   }
@@ -289,7 +296,7 @@ export class GameScene extends Phaser.Scene {
   private die() {
     this.paused = true; this.inModal = true;
     this.joy?.release();
-    showDeath(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); showMenu(() => this.startRun()); });
+    showDeath(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
   }
 
   update(_t: number, deltaMs: number) {

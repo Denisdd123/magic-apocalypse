@@ -89,7 +89,7 @@ const SPELL_EFF: Record<number, [string, SpellOp]> = {
 };
 
 /** Статовая часть эффекта. Всё, что не стат и не обрабатывается в ArtifactSet, кладётся в s.artFx[ID] (для будущих хуков). */
-function applyEff(s: Stats, id: number, v: number) {
+export function applyEff(s: Stats, id: number, v: number) {
   const sp = SPELL_EFF[id];
   if (sp) {
     const [k, op] = sp;

@@ -358,7 +358,7 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
   rb.disabled = !scr.refundOn;
   rb.style.setProperty('--ry', String(refundY));
   rb.addEventListener('click', () => { if (locked || !scr.refundOn) return; m.remove(); onRefund(); });
-  m.appendChild(rb);
+  if (!scr.noRefund) m.appendChild(rb); // класс 6: кнопки нет
   root().appendChild(m);
 }
 

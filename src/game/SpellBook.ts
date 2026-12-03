@@ -83,6 +83,8 @@ export interface LevelScreen {
   merges: ComboData[];
   /** экран особых пассивок («Единорог»): уровень не растёт */
   special?: boolean;
+  /** класс 6 (Арканист): кнопки возврата нет (Create_Ability: hide(exitBtn)) */
+  noRefund?: boolean;
 }
 
 const SPELL_IDS = new Set(Object.keys(KEY_BY_ID).map(Number));
@@ -128,6 +130,8 @@ export class SpellBook {
   private spLv: number[] = [];
   /** List_SpecialPassivePlus_ID: 6 особых вне расписания — экран «Единорога» */
   private spPlus: number[] = [];
+  /** Game_BattleClassID */
+  classId = 0;
 
   constructor() {
     // Z_Database.ResetInformation: пул = все id 1..39 с 요구레벨 0, по 최대레벨 копий
@@ -140,8 +144,15 @@ export class SpellBook {
 
   /** Расписание особых пассивок и «Очарования» на забег (levelup.md §4, C_Battle_Manager$$Start) */
   private rollSpecialSchedule() {
+    this.spId = []; this.spLv = [];
     const A = [301, 302, 303, 304], B: number[] = [], L: number[] = [], L1: number[] = [], L2: number[] = [];
     for (let i = 301; i <= 324; i++) B.push(i);
+    // C_Battle_Manager.Start: особая пассивка из мастерства класса не выпадает (у нас мастерство всегда полное)
+    const c = this.classId;
+    const rmB = (v: number) => { const i = B.indexOf(v); if (i >= 0) B.splice(i, 1); };
+    if (c === 8) rmB(306);
+    if (c === 18) rmB(307);
+    if (c === 14) rmB(316);
     for (let i = 5; i <= 100; i++) L.push(i);
     for (let i = 10; i <= 50; i++) L1.push(i);
     for (let i = 51; i <= 100; i++) L2.push(i);
@@ -183,6 +194,35 @@ export class SpellBook {
     const def = DEF_BY_OID(oid);
     if (def && !this.spells.has(def.id)) this.add(def);
   }
+
+  /** Класс забега: пары «−id : уровни» строки Dictionary_Class (List_AllyMagicLevel[id] += v) */
+  learnClass(list: [number, number][]) {
+    for (const [oid, v] of list) {
+      const n = Math.round(v);
+      if (oid >= 301 && oid <= 324) {
+        if (this.specials.has('s' + oid)) continue;
+        this.learn.push(oid);
+        this.specials.add('s' + oid);
+        SPECIALS.find((p) => p.id === 's' + oid)?.apply(W.stats);
+        continue;
+      }
+      if (oid >= 30 && oid <= 39) {
+        const def = PASSIVES.find((p) => p.id === 'p' + oid)!;
+        for (let k = 0; k < n; k++) { this.learn.push(oid); this.dropCopy(oid); def.apply(W.stats); }
+        this.passives.set(def.id, this.magicLevel(oid));
+        continue;
+      }
+      const def = DEF_BY_OID(oid);
+      if (!def) continue;
+      for (let k = 0; k < n; k++) { this.learn.push(oid); this.dropCopy(oid); }
+      const sp = this.spells.get(def.id) ?? this.add(def);
+      sp.level = this.magicLevel(oid);
+      sp.onChange();
+    }
+  }
+
+  /** Класс выбран — расписание особых пассивок заново (в оригинале класс известен до C_Battle_Manager.Start) */
+  setClass(id: number) { this.classId = id; this.rollSpecialSchedule(); }
 
   private dropCopy(id: number) { const i = this.possible.indexOf(id); if (i >= 0) this.possible.splice(i, 1); }
 
@@ -261,8 +301,12 @@ export class SpellBook {
     const repayUse = Math.round((s.artFx[121] ?? 0) + 2);
     // 3 карточки, 4-я — с шансом эффекта 58
     let n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
+    // класс 6: 2 карточки (+1 с шансом 4-й), без кнопки возврата и без весов (levelup.md §2)
+    const arc = this.classId === 6;
+    if (arc) n = n === 4 ? 3 : 2;
     const pool = [...new Set(this.possible)];
-    if (pool.length >= 5) {
+    if (arc && L <= 3) for (let i = pool.length - 1; i >= 0; i--) if (pool[i] >= 31 && pool[i] <= 39) pool.splice(i, 1);
+    if (!arc && pool.length >= 5) {
       if (L <= 3) for (let i = pool.length - 1; i >= 0; i--) if (pool[i] >= 31 && pool[i] <= 39) pool.splice(i, 1);
       for (const r of this.returnIds) { const i = pool.indexOf(r); if (i >= 0) pool.splice(i, 1); }
       this.returnIds = [];
@@ -292,13 +336,15 @@ export class SpellBook {
       refundPct: Math.max(0, Math.min(100, Math.floor(repay * this.returnRatio))),
       refundOn: this.refunds <= repayUse,
       merges,
+      noRefund: arc,
     };
   }
 
   /** Create_Ability, IsSpecialMagicUp (levelup.md §2): 3 (4) первых из List_SpecialPassivePlus_ID; кнопка возврата — обычная */
   buildSpecialScreen(): LevelScreen {
     const s = W.stats;
-    const n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
+    let n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
+    if (this.classId === 6) n = n === 4 ? 3 : 2;
     this.returnRatio = this.refunds === 0 ? 1 : this.refunds === 1 ? 0.5 : this.refunds === 2 ? 0.2 : this.returnRatio;
     return {
       choices: this.spPlus.slice(0, n).map((id) => this.card(id)).filter((c): c is Choice => !!c),
@@ -306,6 +352,7 @@ export class SpellBook {
       refundOn: this.refunds <= Math.round((s.artFx[121] ?? 0) + 2),
       merges: [],
       special: true,
+      noRefund: this.classId === 6,
     };
   }
 
@@ -339,7 +386,11 @@ export class SpellBook {
    */
   pick(c: Choice, special = false): { spell: Spell; options: AttrDef[] } | null {
     const P = W.player;
-    if (!special) P.level++; // Button_SelectAbility: на экране особых уровень не растёт
+    if (!special) {
+      P.level++; // Button_SelectAbility: на экране особых уровень не растёт
+      // класс 19 (Археолог): каждые 10 уровней сундук рядом (@0x1143b34: Level % 10; в тексте класса «20-м» — код важнее)
+      if (this.classId === 19 && P.level % 10 === 0) W.pickups.chestAt(5);
+    }
     this.refunds = 0;
     if (c.kind === 'heal') { P.heal(W.stats.maxHp * 0.3); return null; }
     if (c.kind === 'enchant') { this.learn.push(329); return null; } // окно выбора открывает GameScene

@@ -1,6 +1,7 @@
 import type { ComboData, Mod, SpellData, Stat } from '../../data/spells_data';
 import { ENCHANT_MAX } from '../../data/spells_data';
 import { W } from '../World';
+import { classDmgMul, classMagicUp, runClass } from '../classState';
 import { Spell, type AttrDef, type SpellDef } from './Spell';
 
 
@@ -45,6 +46,7 @@ export abstract class DataSpell extends Spell {
     for (const lvl of this.data.propLevels) for (const p of this.data.props[lvl] ?? []) if (this.hasProp(p.id)) out.push(...p.mods);
     if (this.data.enchant) for (let i = 0; i < this.enchants; i++) out.push(...this.data.enchant.mods);
     if (this.fusion) out.push(...this.fusion.mods);
+    out.push(...(runClass.mods[this.data.key] ?? [])); // класс забега (Dictionary_Class, мастерство 1–3)
     return (this.modCache = out);
   }
 
@@ -65,7 +67,7 @@ export abstract class DataSpell extends Spell {
   /** Урон от произвольной базы в % ATK оригинала (для вторичных ударов: взрыв, осколки) */
   dmgOf(origPct: number, extraUp = 0): number {
     // оригинал: база × (Σ% урона заклинания + % всей магии + 100)% × clamp((100 − Σснижений)%) × Attack (balance.md §5)
-    let add = 0, up = extraUp, down = 0, mul = this.dmgMul;
+    let add = 0, up = extraUp + classMagicUp(), down = 0, mul = this.dmgMul * classDmgMul(this.data.key);
     for (const m of this.mods()) {
       if (m.stat !== 'dmg') continue;
       if (m.op === 'add' || m.op === 'sec') add += m.v;
