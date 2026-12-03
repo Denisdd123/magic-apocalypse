@@ -339,9 +339,13 @@ button:disabled { opacity: 0.38; }
 .take.reroll { margin-top: 10px; font-size: 16px; color: var(--text); opacity: 0.85; }
 .modal.chest { display: block; padding: 0; background: rgba(0, 0, 0, 0.725); } /* Img_Background001: чёрный α .725 */
 /* рамка 002–005 (Explosion54_05 почти прозрачный — линии CSS): 700x1145 и 688.5x1126, серый .353 */
-.modal.chest::before, .modal.chest::after { content: ""; position: absolute; left: 50%; top: 50%; pointer-events: none; box-sizing: border-box; border: max(1px, calc(var(--u) * 2)) solid rgba(90, 90, 90, 0.353); }
-.modal.chest::before { width: calc(var(--u) * 700); height: calc(var(--u) * 1145); margin: calc(var(--u) * -572.5) 0 0 calc(var(--u) * -350); }
-.modal.chest::after { width: calc(var(--u) * 688.5); height: calc(var(--u) * 1126); margin: calc(var(--u) * -563) 0 0 calc(var(--u) * -344.25); }
+/* Д1: рамка 002–005 = ArtifactBackGround2 («рваный» белый прямоугольник): серый .353 / чёрный / серый / чёрный — внутри окно непрозрачное */
+.modal.chest .cbg { position: absolute; inset: 0; pointer-events: none; }
+.modal.chest .cbg i { position: absolute; left: 50%; top: 50%; -webkit-mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; }
+.modal.chest .cbg i:nth-child(1) { width: calc(var(--u) * 700); height: calc(var(--u) * 1145); margin: calc(var(--u) * -572.5) 0 0 calc(var(--u) * -350); background: #5a5a5a; }
+.modal.chest .cbg i:nth-child(2) { width: calc(var(--u) * 705); height: calc(var(--u) * 1146); margin: calc(var(--u) * -573) 0 0 calc(var(--u) * -352.5); background: #000; }
+.modal.chest .cbg i:nth-child(3) { width: calc(var(--u) * 691); height: calc(var(--u) * 1128.5); margin: calc(var(--u) * -564.25) 0 0 calc(var(--u) * -345.5); background: #5a5a5a; }
+.modal.chest .cbg i:nth-child(4) { width: calc(var(--u) * 688.5); height: calc(var(--u) * 1126); margin: calc(var(--u) * -563) 0 0 calc(var(--u) * -344.25); background: #000; }
 .modal.chest .ctitle { position: absolute; left: 0; right: 0; margin: 0; top: calc(50% - var(--u) * 485); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 40) !important; text-align: center; letter-spacing: 0; white-space: nowrap; text-shadow: none; } /* (0,425) 720x120 size 40 */
 .modal.chest .cline { position: absolute; left: 50%; margin: 0 0 0 calc(var(--u) * -225); width: calc(var(--u) * 450); height: calc(var(--u) * 5); top: calc(50% - var(--u) * 352.5); background: rgba(190, 190, 190, 0.235); } /* (0,350) 450x5, α .235 */
 .modal.chest .ccards { position: absolute; inset: 0; display: block; pointer-events: none; }
@@ -360,8 +364,8 @@ button:disabled { opacity: 0.38; }
 .modal.chest .cinfo .aname { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% - var(--u) * 43); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 28); color: #ff9755; } /* (0,-17) 600x120 size 28 */
 .modal.chest .cinfo .arar { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 20); height: calc(var(--u) * 80); line-height: calc(var(--u) * 80); font-size: calc(var(--u) * 17); letter-spacing: 0; } /* (0,-60) 600x80 size 17 */
 .modal.chest .cinfo .atext { width: calc(var(--u) * 670); margin-left: calc(var(--u) * -335); top: calc(50% + var(--u) * 108); height: calc(var(--u) * 250); display: flex; flex-direction: column; justify-content: flex-start; font-size: calc(var(--u) * 18); line-height: 1.7; color: #64ff55; } /* (0,-233) 670x250 size 18 */
-.modal.chest .cinfo .synchips { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 246); margin-top: 0; gap: calc(var(--u) * 12); align-items: center; } /* (0,-275) .85 */
-.modal.chest .chip { width: calc(var(--u) * 58); height: calc(var(--u) * 58); padding: calc(var(--u) * 6); }
+.modal.chest .cinfo .synchips { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 235); margin-top: 0; gap: calc(var(--u) * 22); align-items: center; } /* центр (0,-275); шаг 120 x.85 = 102 */
+.modal.chest .chip.syn { width: calc(var(--u) * 80); height: calc(var(--u) * 80); } /* кольцо 128 x1.08 x.68 x.85 */
 .modal.chest > .take { position: absolute; left: 50%; margin: 0 0 0 calc(var(--u) * -150); width: calc(var(--u) * 300); height: calc(var(--u) * 80); padding: 0; font-size: calc(var(--u) * 32); top: calc(50% + var(--u) * 400); }
 .modal.chest > .take.reroll { width: calc(var(--u) * 400); margin-left: calc(var(--u) * -200); height: calc(var(--u) * 68); font-size: calc(var(--u) * 26); top: calc(50% + var(--u) * 500); }
 .modal.chest.obelisk { background: rgba(0, 0, 0, 0.725); }
@@ -409,8 +413,9 @@ button:disabled { opacity: 0.38; }
 .shop .sinfo .aname { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 95); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 28); color: #ff9755; } /* Inf (0,−203) + Name (0,48) */
 .shop .sinfo .arar { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 158); height: calc(var(--u) * 80); line-height: calc(var(--u) * 80); font-size: calc(var(--u) * 17); } /* Grade (0,5) */
 .shop .sinfo .atext { width: calc(var(--u) * 650); margin-left: calc(var(--u) * -325); top: calc(50% + var(--u) * 246); height: calc(var(--u) * 250); display: flex; flex-direction: column; justify-content: flex-start; font-size: calc(var(--u) * 18); line-height: 1.7; color: #64ff55; } /* Effect (0,−168) 650x250 */
-.shop .sinfo .synchips { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 384); margin-top: 0; gap: calc(var(--u) * 12); align-items: center; } /* Synergy (0,−210) x.9 */
-.shop .chip { width: calc(var(--u) * 58); height: calc(var(--u) * 58); padding: calc(var(--u) * 6); }
+.shop .sinfo .synchips { width: calc(var(--u) * 600); margin-left: calc(var(--u) * -300); top: calc(50% + var(--u) * 370.5); margin-top: 0; gap: calc(var(--u) * 12); align-items: center; } /* Synergy (0,−210) x.9 */
+.shop .chip.syn { width: calc(var(--u) * 85); height: calc(var(--u) * 85); } /* x.9 */
+.shop .sinfo .synchips { gap: calc(var(--u) * 23); } /* шаг 120 x.9 = 108 */
 .modal.shop > .take { position: absolute; left: 50%; margin: 0 0 0 calc(var(--u) * -150); width: calc(var(--u) * 300); height: calc(var(--u) * 80); padding: 0; font-size: calc(var(--u) * 38); top: calc(50% + var(--u) * 490); } /* BUY (0,−530) 300x80 size 38 */
 
 /* ---------- Очарование ---------- */
@@ -499,3 +504,14 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .bonditem { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #040301; border: 1px solid #99591f; color: #f0e6d6; font: inherit; text-align: left; pointer-events: auto; }
 .bonditem img { width: 40px; height: 40px; object-fit: contain; }
 
+
+/* Д1: значок синергии с кольцом прогресса (X_Select_SynergyShow): SynergyNum<макс>, заливка от верха по часовой */
+.chip.syn { position: relative; padding: 0; border: none; background: none; border-radius: 50%; overflow: visible; }
+.chip.syn .ci { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .85; }
+.chip.syn.full .ci { opacity: 1; }
+.chip.syn .snb, .chip.syn .snf, .chip.syn .snw { position: absolute; inset: 0; pointer-events: none; }
+.chip.syn .snb, .chip.syn .snf { -webkit-mask: var(--ring) 0 0 / 100% 100% no-repeat; mask: var(--ring) 0 0 / 100% 100% no-repeat; }
+.chip.syn .snb { background: rgb(67, 67, 69); }
+.chip.syn .snw { -webkit-mask: conic-gradient(#000 calc(var(--f) * 360deg), transparent 0); mask: conic-gradient(#000 calc(var(--f) * 360deg), transparent 0); }
+.chip.syn .snf { background: rgba(253, 253, 235, .65); }
+.chip.syn.full .snf { background: rgb(253, 253, 235); }

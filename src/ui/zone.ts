@@ -1,7 +1,7 @@
 import { DataSpell } from '../game/spells/DataSpell';
 import { RARITY, SYNERGIES, synergiesOf, type ArtifactDef } from '../game/Artifacts';
 import { W } from '../game/World';
-import { artIcon, artifactText, synergyPopup } from './chest';
+import { artIcon, artifactText, synChip, synergyPopup } from './chest';
 import { clearModals, fmtTime, icon } from './ui';
 
 // Окна хода зоны: торговец, усиление заклинания, зона пройдена.
@@ -53,7 +53,7 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
         sel = it; render();
         expl.style.display = 'none';
         info.innerHTML = `<div class="aname">${esc(it.a.name)}</div><div class="arar" style="color:${RARITY[it.a.rarity].color}">${RARITY[it.a.rarity].name}</div><div class="atext">${artifactText(it.a)}</div>
-          <div class="synchips">${synergiesOf(it.a.id).map((s) => `<button class="chip" data-s="${s.id}" title="${esc(s.name)}">${artIcon(s, 'ci')}</button>`).join('')}</div>`;
+          <div class="synchips">${synergiesOf(it.a.id).map((s) => synChip(s, 1)).join('')}</div>`;
         // комбинации (синергии), в которые входит товар; тап — состав
         info.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
           synergyPopup(SYNERGIES.find((s) => s.id === b.dataset.s)!, items.filter((i) => !i.sold).map((i) => i.a.id));

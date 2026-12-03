@@ -1,4 +1,5 @@
 import { RARITY, SYNERGIES, artifactById, synergiesOf, type ArtifactDef, type SynergyDef } from '../game/Artifacts';
+import { SYNERGY } from '../data/orig/synergies';
 import { W } from '../game/World';
 import { clearModals, icon } from './ui';
 
@@ -42,6 +43,22 @@ export function synergyPopup(syn: SynergyDef, highlight: string[]) {
   root().appendChild(p);
 }
 
+/**
+ * Значок синергии с кольцом прогресса (X_Select_SynergyShow.Start_SynergyShow @0x1247f3c):
+ * кольцо SynergyNum<макс> — сзади серое (.263,.263,.271), спереди (.992,.992,.921) с радиальной заливкой
+ * от верха по часовой = есть/нужно; в сундуке и у торговца (+1) — показанный предмет уже засчитан.
+ * Не собрана: портрет α .85, кольцо α .65; собрана — оба α 1.
+ */
+export function synChip(s: SynergyDef, plus: 0 | 1) {
+  const row = SYNERGY[s.num];
+  const max = row.count;
+  let n = row.artifacts.filter((x) => W.artifacts.hasNum(x)).length + plus;
+  if (W.artifacts.synergies.has(s.id)) n = max;
+  const f = Math.min(1, n / max);
+  const ring = `url('/art/ui/synnum${Math.min(5, Math.max(1, max))}.webp')`;
+  return `<button class="chip syn${f >= 1 ? ' full' : ''}" data-s="${s.id}" title="${esc(s.name)}" style="--f:${f};--ring:${ring}">${artIcon(s, 'ci')}<i class="snb"></i><i class="snw"><i class="snf"></i></i></button>`;
+}
+
 export function artifactText(a: ArtifactDef) {
   return a.text.map((t) => `<div>${esc(t)}</div>`).join('');
 }
@@ -59,6 +76,7 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
   clearModals();
   const [title, color] = CHEST[opts.type];
   const m = div(opts.type >= 10 ? 'modal chest obelisk' : 'modal chest', `
+    <div class="cbg"><i></i><i></i><i></i><i></i></div>
     <button class="close" aria-label="Оставить">✕</button>
     <h1 class="ctitle" style="color:${color}">${opts.title ?? title}</h1>
     <div class="cline"></div>
@@ -89,7 +107,7 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
       const syns = synergiesOf(a.id);
       info.innerHTML = `<div class="aname">${esc(a.name)}</div><div class="arar" style="color:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</div>
         <div class="atext">${artifactText(a)}</div>
-        <div class="synchips">${syns.map((s) => `<button class="chip" data-s="${s.id}" title="${esc(s.name)}">${artIcon(s, 'ci')}</button>`).join('')}</div>`;
+        <div class="synchips">${syns.map((s) => synChip(s, 1)).join('')}</div>`;
       info.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
         synergyPopup(SYNERGIES.find((s) => s.id === b.dataset.s)!, ids);
       }));
@@ -115,6 +133,7 @@ export function toast(html: string, ms = 2600) {
 export function showBond(list: { id: string; name: string; icon: string }[], onPick: (id: string) => void) {
   clearModals();
   const m = div('modal chest', `
+    <div class="cbg"><i></i><i></i><i></i><i></i></div>
     <h1 class="ctitle" style="color:#fff096">Связь</h1>
     <div class="cline"></div>
     <div class="bondhint">Выберите заклинание: его урон +240%</div>
