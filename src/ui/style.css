@@ -330,6 +330,7 @@ button:disabled { opacity: 0.38; }
 .atext { font-size: 13.5px; color: #d9d3c8; line-height: 1.55; }
 .synchips { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
 .chip { width: 46px; height: 46px; border-radius: 50%; padding: 6px; font-size: 22px; background: #0e0c0f; border: 1px solid rgba(236, 232, 224, 0.5); }
+.chip { display: inline-flex; align-items: center; justify-content: center; line-height: 0; } /* Д10: значок по центру кружка */
 .chip .ci { width: 100%; height: 100%; }
 .take {
   display: block; margin: 8px auto 0; font-family: var(--font); font-weight: 500; letter-spacing: 1px; font-size: 19px; padding: 13px 60px; border: none; color: var(--gold2);
@@ -352,7 +353,7 @@ button:disabled { opacity: 0.38; }
   border: max(1px, calc(var(--u) * 2.5)) solid var(--rc, #888); box-shadow: none; transition: none;
 }
 .modal.chest .ccard.sel { transform: none; box-shadow: none; } /* выбранный: контур (1,1,1), фон .035 — общие правила .ccard.sel */
-.modal.chest .ccard .aic { width: calc(var(--u) * 153.8); height: calc(var(--u) * 178.6); font-size: calc(var(--u) * 80); } /* портрет 248x288 x .62 */
+.modal.chest .ccard .aic { position: absolute; left: calc(var(--u) * 17.31); top: calc(var(--u) * 31.73); width: calc(var(--u) * 126.1); height: calc(var(--u) * 146.45); font-size: calc(var(--u) * 66); } /* портрет 248x288 x .62 в центре слота, x слот .82 (Д10: было без .82 и прижато к левому верху) */
 .modal.chest .cinfo { position: absolute; inset: 0; min-height: 0; max-height: none; overflow: visible; padding: 0; margin: 0; pointer-events: none; }
 .modal.chest .cinfo > * { position: absolute; left: 50%; margin: 0; text-align: center; pointer-events: auto; }
 .modal.chest .cinfo .hint { width: calc(var(--u) * 680); margin-left: calc(var(--u) * -340); top: calc(50% + var(--u) * 60); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); font-size: calc(var(--u) * 23); color: #ffe1b9; } /* (0,-120) 680x120 size 23 (1,.882,.725) */

@@ -9,7 +9,7 @@ const DEG = Math.PI / 180;
 /** кольца оригинала: A = MagicCircle1↔2, B = MagicCircle4↔5 (смена 0.08 с), при слиянии 27 (ComID 1) A/B = 7↔8; холст 520², PPU 100, scale 0.85, альфа 0.706 */
 const MC = (n: number) => `mc_${n}`;
 export const MCIRCLE_LOAD: [string, string][] = [1, 2, 4, 5, 7, 8].map((n) => [MC(n), `vfx/mcircle/orig/MagicCircle${n}.png`]);
-const SCALE0 = 0.85, ALPHA0 = 0.706, FRAME_DT = 0.08;
+const SCALE0 = 0.85, FRAME_DT = 0.08;
 
 /**
  * #19 Магический круг — 1:1 по коду оригинала (docs/orig/spells/mcircle.md, Play_MagicCircle d__1106):
@@ -100,8 +100,8 @@ class Mcircle extends DataSpell {
     const P = W.player;
     this.active = this.durSec;
     this.cdLeft = 0;
-    // цвета колец по свойству (SpriteRenderer.color), альфа префаба 0.706; 27 — (0.85, 0.85, 0.95, 0.6)
-    let tint = 0xffffff, alpha = ALPHA0;
+    // цвета колец (StartInformation_B 0x11ce300 и 0x11cfa8c..): база (1, .882, .490, 1) — жёлтая (Д8), свойства — альфа 1 (префабные .706 перезаписаны); 27 — (0.85, 0.85, 0.95, 0.6)
+    let tint = 0xffe17d, alpha = 1;
     if (this.hasCombo(27)) { tint = 0xd9d9f2; alpha = 0.6; }
     else if (this.hasProp(524)) tint = 0x7de1ff;
     else if (this.hasProp(525)) tint = 0x281428;
