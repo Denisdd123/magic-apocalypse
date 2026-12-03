@@ -543,3 +543,22 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .modal.chest .chip.syn { width: calc(var(--u) * 110); height: calc(var(--u) * 110); }
 .modal.chest > .take { top: calc(100% - env(safe-area-inset-bottom) - var(--u) * 300); width: calc(var(--u) * 420); margin-left: calc(var(--u) * -210); height: calc(var(--u) * 100); font-size: calc(var(--u) * 40); }
 .modal.chest > .take.reroll { top: calc(100% - env(safe-area-inset-bottom) - var(--u) * 175); width: calc(var(--u) * 460); margin-left: calc(var(--u) * -230); height: calc(var(--u) * 84); font-size: calc(var(--u) * 30); }
+
+/* ---------- Д2: выбор заклинания при 1–3 карточках — крупнее (просьба Дениса, отступление от оригинала) ---------- */
+/* карточка 706x262 (x1.04 / x1.2), шаг 267; заголовок «Choose One» неброский; звезда 170 в (265,450) */
+.levelup h1 { font-family: var(--font); font-weight: 400; }
+.levelup.big h1 { top: calc(50% - var(--u) * 440); height: calc(var(--u) * 80); line-height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); letter-spacing: calc(var(--u) * 2); color: #cfcfcf; }
+.levelup.big .mergebtn { left: calc(50% + var(--u) * 180); top: calc(50% - var(--u) * 450 - var(--u) * 85); width: calc(var(--u) * 170); height: calc(var(--u) * 170); }
+.levelup.big .card { margin-left: calc(var(--u) * -353); width: calc(var(--u) * 706); height: calc(var(--u) * 262); top: calc(50% - var(--u) * var(--cy, 0) - var(--u) * 131); }
+.levelup.big .card::after { inset: calc(var(--u) * 2); }
+.levelup.big .card .ic { left: calc(var(--u) * 50); top: calc(var(--u) * 48); width: calc(var(--u) * 143); height: calc(var(--u) * 166); }
+.levelup.big .card .ic.sq { left: calc(var(--u) * 56); top: calc(var(--u) * 64); width: calc(var(--u) * 134); height: calc(var(--u) * 134); }
+.levelup.big .card .title { left: calc(var(--u) * 228); top: calc(var(--u) * 40); width: calc(var(--u) * 330); height: calc(var(--u) * 64); line-height: calc(var(--u) * 64); font-size: calc(var(--u) * 30); }
+.levelup.big .card .eff { left: calc(var(--u) * 231); top: calc(var(--u) * 116); width: calc(var(--u) * 440); height: calc(var(--u) * 130); }
+.levelup.big .card .line { font-size: max(11px, calc(var(--u) * 20.5)); }
+.levelup.big .card.long .line { font-size: max(10px, calc(var(--u) * 18)); }
+.levelup.big .card .lv { right: calc(var(--u) * 45); top: calc(var(--u) * 24); height: calc(var(--u) * 60); line-height: calc(var(--u) * 60); font-size: calc(var(--u) * 29); }
+.levelup.big .card .lv.star { font-size: calc(var(--u) * 41); }
+.levelup.big .card.k-combo .body { left: calc(var(--u) * 228); }
+.levelup.big .card.k-combo .title, .levelup.big .card.k-combo .eff { position: static; width: auto; height: auto; line-height: 1.2; }
+.levelup.big .refund { margin-left: calc(var(--u) * -230); width: calc(var(--u) * 460); height: calc(var(--u) * 78); top: calc(50% - var(--u) * var(--ry, -420) - var(--u) * 39); font-size: calc(var(--u) * 28); }

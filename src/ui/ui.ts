@@ -324,9 +324,16 @@ export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice)
   const LAYOUT: Record<number, [number[], number]> = {
     1: [[50], -117.5], 2: [[61.25, -161.25], -328.75], 3: [[182.5, -40, -262.5], -430], 4: [[182.5, -40, -262.5, -485], -642],
   };
-  const [ys, refundY] = LAYOUT[Math.min(4, Math.max(1, scr.choices.length))] ?? LAYOUT[3];
-  m.appendChild(el('div', 'sub', 'Текущий уровень : ' + level));
-  m.appendChild(el('h1', '', 'Выбор заклинания'));
+  // Д2 (просьба Дениса, отступление от оригинала): при 1–3 карточках они крупнее (x1.2 по высоте, шаг 267),
+  // заголовок — просто «Choose One» неброским шрифтом, звезда списка комбинаций крупнее. 4 карточки — как в оригинале.
+  const BIG: Record<number, [number[], number]> = {
+    1: [[50], -151], 2: [[83.5, -183.5], -384.5], 3: [[227, -40, -307], -508],
+  };
+  const big = scr.choices.length <= 3;
+  const [ys, refundY] = (big ? BIG : LAYOUT)[Math.min(4, Math.max(1, scr.choices.length))] ?? LAYOUT[3];
+  if (big) m.classList.add('big');
+  else m.appendChild(el('div', 'sub', 'Текущий уровень : ' + level));
+  m.appendChild(el('h1', '', 'Choose One'));
   let locked = true;
   setTimeout(() => (locked = false), 250); // защита от случайного тапа
   // Button_MagicCom_IN (280, 400): мигает, когда есть слияние (List_ApplyMagicComPossible)
