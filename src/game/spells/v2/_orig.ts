@@ -254,7 +254,7 @@ export class OrigBullets {
 }
 
 /** Урон по прямоугольнику (взрывы): центр (x, y), угол a, половины hl × hw; каждый враг — раз */
-export function boxDamage(x: number, y: number, a: number, hl: number, hw: number, dmg: number, src: string, hit?: Set<number>): number {
+export function boxDamage(x: number, y: number, a: number, hl: number, hw: number, dmg: number, src: string, hit?: Set<number>, stun = 0): number {
   const c = Math.cos(a), s = Math.sin(a);
   let n = 0;
   W.enemies.grid.query(x, y, Math.hypot(hl, hw), (e) => {
@@ -265,6 +265,7 @@ export function boxDamage(x: number, y: number, a: number, hl: number, hw: numbe
     if ((lx - qx) ** 2 + (ly - qy) ** 2 > e.r * e.r) return;
     hit?.add(e.id);
     W.enemies.damage(e, dmg, 0, 0, src);
+    if (stun > 0) W.enemies.stun(e, stun);   // UnitApply_StunTime взрыва
     n++;
   });
   return n;
