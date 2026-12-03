@@ -257,6 +257,9 @@ button:disabled { opacity: 0.38; }
 .manastat { color: var(--mana); display: flex; align-items: center; gap: 10px; justify-content: center; }
 
 /* ---------- Смерть / зона пройдена ---------- */
+/* плавное затемнение перед экраном смерти и «Rise Again» — просьба Дениса, в оригинале этого нет */
+.modal.dead, .modal.revive { animation: deathfade 1.2s ease-in both; }
+@keyframes deathfade { from { opacity: 0; } to { opacity: 1; } }
 .modal.dead { background: #000; } /* экран результата оригинала — чёрный */
 .brand { font-family: var(--head); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: rgba(236, 228, 214, 0.45); margin-bottom: 14px; }
 .brand span { color: var(--crimson); }

@@ -12,7 +12,10 @@ const MAGE_DIR = 'art/mage/';
 export const MAGE_LOAD: [string, string][] = [
   ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}_x4.png`]),
   ['mage_shadow', `${MAGE_DIR}UnitAllyShadow01.png`],
+  ...[2, 4, 6, 8].map((n): [string, string] => [`mage_death_${n}`, `vfx/death/Explosion0_0${n}.png`]),
 ];
+/** Play_Unit_Death (C_Battle_AllyUnit): Motion_DeathA–D = Explosion0_02/04/06/08, до какой секунды держится кадр */
+const DEATH = [[2, 0.08], [4, 0.16], [6, 0.24], [8, 0.27]];
 /** Sprite_UnitAlly: локальный y +0.1 ед. (сцена C_BattleField); тень: y −0.27, масштаб 0.65, цвет (0,0,0,0.196) */
 const SPRITE_DY = 0.1 * ORIG_U;
 const SHADOW_DY = 0.27 * ORIG_U;
@@ -53,6 +56,8 @@ export class Player {
   private hpBg: Phaser.GameObjects.Rectangle;
   private shadow: Phaser.GameObjects.Image;
   private animT = 0;
+  /** время с начала анимации смерти; < 0 — не умирает */
+  private deathT = -1;
   private hpBar: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene) {
@@ -64,6 +69,28 @@ export class Player {
 
   /** ManaCost = Dictionary_AllStat[clamp(Level, 1, 100)]["마나 요구량"] */
   get xpNeed() { return MANA_COST[Math.max(1, Math.min(LEVEL_MAX, this.level))]; }
+
+  /** кадр анимации смерти; true — доиграла, мага не видно (Sprite_Trans) */
+  playDeath(dt: number) {
+    if (this.deathT < 0) {
+      this.deathT = 0;
+      this.shadow.setVisible(false); this.hpBg.setVisible(false); this.hpBar.setVisible(false);
+      // кадры 200 px, PPU 100, pivot (0.536, 0.51) — из Explosion0_02.asset
+      this.img.setScale(PX).setOrigin(0.536, 0.49).setFlipX(false).setAlpha(1).clearTint();
+    } else this.deathT += dt;
+    const f = DEATH.find(([, end]) => this.deathT < end);
+    this.img.setVisible(!!f);
+    if (f) this.img.setTexture(`mage_death_${f[0]}`);
+    return !f;
+  }
+
+  /** Воскрешение: вернуть мага после анимации смерти */
+  endDeath() {
+    if (this.deathT < 0) return;
+    this.deathT = -1; this.motPrev = 0;
+    this.shadow.setVisible(true); this.hpBg.setVisible(true); this.hpBar.setVisible(true);
+    this.img.setVisible(true).setScale(PX / 4).setOrigin(0.5, 0.5).setTexture(`mage_u${MAGE_CLASS}_1`);
+  }
 
   move(dx: number, dy: number, dt: number) {
     // толчки толпы: мобы и маг одной массы (оригинал: Rigidbody mass 1), поэтому маг, влезая в толпу,

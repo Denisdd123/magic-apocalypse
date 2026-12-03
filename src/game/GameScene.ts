@@ -275,7 +275,7 @@ export class GameScene extends Phaser.Scene {
     const s = W.stats, P = W.player;
     if (s.revives <= 0) return false;
     s.revives--;
-    P.dead = false; P.hp = s.maxHp; P.invulnT = 3;
+    P.dead = false; P.hp = s.maxHp; P.invulnT = 3; P.endDeath();
     W.pickups.activate('cleanse');
     toast('<b>Воскрешение!</b>', 1800);
     return true;
@@ -288,7 +288,7 @@ export class GameScene extends Phaser.Scene {
     this.joy?.release();
     showRevive(() => {
       const P = W.player;
-      P.dead = false; P.hp = W.stats.maxHp; P.invulnT = 3;
+      P.dead = false; P.hp = W.stats.maxHp; P.invulnT = 3; P.endDeath();
       W.pickups.activate('cleanse');
       this.inModal = false; this.paused = false;
     }, () => this.die());
@@ -313,6 +313,19 @@ export class GameScene extends Phaser.Scene {
     W.waves.update(dt);
     if (W.waves.camZoom > 0 || this.cameras.main.zoom !== this.baseZoom) this.cameras.main.setZoom(this.baseZoom / (1 + W.waves.camZoom / 100));
     W.zone.update(dt);
+
+    // смерть: сначала анимация (мир не останавливается), потом воскрешение или экран результата
+    if (W.player.dead) {
+      const done = W.player.playDeath(dt);
+      W.enemies.update(dt);
+      W.projectiles.update(dt);
+      W.fx.update(dt);
+      if (!done) return;
+      document.body.classList.remove('fury');
+      if (this.tryRevive()) return;
+      if (this.freeRevive && W.time >= 30) this.offerRevive(); else this.die();
+      return;
+    }
 
     const mv = this.joy!.vector;
     W.player.move(mv.x, mv.y, dt);
@@ -354,11 +367,7 @@ export class GameScene extends Phaser.Scene {
       this.hud!.states(states);
     }
 
-    if (W.player.dead && !this.tryRevive()) {
-      document.body.classList.remove('fury');
-      if (this.freeRevive && W.time >= 30) this.offerRevive(); else this.die();
-      return;
-    }
+    if (W.player.dead) return;
     if ((W.player.pendingLevels > 0 || W.player.pendingSpecial > 0) && !this.inModal) this.openLevelUp();
     // «Золотая рулетка»: очередь экранов (AbilityStatApply @0x1110628) сразу открывает окно артефакта
     else if (W.artifacts.deck.roulette && !this.inModal) this.openChest(5);
