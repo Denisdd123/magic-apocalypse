@@ -198,7 +198,43 @@ export class SpellBook {
     const sp = def.create();
     this.spells.set(def.id, sp);
     sp.onChange();
+    this.syncOvermind();
     return sp;
+  }
+
+  /**
+   * 26 «Сверхразум» — ветка Contains(10026) в StartInformation_B (VA 0x11c2760…0x11c40a4): локальные копии
+   * Learn и List_AllyMagicLevel, по которым запускаются корутины, подменяются: Learn' = слияния 10000+j и их traitA
+   * (+ 362–367, если основа — Маг. пуля), MagicLevel' = 1 только у заклинаний-основ слияний (파생기술ID traitA), прочие 0.
+   * Итог: кастуют только основы слияний, поведение меняют только свойства-основы. Прибавки свойств к статам
+   * (AbilityStatApply) не трогаются.
+   */
+  overmindProps: Set<number> | null = null;
+  private overmindBases = new Set<number>();
+  syncOvermind() {
+    if (!this.globalCombos.has(26)) { this.overmindProps = null; return; }
+    const props = new Set<number>(), bases = new Set<number>();
+    for (const x of this.learn) {
+      const m = x > 10000 && x < 10100 ? MERGE[x - 10000] : undefined;
+      if (!m?.traitA) continue;
+      props.add(m.traitA);
+      const sp = ABILITY[m.traitA]?.parent ?? 0;
+      if (sp) bases.add(sp);
+    }
+    if (bases.has(1)) for (let i = 362; i <= 367; i++) if (this.learn.includes(i)) props.add(i);
+    this.overmindProps = props; this.overmindBases = bases;
+    const donors = new Set<string>();
+    for (const id of this.fusions) {
+      const c = COMBOS.find((k) => k.id === id);
+      if (c && !DONOR_KEEP.has(id)) donors.add(KEY_BY_ID[c.donor.spell]);
+    }
+    for (const [key, sp] of this.spells) {
+      const oid = sp instanceof DataSpell ? sp.data.id : 0;
+      const on = this.overmindBases.has(oid) && !donors.has(key);
+      if (!on && !sp.off) { sp.off = true; sp.destroy(); }
+      else if (on && sp.off) sp.off = false;
+      sp.onChange();
+    }
   }
 
   /** Стартовое заклинание забега: как изученная карточка (Learn + 1 копия из пула) */
@@ -248,8 +284,9 @@ export class SpellBook {
   /** Сверхразум: за каждый уровень заклинаний приумножение +1,5%, размер +0,5%, КД −0,3%. Врата: сила +20% за каждое слияние. */
   private applyGlobal() {
     const s = W.stats, g = this.globApplied;
+    // L = Σ List_AllyMagicLevel[1..21] (StartInformation_B @0x11c3938): уровни заклинаний вместе с их свойствами
     let lv = 0;
-    for (const sp of this.spells.values()) lv += sp.level;
+    for (let id = 1; id <= 21; id++) lv += this.magicLevel(id);
     const want = {
       amp: this.globalCombos.has(26) ? 0.015 * lv : 0,
       size: this.globalCombos.has(26) ? 0.005 * lv : 0,
@@ -558,6 +595,7 @@ export class SpellBook {
       if (e[0] === 106) W.stats.levelMaxPlus += e[1]; // макс. уровень
     }
     this.globT = 0;
+    this.syncOvermind();
   }
 
   /** Очарование выбранного заклинания */

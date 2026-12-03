@@ -38,7 +38,7 @@ export abstract class DataSpell extends Spell {
 
   get key() { return this.data.key; }
   /** выбрано ли свойство с id оригинала */
-  hasProp(id: number) { return this.attrs.has(String(id)); }
+  hasProp(id: number) { const o = W.book?.overmindProps; return this.attrs.has(String(id)) && (!o || o.has(id)); }
   /** изучено ли слияние с id оригинала (это заклинание — его основа) */
   hasCombo(id: number) { return this.fusion?.id === id; }
 
@@ -50,7 +50,7 @@ export abstract class DataSpell extends Spell {
     // Дух (3) и Спутник (4): колонки уровней применяются уже при изучении (AbilityStatApply, нет проверки «первое изучение») — урон +20 %
     if (this.data.id === 3 || this.data.id === 4) out.push({ stat: 'dmg', op: 'pct', v: 20, text: '' });
     for (const l of this.data.levels) if (l.level <= this.level) out.push(...l.mods);
-    for (const lvl of this.data.propLevels) for (const p of this.data.props[lvl] ?? []) if (this.hasProp(p.id)) out.push(...p.mods);
+    for (const lvl of this.data.propLevels) for (const p of this.data.props[lvl] ?? []) if (this.attrs.has(String(p.id))) out.push(...p.mods); // статы свойств — AbilityStatApply, «Сверхразум» их не гасит
     if (this.data.enchant) for (let i = 0; i < this.enchants; i++) out.push(...this.data.enchant.mods);
     if (this.fusion) out.push(...this.fusion.mods);
     out.push(...(runClass.mods[this.data.key] ?? [])); // класс забега (Dictionary_Class, мастерство 1–3)
