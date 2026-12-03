@@ -5,6 +5,7 @@ import { DataSpell, PROP_TINTS } from './spells/DataSpell';
 import { COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data';
 import { ABILITY, MERGE } from '../data/orig';
 import { W } from './World';
+import { applyEff } from './Artifacts';
 
 export const SPELLS: SpellDef[] = ALL_SPELLS;
 const KEY_BY_ID: Record<number, string> = Object.fromEntries(Object.values(SPELL_BY_ID).map((d) => [d.id, d.key]));
@@ -12,21 +13,32 @@ const KEY_BY_ID: Record<number, string> = Object.fromEntries(Object.values(SPELL
 export interface PassiveDef {
   id: string; name: string; icon: string; max: number;
   text: string[];
-  apply(s: Stats): void;
+  /** k — множитель значений пар (синергия 6 «Оракл» = 1.25; levelup.md §5) */
+  apply(s: Stats, k?: number): void;
 }
+
+/**
+ * «Добавочные» пассивки 9031..9039 (уровни сверх максимума): AbilityStatApply, ветка ≥ 9001 (balance.md §пассивки):
+ * эффект = 효과ID_02 строки id, сила = 특수값01; по 9 карт на пассивку (기술 습득01 = 9). [эффект, сила, текст]
+ */
+export const ADD_PASSIVE: Record<number, [number, number, string]> = {
+  31: [4, 3, 'Сила +3%'], 32: [6, 1, 'Перезарядка всех заклинаний -1%'], 33: [20, 10, 'Макс. здоровье +10%'],
+  34: [30, 2, 'Скорость передвижения +2%'], 35: [8, 2, 'Размер всех заклинаний +2%'], 36: [10, 3, 'Длительность всех заклинаний +3%'],
+  37: [14, 1, 'Шанс критического удара +1%'], 38: [40, 10, 'Радиус сбора предметов +10%'], 39: [15, 5, 'Множитель критического урона +5%'],
+};
 
 /** Обычные пассивки оригинала (id 30–39) */
 export const PASSIVES: PassiveDef[] = [
-  { id: 'p30', name: 'Продвинутая магия', icon: 'pas_30', max: 3, text: ['Урон слияний заклинаний +15%'], apply: (s) => { s.comboDmg += 0.15; } },
-  { id: 'p31', name: 'Интеллект', icon: 'pas_31', max: 5, text: ['Сила +10%'], apply: (s) => { s.atkPct += 0.1; } },
-  { id: 'p32', name: 'Быстрый запуск', icon: 'pas_32', max: 3, text: ['Перезарядка всех заклинаний -5%'], apply: (s) => s.addCdr(0.05) },
-  { id: 'p33', name: 'Живучесть', icon: 'pas_33', max: 5, text: ['Макс. здоровье +20%', 'Исцеление от крупицы жизни +10%'], apply: (s) => { const before = s.maxHp; s.hpPct += 0.2; s.lifeOrbHeal += 0.1; W.player.heal(Math.round(before * 0.2)); } },
-  { id: 'p34', name: 'Ускорение', icon: 'pas_34', max: 2, text: ['Скорость передвижения +10%'], apply: (s) => { s.speed += 0.1; } },
-  { id: 'p35', name: 'Рассеивание', icon: 'pas_35', max: 3, text: ['Размер всех заклинаний +5%'], apply: (s) => { s.size += 0.05; } },
-  { id: 'p36', name: 'Концентрация', icon: 'pas_36', max: 3, text: ['Длительность всех заклинаний +10%'], apply: (s) => { s.duration += 0.1; } },
-  { id: 'p37', name: 'Меткость', icon: 'pas_37', max: 3, text: ['Шанс критического удара +5%'], apply: (s) => { s.crit += 0.05; } },
-  { id: 'p38', name: 'Поиск', icon: 'pas_38', max: 3, text: ['Радиус сбора предметов +33%'], apply: (s) => { s.pickup += 0.33; } },
-  { id: 'p39', name: 'Разрыв', icon: 'pas_39', max: 3, text: ['Множитель критического урона +15%'], apply: (s) => { s.critMult += 0.15; } },
+  { id: 'p30', name: 'Продвинутая магия', icon: 'pas_30', max: 3, text: ['Урон слияний заклинаний +15%'], apply: (s, k = 1) => { s.comboDmg += 0.15 * k; } },
+  { id: 'p31', name: 'Интеллект', icon: 'pas_31', max: 5, text: ['Сила +10%'], apply: (s, k = 1) => { s.atkPct += 0.1 * k; } },
+  { id: 'p32', name: 'Быстрый запуск', icon: 'pas_32', max: 3, text: ['Перезарядка всех заклинаний -5%'], apply: (s, k = 1) => s.addCdr(0.05 * k) },
+  { id: 'p33', name: 'Живучесть', icon: 'pas_33', max: 5, text: ['Макс. здоровье +20%', 'Исцеление от крупицы жизни +10%'], apply: (s, k = 1) => { const before = s.maxHp; s.hpPct += 0.2 * k; s.lifeOrbHeal += 0.1 * k; W.player.heal(Math.round(before * 0.2 * k)); } },
+  { id: 'p34', name: 'Ускорение', icon: 'pas_34', max: 2, text: ['Скорость передвижения +10%'], apply: (s, k = 1) => { s.speed += 0.1 * k; } },
+  { id: 'p35', name: 'Рассеивание', icon: 'pas_35', max: 3, text: ['Размер всех заклинаний +5%'], apply: (s, k = 1) => { s.size += 0.05 * k; } },
+  { id: 'p36', name: 'Концентрация', icon: 'pas_36', max: 3, text: ['Длительность всех заклинаний +10%'], apply: (s, k = 1) => { s.duration += 0.1 * k; } },
+  { id: 'p37', name: 'Меткость', icon: 'pas_37', max: 3, text: ['Шанс критического удара +5%'], apply: (s, k = 1) => { s.crit += 0.05 * k; } },
+  { id: 'p38', name: 'Поиск', icon: 'pas_38', max: 3, text: ['Радиус сбора предметов +33%'], apply: (s, k = 1) => { s.pickup += 0.33 * k; } },
+  { id: 'p39', name: 'Разрыв', icon: 'pas_39', max: 3, text: ['Множитель критического урона +15%'], apply: (s, k = 1) => { s.critMult += 0.15 * k; } },
 ];
 
 const group = (s: Stats, keys: string[], v: number) => keys.forEach((k) => s.addSpellDmg(k, v));
@@ -55,7 +67,7 @@ export const SPECIALS: PassiveDef[] = [
   { id: 's320', name: 'Священник', icon: 'spas_320', max: 1, text: ['Макс. здоровье врагов -3%', 'Восстановление здоровья +0,3%/с'], apply: (s) => { s.enemyHpRed += 0.03; s.regen += 0.003; } },
   { id: 's321', name: 'Жуть', icon: 'spas_321', max: 1, text: ['Здоровье элитных врагов -10%'], apply: (s) => { s.eliteHpRatio *= 0.9; } },
   { id: 's322', name: 'Аристократ', icon: 'spas_322', max: 1, text: ['Рядом появляется сундук с сокровищами'], apply: () => { const P = W.player; W.pickups.chest(P.x + 70, P.y); } },
-  { id: 's323', name: 'Наставник', icon: 'spas_323', max: 1, text: ['Уровень всех изученных пассивок +1'], apply: (s) => { for (const [id] of W.book.passives) PASSIVES.find((p) => p.id === id)?.apply(s); } },
+  { id: 's323', name: 'Наставник', icon: 'spas_323', max: 1, text: ['Уровень всех изученных пассивок +1'], apply: (s) => { for (const [id] of W.book.passives) PASSIVES.find((p) => p.id === id)?.apply(s, W.book.passiveK()); } },
   { id: 's324', name: 'Флорист', icon: 'spas_324', max: 1, text: ['Скидка у Торговца +7%'], apply: (s) => { s.merchantCostRatio -= 7; } },
 ];
 
@@ -71,6 +83,8 @@ export interface Choice {
   isNew: boolean;
   attr: boolean;          // этот уровень даёт выбор свойства
   combo?: ComboData;
+  /** «добавочная» пассивка 9031..9039 (уровень сверх максимума, 추가패시브) */
+  add?: boolean;
 }
 
 /** Экран левел-апа, собранный по V_Ability_Manager.Create_Ability (levelup.md §2) */
@@ -208,7 +222,7 @@ export class SpellBook {
       }
       if (oid >= 30 && oid <= 39) {
         const def = PASSIVES.find((p) => p.id === 'p' + oid)!;
-        for (let k = 0; k < n; k++) { this.learn.push(oid); this.dropCopy(oid); def.apply(W.stats); }
+        for (let k = 0; k < n; k++) { this.learn.push(oid); this.dropCopy(oid); def.apply(W.stats, this.passiveK()); }
         this.passives.set(def.id, this.magicLevel(oid));
         continue;
       }
@@ -302,9 +316,10 @@ export class SpellBook {
     }
     if (!this.advOn && this.mergeNum >= 2) {
       this.advOn = true;
-      for (let k = ABILITY[30].maxLevel - this.learn.filter((x) => x === 30).length; k > 0; k--) this.possible.push(30);
+      for (let k = ABILITY[30].maxLevel - this.learn.filter((x) => x === 30).length + Math.round(s.artFx[113] ?? 0); k > 0; k--) this.possible.push(30);
     }
     // возврат маны: AbilityRetrunRatio 1 / 0.5 / 0.2 по числу возвратов подряд (≥ 3 — не меняется)
+    if (W.player.level >= W.player.levelMax) return this.buildAddScreen();
     this.returnRatio = this.refunds === 0 ? 1 : this.refunds === 1 ? 0.5 : this.refunds === 2 ? 0.2 : this.returnRatio;
     const repay = 20 + (s.artFx[61] ?? 0);
     const repayUse = Math.round((s.artFx[121] ?? 0) + 2);
@@ -365,6 +380,52 @@ export class SpellBook {
     };
   }
 
+  /** List_AllyMagicAddLevel[1..9]: остаток «добавочных» карт пассивок 31..39 (ResetInformation: 기술 습득01 = 9) */
+  addLeft = [0, 9, 9, 9, 9, 9, 9, 9, 9, 9];
+
+  /** Множитель пассивок: синергия 6 «Оракл» (Array_SynergyVar[6] = 25 → ×1.25) */
+  passiveK() { return W.artifacts.synNum(6) ? 1.25 : 1; }
+
+  /** «Оракл» получен: AbilityStatApply пересчитывает всё заново — уже изученные уровни пассивок тоже ×1.25 */
+  oracleRetro() {
+    for (const p of PASSIVES) { const n = this.magicLevel(Number(p.id.slice(1))); for (let i = 0; i < n; i++) p.apply(W.stats, 0.25); }
+  }
+
+  /** Эффект 113 (артефакт 122 «Кубики»): v раз в Learn добавляются 30..39 — +1 уровень каждой обычной пассивки
+   *  (V_Artifact_Manager.Button_Artifact_Select @0x122b…, ветка ID_01 == 0x71); копии в пуле не убираются → макс. уровень +v */
+  freePassives(v: number) {
+    for (let r = 0; r < v; r++) for (let id = 30; id <= 39; id++) {
+      const def = PASSIVES.find((p) => p.id === 'p' + id)!;
+      this.learn.push(id);
+      this.passives.set(def.id, this.magicLevel(id));
+      def.apply(W.stats, this.passiveK());
+    }
+  }
+
+  /** Create_Ability, IsAbilityLevelAddUp (levelup.md §2): только «добавочные» пассивки с остатком ≥ 1 */
+  private buildAddScreen(): LevelScreen {
+    const s = W.stats;
+    this.returnRatio = this.refunds === 0 ? 1 : this.refunds === 1 ? 0.5 : this.refunds === 2 ? 0.2 : this.returnRatio;
+    const pool: number[] = [];
+    for (let i = 1; i <= 9; i++) if (this.addLeft[i] >= 1) pool.push(30 + i);
+    let n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
+    if (this.classId === 6) n = n === 4 ? 3 : 2;
+    const ids: number[] = [];
+    for (let k = 0; k < n && pool.length; k++) ids.push(pool.splice(randInt(0, pool.length), 1)[0]);
+    const choices: Choice[] = ids.map((id) => {
+      const p = PASSIVES.find((x) => x.id === 'p' + id)!;
+      return { kind: 'passive', id: p.id, oid: id, icon: p.icon, title: p.name, level: this.magicLevel(id) + 9 - this.addLeft[id - 30] + 1, lines: [ADD_PASSIVE[id][2]], isNew: false, attr: false, add: true };
+    });
+    if (!choices.length) choices.push({ kind: 'heal', id: 'heal', oid: 0, icon: 'life_heart', title: 'Передышка', level: 0, lines: ['Восстановить 30% здоровья'], isNew: false, attr: false });
+    return {
+      choices,
+      refundPct: Math.max(0, Math.min(100, Math.floor((20 + (s.artFx[61] ?? 0)) * this.returnRatio))),
+      refundOn: this.refunds <= Math.round((s.artFx[121] ?? 0) + 2),
+      merges: this.availableMerges().map((j) => COMBOS.find((c) => c.id === j)).filter((c): c is ComboData => !!c),
+      noRefund: this.classId === 6,
+    };
+  }
+
   /** Карточка по id оригинала (X_Select_Ability.OnEnable) */
   private card(id: number): Choice | null {
     const a = ABILITY[id];
@@ -395,12 +456,22 @@ export class SpellBook {
    */
   pick(c: Choice, special = false): { spell: Spell; options: AttrDef[] } | null {
     const P = W.player;
-    if (!special) {
+    if (!special && c.add) P.levelAdd++; // 추가패시브: растёт LevelAdd, не Level (@0x1144464)
+    else if (!special) {
       P.level++; // Button_SelectAbility: на экране особых уровень не растёт
       // класс 19 (Археолог): каждые 10 уровней сундук рядом (@0x1143b34: Level % 10; в тексте класса «20-м» — код важнее)
       if (this.classId === 19 && P.level % 10 === 0) W.pickups.chestAt(5);
     }
     this.refunds = 0;
+    if (c.add) {
+      // Button_SelectAbility: MagicAddLevel[id−30] −= 1; Learn += id + 9000 → AbilityStatApply ≥ 9001: эффект 효과ID_02 силой 특수값01
+      const [e, v] = ADD_PASSIVE[c.oid];
+      this.addLeft[c.oid - 30]--;
+      this.learn.push(9000 + c.oid);
+      if (e === 20) P.heal(Math.round(W.stats.maxHp * 0.2)); // Unit_HpRecovery: сумма пар эффекта 20 строки id (33: 20 %)
+      applyEff(W.stats, e, v);
+      return null;
+    }
     if (c.kind === 'heal') { P.heal(W.stats.maxHp * 0.3); return null; }
     if (c.kind === 'enchant') { this.learn.push(329); return null; } // окно выбора открывает GameScene
     if (c.kind === 'special') {
@@ -414,7 +485,7 @@ export class SpellBook {
       const def = PASSIVES.find((p) => p.id === c.id)!;
       this.learn.push(c.oid);
       this.passives.set(def.id, this.magicLevel(c.oid));
-      def.apply(W.stats);
+      def.apply(W.stats, this.passiveK());
       return null;
     }
     const def = DEF_BY_OID(c.oid)!;

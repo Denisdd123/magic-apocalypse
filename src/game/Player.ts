@@ -10,9 +10,9 @@ const MAGE_CLASS = 1;
 const MAGE_DIR = 'art/mage/';
 /** AUnit<класс>Motion1..21 (sprite_unit, холст 128 px) + тень UnitAllyShadow01 */
 export const MAGE_LOAD: [string, string][] = [
-  ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}_x4.png`]),
-  ['mage_shadow', `${MAGE_DIR}UnitAllyShadow01.png`],
-  ...[2, 4, 6, 8].map((n): [string, string] => [`mage_death_${n}`, `vfx/death/Explosion0_0${n}.png`]),
+  ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}_x4.webp`]),
+  ['mage_shadow', `${MAGE_DIR}UnitAllyShadow01.webp`],
+  ...[2, 4, 6, 8].map((n): [string, string] => [`mage_death_${n}`, `vfx/death/Explosion0_0${n}.webp`]),
 ];
 /** Play_Unit_Death (C_Battle_AllyUnit): Motion_DeathA–D = Explosion0_02/04/06/08, до какой секунды держится кадр */
 const DEATH = [[2, 0.08], [4, 0.16], [6, 0.24], [8, 0.27]];
@@ -69,7 +69,16 @@ export class Player {
 
   /** ManaCost = Dictionary_AllStat[clamp(Level, 1, 100)]["마나 요구량"] */
   get levelMax() { return LEVEL_MAX + W.stats.levelMaxPlus; }
-  get xpNeed() { return MANA_COST[Math.max(1, Math.min(this.levelMax, this.level))]; }
+  /** AllyUnitGlobal_LevelAdd — уровни сверх максимума («+N») */
+  levelAdd = 0;
+  /** ApplyLevelAddMax = Ability[1]["기술 개수"] (= 50, ResetInformation @0x114c4f0) + эффект 43 (синергия 30 «Гений» +10) */
+  get levelAddMax() { return 50 + Math.round(W.stats.artFx[43] ?? 0); }
+  /** ManaCost: обычный уровень — AllStat[clamp(Level,1,100)]; сверх максимума — AllStat[100 + clamp(round(LevelAdd·0.5), 0, 10)] */
+  get xpNeed() {
+    if (this.level < this.levelMax) return MANA_COST[Math.max(1, Math.min(100, this.level))];
+    const h = this.levelAdd * 0.5; let r = Math.round(h); if (h % 1 === 0.5 && r % 2) r--; // C# Math.Round — к чётному
+    return MANA_COST[100 + Math.max(0, Math.min(10, r))];
+  }
 
   /** кадр анимации смерти; true — доиграла, мага не видно (Sprite_Trans) */
   playDeath(dt: number) {
@@ -85,17 +94,28 @@ export class Player {
     return !f;
   }
 
+  /** UnitApply_UnitSize: Transform_ObjUnit.localScale = (k, k, 1) — растут и спрайт, и коллайдер (visual.md §2). Эффект 32. */
+  unitSize = 1;
+  setUnitSize(k: number) {
+    this.unitSize = Math.max(0.1, k);
+    this.r = PLAYER.radius * this.unitSize;
+    this.shadow.setScale(0.65 * PX * this.unitSize);
+    if (this.deathT < 0) this.img.setScale(PX / 4 * this.unitSize);
+  }
+
   /** Воскрешение: вернуть мага после анимации смерти */
   endDeath() {
     if (this.deathT < 0) return;
     this.deathT = -1; this.motPrev = 0;
     this.shadow.setVisible(true); this.hpBg.setVisible(true); this.hpBar.setVisible(true);
-    this.img.setVisible(true).setScale(PX / 4).setOrigin(0.5, 0.5).setTexture(`mage_u${MAGE_CLASS}_1`);
+    this.img.setVisible(true).setScale(PX / 4 * this.unitSize).setOrigin(0.5, 0.5).setTexture(`mage_u${MAGE_CLASS}_1`);
   }
 
   move(dx: number, dy: number, dt: number) {
     // толчки толпы: мобы и маг одной массы (оригинал: Rigidbody mass 1), поэтому маг, влезая в толпу,
     // упирается и замедляется. Толчок за кадр не больше скорости мага — толпа не «выстреливает» им.
+    // Призрак (110, эффект 42 PassON): StartInformation_B @0x11cd478 — Rigidbody mass 0 и заморозка позиции → толпа мага не толкает
+    if (W.artifacts.hasNum(110)) this.pushX = this.pushY = 0;
     if (this.pushX || this.pushY) {
       const pl = Math.hypot(this.pushX, this.pushY), lim = W.stats.moveSpeed * 1.1 * dt;
       const k = pl > lim ? lim / pl : 1;
@@ -118,7 +138,12 @@ export class Player {
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.invulnT > 0) this.invulnT -= dt;
     const s = W.stats;
-    if (s.regen > 0) this.heal(s.maxHp * s.regen * dt);
+    if (s.regen > 0) {
+      const r = s.maxHp * s.regen * dt, A = W.artifacts;
+      // Play_Regen @0x117d874: Хилинг-Фактор (41) + Жизненный щит (106) — излишек регена идёт в доп. здоровье (до макс. HP)
+      if (A.synNum(41) && A.hasNum(106)) { const over = this.hp + r - s.maxHp; if (over > 0) A.extraHp = Math.min(s.maxHp, A.extraHp + over); }
+      this.heal(r);
+    }
     // V_JoyStickController.FixedUpdate: направление по MoveVector (y вверх, наш y вниз) -> UnitMotionNumA
     const mx = this.moving ? this.faceX : 0, my = this.moving ? -this.faceY : 0;
     let numA: number, flip = false;
@@ -177,7 +202,7 @@ export class Player {
    * лечение LevelHpNum % (эффект 60), экран левел-апа. Один вызов — не больше одного экрана; уровень растёт при выборе карточки.
    */
   manaGain(v: number) {
-    if (this.dead || this.level >= this.levelMax) return;
+    if (this.dead || (this.level >= this.levelMax && this.levelAdd >= this.levelAddMax)) return;
     this.xp += v;
     if (this.xp >= this.xpNeed && this.pendingLevels === 0) {
       this.xp -= this.xpNeed;

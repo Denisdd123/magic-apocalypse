@@ -38,7 +38,7 @@ const B10 = 'Bullet10_01', SM10 = seq('BulletSmoke10', 3), HIT10 = seq('Bullet10
 const EX98 = seq('Explosion98', 11), BEAM = seq('Incinerate20', 10);
 /** список загрузки (GameScene.preload): [ключ, путь] */
 export const BOLT_LOAD: [string, string][] = [
-  ...[B1, ...SM1, ...ARROW, ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.png`]),
+  ...[B1, ...SM1, ...ARROW, ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.webp`]),
 ];
 
 type Pt = { x: number; y: number };

@@ -71,15 +71,15 @@ export function ucolor(id: number, zone: number): number { return UCOLOR[UCOLOR_
 
 /** Кадры оригинала: sprite_unit/EUnit<N>Motion1..K (полный холст, PPU 100). EUnit1 (холст 64 px) — сглажен ×4 (`_s`, в игре масштаб /4) */
 const SMOOTH: Readonly<Record<number, number>> = { 1: 4 };
-const mobFile = (sid: number, f: number) => `art/mobs/EUnit${sid}Motion${f + 1}${SMOOTH[sid] ? '_s' : ''}.png`;
+const mobFile = (sid: number, f: number) => `art/mobs/EUnit${sid}Motion${f + 1}${SMOOTH[sid] ? '_s' : ''}.webp`;
 /** Смерть: DUnit<ID>DeathMotion1..K — число кадров по выгрузке (у DUnit1 холст 64 px — тоже `_s` ×4) */
 const DEATH_FRAMES: Readonly<Record<number, number>> = { 1: 3, 6: 3, 7: 5, 11: 3, 16: 3, 21: 4, 27: 5 };
-const deathFile = (id: number, f: number) => `art/mobs/DUnit${id}DeathMotion${f + 1}${SMOOTH[id] ? '_s' : ''}.png`;
+const deathFile = (id: number, f: number) => `art/mobs/DUnit${id}DeathMotion${f + 1}${SMOOTH[id] ? '_s' : ''}.webp`;
 export const deathTex = (id: number, f: number) => `du_${id}_${f}`;
 
 /** Список загрузки: [ключ текстуры, путь от public] — все EUnit (мобы зоны 1 + боссы 41–46) и все DUnit */
 export const MOB_LOAD: [string, string][] = [
-  ['monster_icon1', 'art/mobs/MonsterIcon1.png'], ['monster_icon2', 'art/mobs/MonsterIcon2.png'],
+  ['monster_icon1', 'art/mobs/MonsterIcon1.webp'], ['monster_icon2', 'art/mobs/MonsterIcon2.webp'],
   ...Object.keys(MOB_METRIC).flatMap((k) => Array.from({ length: MOB_METRIC[+k][2] }, (_, f): [string, string] => [`eu_${k}_${f}`, mobFile(+k, f)])),
   ...Object.entries(DEATH_FRAMES).flatMap(([id, n]) => Array.from({ length: n }, (_, f): [string, string] => [deathTex(+id, f), deathFile(+id, f)])),
 ];
@@ -217,7 +217,7 @@ export function ensureMobTextures(scene: Phaser.Scene, id: number) {
     if (core > 0) {
       const cr = core * R;
       g.save();
-      // мягкое свечение с яркой серединой (эталон: research/screens/2_moby/moby_zoom_red.png), не плоская заливка
+      // мягкое свечение с яркой серединой (эталон: research/screens/2_moby/moby_zoom_red.webp), не плоская заливка
       g.shadowColor = css(coreCol, 0.9); g.shadowBlur = cr * 0.9;
       const cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr * 1.2);
       cg.addColorStop(0, css(0xffffff)); cg.addColorStop(0.25, css(coreCol)); cg.addColorStop(0.7, css(coreCol, 0.75)); cg.addColorStop(1, css(coreCol, 0.15));

@@ -25,7 +25,7 @@ const seq = (pre: string, n: number, k = 'eb_') => Array.from({ length: n }, (_,
 const ORB = seq('Incinerate2', 3), BACK = seq('Incinerate17', 3), SPARK = seq('Incinerate7', 4), FLARE = seq('Incinerate6', 3), BOOM = seq('Explosion33', 9);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const EBOLT_LOAD: [string, string][] = [
-  ...[ORB, BACK, SPARK, FLARE, BOOM].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.png`]),
+  ...[ORB, BACK, SPARK, FLARE, BOOM].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
 ];
 /** кадры пули по режиму (спрайт Sprite_Bullet01..03 / 01..04) */
 const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: ORB, c9: ORB, c29: FLARE };

@@ -67,7 +67,7 @@ const FG = [1, 2, 3].map((i) => `cy_TornadoG${i}`);
 /** AnimationD: белый TornadoD0 0.09 с, далее шаг 0.04 с */
 const D0 = unityWait(0.09), TD = unityWait(0.04);
 export const CYCLONE_LOAD: [string, string][] = [...FA, ...FC, ...FB, ...FH, ...FD, ...FE, ...FF, ...FG, ...FL]
-  .map((k): [string, string] => [k, `${DIR}${k.slice(3)}.png`]);
+  .map((k): [string, string] => [k, `${DIR}${k.slice(3)}.webp`]);
 /** ElectricD_Animation: [кадр (-1 пусто), длительность, сдвиг +0.2 ед. на этом шаге] */
 const ELEC: [number, number, number][] = [[0, 0.03, 0], [1, 0.03, 1], [-1, 0.03, 0], [2, 0.06, 1], [3, 0.06, 1],
   [-1, 0.03, 0], [4, 0.06, 1], [5, 0.05, 1], [6, 0.04, 1], [7, 0.03, 1]];

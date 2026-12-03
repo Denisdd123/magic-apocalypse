@@ -1,3 +1,4 @@
+import { W } from './World';
 import Phaser from 'phaser';
 import { DEPTH, ORIG_U } from '../config';
 
@@ -13,8 +14,8 @@ import { DEPTH, ORIG_U } from '../config';
 const TYPES = [1, 31, 32];
 const VARS = ['A', 'B', 'C', 'D'];
 export const LOCATION_LOAD: [string, string][] = [
-  ...TYPES.flatMap((t) => VARS.map((v) => [`land${t}${v}`, `art/location/Land${t}Deco${v}.png`] as [string, string])),
-  ['vision01', 'art/location/Vision01.png'],
+  ...TYPES.flatMap((t) => VARS.map((v) => [`land${t}${v}`, `art/location/Land${t}Deco${v}.webp`] as [string, string])),
+  ['vision01', 'art/location/Vision01.webp'],
 ];
 
 const PX = ORIG_U / 100;
@@ -79,6 +80,11 @@ export class Ground {
   /** Виньетка Vision01 ×6 на маге; null — боя нет */
   vignette(px: number | null, py = 0) {
     if (px === null) this.vision.setVisible(false);
-    else this.vision.setPosition(px, py).setVisible(true);
+    else {
+      // UnitApply_Vision = UnitBase_Vision × (100 + VisionRatio + BossWave_VisionRatio) × 0.01 (StartInformation_B @0x11c5338);
+      // VisionRatio — эффект 34 (152 «Ясновидение» +7)
+      const k = (100 + (W.stats.artFx[34] ?? 0)) * 0.01;
+      this.vision.setPosition(px, py).setScale(6 * PX * k).setVisible(true);
+    }
   }
 }

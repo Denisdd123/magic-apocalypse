@@ -26,9 +26,9 @@ const FIELD_SEQ = [0, 0, 1, 1, -1, -1, 2, 2, -1, 3, 3, -1, -1, 4, 4, -1, 5, 5, -
 const Q_TINT = [0xffffff, 0xffffe6, 0xffffcc, 0xffcc1a, 0xffbf1a, 0xffb214, 0xffa608, 0xff8c03];
 
 export const SHIELD_LOAD: [string, string][] = [
-  ...[1, 2, 3, 4, 5].flatMap((n) => [1, 2, 3, 4].map((k): [string, string] => [`sh${n}_${two(k)}`, `vfx/shield/orig/Shield${n}_${two(k)}.png`])),
-  ...EX53.map((k, i): [string, string] => [k, `vfx/shield/orig/Explosion53_${two(i + 1)}.png`]),
-  ...EX83.map((k, i): [string, string] => [k, `vfx/shield/orig/Explosion83_${two(i + 1)}.png`]),
+  ...[1, 2, 3, 4, 5].flatMap((n) => [1, 2, 3, 4].map((k): [string, string] => [`sh${n}_${two(k)}`, `vfx/shield/orig/Shield${n}_${two(k)}.webp`])),
+  ...EX53.map((k, i): [string, string] => [k, `vfx/shield/orig/Explosion53_${two(i + 1)}.webp`]),
+  ...EX83.map((k, i): [string, string] => [k, `vfx/shield/orig/Explosion83_${two(i + 1)}.webp`]),
 ];
 
 interface Field { t: number; next: number; hits: Set<number>; half: number; dmg: number }

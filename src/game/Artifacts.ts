@@ -131,6 +131,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 93: s.highHpBonus += v / 100; break;
     case 110: s.artifactCdr += -v / 100; break;
     case 135: s.runeDur += v / 100; break;
+    case 106: s.levelMaxPlus += v; break;     // макс. уровень (AllyUnitVar_LevelMaxNum): 117 +5, 168 +1
     case 143: s.eliteHpRatio *= (100 + v) / 100; break;
     default:
       if (id >= 700 && id <= 724) return; // служебные: 704 предел, 706 перезарядка, 708 % взрыва, 717/724 подписи
@@ -139,27 +140,16 @@ export function applyEff(s: Stats, id: number, v: number) {
 }
 
 /** Что не реализовано (нужен код в заклинаниях / SpellBook / UI / волнах) */
+// 95: TimeSpeedRatio (эффект 47) в оригинале пишется, но в бою не читается (только окно характеристик) — время не ускоряется;
+//     золото (109 ApplyRewardGoldIncRatio) — награда вне забега, у нас её нет.
+// 120: красного экрана при низком HP у нас нет вообще — отключать нечего (остаётся +50 % HP).
 const TODO_ART: Record<number, string> = {
-  95: 'время быстрее на 24%, золото +24%',
-  107: 'размер персонажа −25% — уменьшен только хитбокс P.r, картинка прежняя',
-  110: 'проход сквозь врагов — в нашей игре враги не толкают мага, эффекта нет',
-  117: 'макс. уровень +5 (уровень +5 сделан)',
-  120: 'экран не краснеет при низком HP (косметика UI)',
-  122: 'уровень и макс. уровень обычных пассивок +1 (SpellBook)',
-  152: 'обзор +10% (камера)',
-  155: 'возврат маны всегда 100%, но на 1 раз меньше (SpellBook.refund)',
-  168: 'слияний +1, макс. уровень +1 (SpellBook)',
   179: 'эффект очарования ×2 (SpellBook.enchant; s.artFx[729] = 2)',
-  73: 'плод мирового древа — упрощён до 3 сфер жизни',
-  83: 'настоящий каст вихря/метеора/цунами ур. 1; свои узоры Play_Pandora не перенесены',
 };
 
 const TODO_SYN: Record<number, string> = {
-  5: 'шире аура — радиус 90 → 120 (оценка)', 6: 'пассивки +25% (SpellBook)',
-  20: 'молнии Копья объединяются (сейчас без изменений)', 26: 'размер мага −9% только хитбокс',
-  30: 'предел доп. уровня +10 (SpellBook)',
   // 35 «Брокер»: бесплатны только товары дешевле 84 (таких цен нет) и только со скидкой смены зоны — в зоне 1 не действует
-  38: 'урон от стаков Гидры — оценка +1% за стак', 41: 'реген от доп. здоровья — оценка (1%/с × доля доп. HP)',
+
 };
 
 const GRADE: Rarity[] = ['common', 'common', 'rare', 'epic', 'special', 'legend'];
@@ -192,7 +182,9 @@ const TICK: Record<number, () => void> = {
     W.enemies.grid.query(P.x, P.y, R, (e) => W.enemies.slow(e, 0.5, 3));
     W.fx.burst(P.x, P.y, R, 0x9b7bff, 0.5, 'ring');
   },
-  73: () => { for (let i = 0; i < 3; i++) { const p = around(20, 50); W.orbs.drop(p.x, p.y, 'life', 0); } }, // Лист мирового древа
+  // Лист мирового древа: Play_Worldtree @0x108c7d8 — раз в ApplyWorldtreeCooldown, если OnlyBossON + ApplyObeliskON == 0,
+  // CreateItem_Character(17, 1): плод в R(2.5, 3.5) ед. от мага (spawn.md §плод)
+  73: () => { if (W.zone.bossFight) return; const p = around(2.5 * ORIG_U, 3.5 * ORIG_U); W.pickups.tree(p.x, p.y); },
   83: () => W.artifacts.pandora(),                                                          // Ящик Пандоры
   85: () => {                                                                               // Часовой механизм
     const P = W.player;
@@ -200,13 +192,23 @@ const TICK: Record<number, () => void> = {
     W.fx.burst(P.x, P.y, 150, 0xffe08a, 0.5, 'ring');
   },
   176: () => { W.pickups.activate(P_RUNES[(Math.random() * P_RUNES.length) | 0]); },          // Ковчег Завета
-  201: () => {                                                                              // Копьё Лонгина
-    const e = W.enemies.randomVisible(); if (!e) return;
-    areaDamage(e.x, e.y, 45, origDmg(900), 0, 'Копьё Лонгина');
-    W.fx.burst(e.x, e.y, 45, 0xbfe8ff, 0.35);
-    W.fx.sparks(e.x, e.y, 10, 0xdff4ff, 140);
-  },
+  // Копьё Лонгина: Play_LonginusActive @0x1076xxx — без «Гадхэнд» (синергия 20) 3 удара через 0.5 с, с ней — 1 удар;
+  // Bullet_Create 106: точка = маг + (R(−4.5, 4.5), R(−6.5, 6.5)) ед.; урон UnitApply_LonginusDamage = (100 + 10·(Level + LevelAdd))% атаки
+  // (StartInformation_B @0x11c6c18). Взрыв 106 = как у Астрапе (thunder.md §52): ×0.5, квадрат 2.5·s, затем 5.8·s с оглушением 0.2 с
+  201: () => { W.artifacts.longinusQ.push(...(W.artifacts.synNum(20) ? [0] : [0, 0.5, 1])); },
 };
+
+/** Один удар Копья Лонгина (взрыв 106). Area = 1 (Bullet_Create передаёт 0 — масштаб 0.3·1 + 0.35; HOLES) */
+function longinusStrike() {
+  const P = W.player, U = ORIG_U, PXs = U / 100;
+  const x = P.x + (Math.random() * 9 - 4.5) * U, y = P.y + (Math.random() * 13 - 6.5) * U;
+  const d = origDmg(100 + 10 * (P.level + P.levelAdd)) * 0.5, sc = 0.3 + 0.35;
+  boxDamage(x, y, 0, 2.5 * sc / 2 * U, 2.5 * sc / 2 * U, d, 'Копьё Лонгина');
+  boxDamage(x, y, 0, 5.8 * sc / 2 * U, 5.8 * sc / 2 * U, d, 'Копьё Лонгина', undefined, 0.2);
+  const H = Array.from({ length: 7 }, (_, i) => `ThunderH${i}`), EX = Array.from({ length: 10 }, (_, i) => `Explosion106_${String(i + 1).padStart(2, '0')}`);
+  W.fx.anim(x, y - 7.2 * U, H, 0.07, 0.07, 1.1 * PXs, 1.4 * PXs);
+  W.fx.anim(x, y, EX, 0.065, 0.065, sc * PXs, sc * PXs, { hook: (img, _t, n) => { const k = (sc + 0.02 * n) * PXs; img.setScale(k, k); } });
+}
 
 /** Разовые эффекты при получении */
 const ON_GET: Record<number, () => void> = {
@@ -215,7 +217,8 @@ const ON_GET: Record<number, () => void> = {
   165: () => spawnChests(2, -6),           // Карта сокровищ
   69: () => learnRandomSpells(3),          // Карты таро
   182: () => learnRandomSpells(4),         // Магия ИИ
-  117: () => addLevels(5),                 // Хроники Акаши
+  117: () => addLevels(5),                 // Хроники Акаши (эффект 105: ApplyLevelUpNum += 5)
+  122: () => W.book.freePassives(1),       // Кубики (эффект 113)
   217: () => addLevels(3),                 // Сова
   198: () => { W.artifacts.deck.roulette = true; },   // Золотая рулетка: сразу окно с одним легендарным (GameScene)
   202: () => W.artifacts.pickBond(),       // Связь
@@ -305,6 +308,8 @@ export class ArtifactSet {
   desperadoT = 0;
   /** доп. здоровье (Жизненный щит), поглощает урон раньше HP */
   extraHp = 0;
+  /** задержки ударов Копья Лонгина, с */
+  longinusQ: number[] = [];
   private ffCd = 0;          // Силовое поле
   private potionCd = 0;      // Зелье здоровья
   private potionLeft = 0;    // сколько ещё вылечить
@@ -360,7 +365,7 @@ export class ArtifactSet {
   private sId = new Int32Array(MASK + 1).fill(-1);
   private sBorn = new Float32Array(MASK + 1);
   private sFlags = new Uint8Array(MASK + 1);   // 1 — осмотрен, 2 — уже был заморожен, 4 — уже получал урон
-  private sHydra = new Uint8Array(MASK + 1);
+  private sHydra = new Uint16Array(MASK + 1); // HydraAttackNum: все попадания по врагу
   private sSaw = new Uint8Array(MASK + 1);
   private sBurn = new Uint8Array(MASK + 1);
 
@@ -377,9 +382,9 @@ export class ArtifactSet {
     this.nums.add(def.num);
     this.gotKills.set(def.num, W.kills);
     if (def.num === 194) this.wolfNext = W.kills + 2500;
-    if (def.num === 107) P.r *= 0.75;                       // Книга сказок: маг меньше (хитбокс)
     if (def.num === 219) P.pendingSpecial = 1;              // Единорог: ApplySpecialMagicNum = 1
     def.apply?.(s);
+    if (def.num === 107) P.setUnitSize(1 + (s.artFx[32] ?? 0) / 100); // Книга сказок: маг −25 % (UnitSizeRatio, эффект 32)
     const eff = ART_DATA.find((d) => d.num === def.num)!.eff;
     for (const [e, v] of eff) if (e === 51) this.deck.keys += v; // «Связка ключей»
     if (def.period && def.onTick) this.timers.set(id, def.num === 50 ? 0 : def.period * this.artCdMul());
@@ -408,9 +413,11 @@ export class ArtifactSet {
     // Экскалибур: аура (Авалон — ×1,5 и шире)
     if (this.nums.has(197)) {
       const av = this.synNums.has(5);
-      this.auraR = av ? 120 : 90; this.auraR2 = this.auraR * this.auraR; this.auraK = av ? 0.375 : 0.25;
-      if (!this.aura) this.aura = W.scene.add.image(W.player.x, W.player.y, 'ring').setDepth(DEPTH.zone).setAlpha(0.22).setTint(0xffe08a);
-      this.aura.setDisplaySize(this.auraR * 2, this.auraR * 2);
+      // StartInformation_B @0x11e0984: масштаб ореола 1.6 / 1.84 (Авалон), предел |dx|+|dy|+z врага 14.85 / 17.07;
+      // z мобов = 10.19 (spawn.md) → ромб |dx|+|dy| < 4.66 / 6.88 ед. Сила: 1 + 0.01·25 (Авалон ×1,5 — как задумано, см. BUGS_ORIG «Баг 4»)
+      this.auraR = (av ? 17.07 : 14.85) - 10.19; this.auraR2 = 1; this.auraK = av ? 0.375 : 0.25;
+      if (!this.aura) this.aura = W.scene.add.image(W.player.x, W.player.y, 'aura001').setDepth(DEPTH.zone).setTint(0xffe673).setAlpha(0.49);
+      const d = 5.12 * (av ? 1.84 : 1.6) * ORIG_U; this.aura.setDisplaySize(d, d);
     }
   }
 
@@ -438,8 +445,9 @@ export class ArtifactSet {
 
   private onSynergyGot(num: number) {
     const s = W.stats;
+    if (num === 6) W.book.oracleRetro();                                          // Оракл: уже изученные пассивки ×1,25
     if (num === 23) spawnChests(2, -6);                                      // Охотник за сокровищами
-    if (num === 26) W.player.r *= 0.91;                                           // Вондерлэнд: маг меньше
+    if (num === 26) W.player.setUnitSize(1 + (s.artFx[32] ?? 0) / 100);         // Вондерлэнд: маг −9 % (эффект 32)
     if (num === 31 && this.bondKey) s.addSpellDmg(this.bondKey, 1.2);             // Конфлюкс: Связь ×1,5
     if (num === 33) this.gilNext = W.kills + 2500;                                // Гильгамеш
     if (num === 40) this.potionCd = Math.max(0, this.potionCd - 20);              // Эликсир
@@ -515,10 +523,12 @@ export class ArtifactSet {
     let mul = 1;
     if (n.has(154)) { const fan = y.has(37); if (W.time - this.sBorn[i] > (fan ? 2.5 : 5)) mul += fan ? 0.3 : 0.15; } // Клеймо (Фанатик)
     if (n.has(196)) mul += 0.5 * (1 - e.hp / e.maxHp);                                            // Затмение
-    if (this.auraR2) { const dx = e.x - W.player.x, dy = e.y - W.player.y; if (dx * dx + dy * dy < this.auraR2) mul += this.auraK; } // Экскалибур
+    if (this.auraR2 && Math.abs(e.x - W.player.x) + Math.abs(e.y - W.player.y) < this.auraR * ORIG_U) amount *= 1 + this.auraK; // Экскалибур (Play_Excalibur: ромб, множитель)
     if (y.has(32) && W.zone.bossFight && !boss) mul += 0.15;                                      // Мясник
-    if (n.has(102) && this.sHydra[i] < 25) { this.sHydra[i]++; amount += e.hp * 0.01; }           // Гидра
-    if (y.has(38)) mul += 0.01 * this.sHydra[i];                                                  // Медуза (оценка)
+    // Unit_Damage @0x109a328: HydraAttackNum++ на каждом ударе, с 26-го Гидра не режет HP; Медуза: ×(1 + 0.01·HydraAttackNum),
+    // 0.01 = List_ApplySynergyVar[38] (=1) × 0.01 (StartInformation_B @0x11c6cb4), без потолка
+    if (n.has(102)) { if (this.sHydra[i] < 65535) this.sHydra[i]++; if (this.sHydra[i] <= 25) amount += e.hp * 0.01; } // Гидра
+    if (y.has(38)) amount *= 1 + 0.01 * this.sHydra[i];                                           // Медуза
     if (src === 'satellite') {
       if (n.has(147)) { mul += 0.005 * this.sSaw[i]; if (this.sSaw[i] < 100) this.sSaw[i]++; }   // Пильный диск
       if (n.has(113) && this.boomDepth === 0) {                                                  // Энергия ядра
@@ -631,6 +641,10 @@ export class ArtifactSet {
 
   update(dt: number) {
     const P = W.player, s = W.stats;
+    if (this.longinusQ.length) {
+      for (let i = 0; i < this.longinusQ.length; i++) this.longinusQ[i] -= dt;
+      while (this.longinusQ.length && this.longinusQ[0] <= 0) { this.longinusQ.shift(); longinusStrike(); }
+    }
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
       g.sp.update(dt);
@@ -748,7 +762,6 @@ export class ArtifactSet {
     if (has(166) && !syn(28)) this.add1('lifeOrbHeal', -(1 + s.lifeOrbHeal));      // Киборг: лечения сферой нет
     if (has(104)) { const x = 0.5 * manaRatio; if (x > 0 && x < 1) { s.addArmor(x); this.dynArmor = x; } } // Магический щит
     if (has(195)) { const half = s.xpGain / 2; this.add1('atkPct', half); if (!syn(27)) this.add1('xpGain', -half); } // Бездна
-    if (syn(41) && this.extraHp > 0) this.add1('regen', 0.01 * this.extraHp / s.maxHp);  // Хилинг-Фактор (оценка)
     // 3. перезарядка
     if (has(78)) this.add1('cdr', Math.floor(s.speed / 0.03 + 1e-6) * 0.01 * (1 - s.cdr)); // Акселератор
     // 4. крит

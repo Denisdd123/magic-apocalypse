@@ -14,7 +14,7 @@ const AIM = 16;
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 const CLOUD = seq('Incinerate1', 10), EX50 = seq('Explosion50', 14);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
-export const INCINERATE_LOAD: [string, string][] = [...CLOUD, ...EX50].map((k): [string, string] => [k, `vfx/incinerate/orig/${k}.png`]);
+export const INCINERATE_LOAD: [string, string][] = [...CLOUD, ...EX50].map((k): [string, string] => [k, `vfx/incinerate/orig/${k}.webp`]);
 
 /** вид облачка: стартовый цвет и сдвиг цвета за тик, множители урона/размера, масштаб (sx, sy) = S·k + plus */
 interface Kind { c: [number, number, number]; d: [number, number, number]; pw: number; sz: number; kx: number; ky: number; px: number; py: number; cy: number }

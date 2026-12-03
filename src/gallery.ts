@@ -123,7 +123,7 @@ function fireballChoice() {
   // «сейчас в игре» — заглушка из Fireball.ts (130×75 = кадр 520×300 / 4)
   fireballTextures(bootScene);
   const nowUrl = iconUrl('fb_ball');
-  const urlsOf = (k: string) => (k === 'now' ? [nowUrl] : [1, 2, 3].map((i) => `${v}${k}_0${i}.png`));
+  const urlsOf = (k: string) => (k === 'now' ? [nowUrl] : [1, 2, 3].map((i) => `${v}${k}_0${i}.webp`));
 
   for (const [k, name] of sets) {
     const t = document.createElement('div'); t.className = 'tile dark';
@@ -138,7 +138,7 @@ function fireballChoice() {
   // полёт по полу: ширина экрана телефона 390 px
   for (const [k, name] of sets) {
     const t = document.createElement('div'); t.className = 'tile';
-    t.style.cssText = 'padding:0;overflow:hidden;width:min(390px,100%);background:url(vfx/land31.png) 0 0/calc(291 / 466 * 100%) auto';
+    t.style.cssText = 'padding:0;overflow:hidden;width:min(390px,100%);background:url(vfx/land31.webp) 0 0/calc(291 / 466 * 100%) auto';
     // холст = ширина экрана в игре (8.2 ед. × 56.8 = 466 px мира), растянут на ширину плитки — пропорция как на телефоне
     const cv = document.createElement('canvas'); cv.width = 466; cv.height = 150; cv.style.cssText = 'display:block;width:100%';
     const ctx = cv.getContext('2d')!;
@@ -174,8 +174,8 @@ function build() {
   tile(g, [0, 1, 2, 3].map((f) => 'mirage_' + f), 'двойник (Шквал/Двойники)', 1, { fps: 3, tint: 0xc49bff, dark: true });
   g = section('mage-game', 'Маг — сейчас в игре', 'Кадры оригинала AUnit1Motion1..21 (128 px), 3 кадра по 0.1 с; влево — зеркально. Тень UnitAllyShadow01.');
   for (const [b, n] of [[1, 'стоит вниз'], [4, 'стоит вверх'], [7, 'вниз'], [10, 'вверх'], [13, 'диагональ вверх'], [16, 'диагональ вниз'], [19, 'вбок']] as const)
-    imgTile(g, [0, 1, 2].map((i) => `art/mage/AUnit1Motion${b + i}.png`), 'маг: ' + n, 128, 100);
-  imgTile(g, ['art/mage/UnitAllyShadow01.png'], 'тень', 60, 100);
+    imgTile(g, [0, 1, 2].map((i) => `art/mage/AUnit1Motion${b + i}.webp`), 'маг: ' + n, 128, 100);
+  imgTile(g, ['art/mage/UnitAllyShadow01.webp'], 'тень', 60, 100);
   // маг в игре 2.0: 4 позы (вверх-вниз / диагональ / вбок — влево зеркально), 3 кадра подола
   for (const [p, n] of [['idle', 'стоит'], ['vert', 'вверх/вниз'], ['diag', 'диагональ'], ['side', 'вбок']] as const) {
     tile(g, [0, 1, 2].map((f) => `mage_${p}_${f}`), 'поза: ' + n, 1, { fps: 9 });
@@ -196,16 +196,16 @@ function build() {
   }
 
   g = section('orbs-game', 'Опыт — сейчас в игре', 'Item1/2/3 — сферы маны, Item15 — сердце; холст × 0.8 (Obj_Item) × 0.568.');
-  for (const [n, name] of [[1, 'мана малая'], [2, 'мана средняя'], [3, 'мана большая'], [15, 'сердце']] as const) imgTile(g, [`art/orbs/Item${n}.png`], name, 100, 100);
+  for (const [n, name] of [[1, 'мана малая'], [2, 'мана средняя'], [3, 'мана большая'], [15, 'сердце']] as const) imgTile(g, [`art/orbs/Item${n}.webp`], name, 100, 100);
 
   g = section('pickups-game', 'Сундуки и руны — сейчас в игре', 'Item5/6/7 сундуки (появление — белый силуэт ItemEffect, 21 шаг по 0.035 с), руны Item31–34, проклятая Item18, Древо Item17, указатель ItemArrow + портрет ItemPos.');
   for (const [f, name, sz] of [['Item5', 'сундук: дерево', 100], ['Item6', 'сундук: камень', 100], ['Item7', 'сундук: светлый', 100], ['ItemEffect5', 'силуэт появления', 100],
     ['Item31', 'руна 31', 120], ['Item32', 'руна 32', 120], ['Item33', 'руна 33', 120], ['Item34', 'руна 34', 120], ['Item18', 'проклятая руна', 200], ['Item17', 'Мировое Древо', 200],
-    ['ItemArrow', 'указатель', 80], ['ItemPos5', 'портрет сундука', 80]] as const) imgTile(g, [`art/pickups/${f}.png`], name, sz, 100);
+    ['ItemArrow', 'указатель', 80], ['ItemPos5', 'портрет сундука', 80]] as const) imgTile(g, [`art/pickups/${f}.webp`], name, sz, 100);
 
   g = section('location-game', 'Локация — сейчас в игре', 'Земля зоны 1: Land1 / Land31 / Land32 (один тип на забег), виды A–D по клеткам, тайл 512 px = 291 px, шаг 284 px. Vision01 — виньетка (×6) и арена босса (×5).');
-  for (const t of [1, 31, 32]) for (const v of 'ABCD') imgTile(g, [`art/location/Land${t}Deco${v}.png`], `Land${t} ${v}`, 140, 100);
-  imgTile(g, ['art/location/Vision01.png'], 'Vision01', 200, 100);
+  for (const t of [1, 31, 32]) for (const v of 'ABCD') imgTile(g, [`art/location/Land${t}Deco${v}.webp`], `Land${t} ${v}`, 140, 100);
+  imgTile(g, ['art/location/Vision01.webp'], 'Vision01', 200, 100);
 
   g = section('items', 'Предметы на земле');
   tile(g, ['orb_s'], 'мана малая', 2); tile(g, ['orb_m'], 'мана средняя', 2); tile(g, ['orb_l'], 'мана большая', 2); tile(g, ['orb_life'], 'сфера жизни', 2);
@@ -221,14 +221,14 @@ function build() {
 
   g = section('fb-game', 'Огненный шар — сейчас в игре',
     'Шар «гладкий» (выбран), взрыв шара и Пандемониум — кадры оригинала (они уже гладкие). Тайминги из кода оригинала.');
-  const fo = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/fireball/orig/${pre}_${String(i + 1).padStart(2, '0')}.png`);
-  imgTile(g, [1, 2, 3].map((i) => `vfx/fireball/v3/smooth_0${i}.png`), 'шар', 155, 60);
+  const fo = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/fireball/orig/${pre}_${String(i + 1).padStart(2, '0')}.webp`);
+  imgTile(g, [1, 2, 3].map((i) => `vfx/fireball/v3/smooth_0${i}.webp`), 'шар', 155, 60);
   imgTile(g, fo('Explosion6', 9), 'взрыв шара, 9 × 0.06 с', 218, 60, 400);
   imgTile(g, fo('Bullet27', 3), 'Пандемониум: шар', 155, 60);
   imgTile(g, fo('Explosion27', 8), 'Пандемониум: взрыв, 8 кадров', 289, 35, 400);
   imgTile(g, fo('Bullet26', 3), 'Уравнение демона (сл. 6): шар, 3 × 0.06 с', 155, 60);
   imgTile(g, fo('Explosion26', 11), 'Уравнение демона: взрыв, 0.03 + 10 × 0.05 с', 218, 45, 400);
-  const fs = (pre: string, n: number) => fo(pre, n).map((u) => u.replace('.png', '_s.png'));
+  const fs = (pre: string, n: number) => fo(pre, n).map((u) => u.replace('.webp', '_s.webp'));
   imgTile(g, fs('Bullet52', 1), 'Газ: снаряд (сглажен)', 64, 60);
   imgTile(g, fs('BulletSmoke52', 3), 'Газ: дымок (сглажен)', 64, 50, 200);
   imgTile(g, fo('Explosion52', 14), 'Газ: облако (в игре зеленеет и растёт)', 200, 60, 400);
@@ -238,7 +238,7 @@ function build() {
 
   g = section('bolt-game', 'Магическая пуля — сейчас в игре',
     'Кадры оригинала (полный холст Unity), мелкие сглажены ×4. Тайминги из кода оригинала. Цвет в игре задаётся кодом (здесь белые).');
-  const bo = (pre: string, a: number, n: number, s = '') => Array.from({ length: n }, (_, i) => `vfx/bolt/orig/${pre}_${String(a + i).padStart(2, '0')}${s}.png`);
+  const bo = (pre: string, a: number, n: number, s = '') => Array.from({ length: n }, (_, i) => `vfx/bolt/orig/${pre}_${String(a + i).padStart(2, '0')}${s}.webp`);
   imgTile(g, bo('Bullet1', 1, 1, '_s'), 'пуля (сглажена)', 45, 60);
   imgTile(g, bo('Bullet1Hit', 1, 6), 'попадание, 6 × 0.06 с', 114, 60, 300);
   imgTile(g, bo('BulletSmoke1', 1, 3, '_s'), 'дымок, 3 × 0.05 с', 40, 50, 200);
@@ -256,36 +256,36 @@ function build() {
     'Кадры оригинала: духи 64 px сглажены ×4, снаряды и клинок как есть. A→B→C по 0.2 с, D — кадр выстрела.');
   const so = 'vfx/spirit/orig/';
   for (const [n, name] of [[1, 'база'], [2, 'Ракета'], [8, 'Клинок'], [3, 'Фамильяр']] as const)
-    imgTile(g, ['A', 'B', 'C', 'D'].map((l) => `${so}UnitSpirit${n}Motion${l}_s.png`), `дух: ${name}`, 70, 200);
-  imgTile(g, [`${so}Incinerate5_00.png`], 'снаряд (база, Ракета ×1.35)', 114, 60);
-  imgTile(g, [1, 2, 3, 4].map((i) => `${so}BulletSmoke19_0${i}.png`), 'дымок снаряда', 60, 50, 200);
-  imgTile(g, [`${so}Incinerate10_00.png`], 'Фамильяр / Сверхновая: снаряд', 114, 60);
-  imgTile(g, Array.from({ length: 8 }, (_, i) => `${so}Incinerate18_0${i + 1}.png`), 'Клинок, 8 кадров ≈0.03 с', 281, 35, 300);
-  imgTile(g, Array.from({ length: 10 }, (_, i) => `vfx/bolt/orig/Incinerate20_${String(i + 1).padStart(2, '0')}.png`), 'Магическое копьё (сл. 43), 10 × 0.042 с', 300, 42, 400);
-  imgTile(g, Array.from({ length: 9 }, (_, i) => `${so}Explosion107_0${i + 1}.png`), 'Сверхновая (сл. 53): вспышка старта, 9 кадров за 0.63 с', 300, 70, 300);
+    imgTile(g, ['A', 'B', 'C', 'D'].map((l) => `${so}UnitSpirit${n}Motion${l}_s.webp`), `дух: ${name}`, 70, 200);
+  imgTile(g, [`${so}Incinerate5_00.webp`], 'снаряд (база, Ракета ×1.35)', 114, 60);
+  imgTile(g, [1, 2, 3, 4].map((i) => `${so}BulletSmoke19_0${i}.webp`), 'дымок снаряда', 60, 50, 200);
+  imgTile(g, [`${so}Incinerate10_00.webp`], 'Фамильяр / Сверхновая: снаряд', 114, 60);
+  imgTile(g, Array.from({ length: 8 }, (_, i) => `${so}Incinerate18_0${i + 1}.webp`), 'Клинок, 8 кадров ≈0.03 с', 281, 35, 300);
+  imgTile(g, Array.from({ length: 10 }, (_, i) => `vfx/bolt/orig/Incinerate20_${String(i + 1).padStart(2, '0')}.webp`), 'Магическое копьё (сл. 43), 10 × 0.042 с', 300, 42, 400);
+  imgTile(g, Array.from({ length: 9 }, (_, i) => `${so}Explosion107_0${i + 1}.webp`), 'Сверхновая (сл. 53): вспышка старта, 9 кадров за 0.63 с', 300, 70, 300);
 
   g = section('mcircle-game', 'Магический круг — сейчас в игре',
     'Кольца оригинала (холст 520 px): A и B меняют кадр каждые 0.08 с и вращаются в разные стороны; цвет свойства задаётся кодом.');
-  const mo = (n: number) => `vfx/mcircle/orig/MagicCircle${n}.png`;
+  const mo = (n: number) => `vfx/mcircle/orig/MagicCircle${n}.webp`;
   imgTile(g, [mo(1), mo(2)], 'кольцо A (≈68 px радиус)', 136, 80);
   imgTile(g, [mo(4), mo(5)], 'кольцо B (≈94 px радиус)', 188, 80);
   imgTile(g, [mo(7), mo(8)], 'слияние 27: кольца A/B', 194, 80);
 
   g = section('shield-game', 'Щит — сейчас в игре',
     'Набор кадров = текущее число зарядов (1–5), 4 кадра по 0.3 с. Поле разрушения и Квантовый взрыв — кадры оригинала (в игре Квантовый перекрашивается белый → оранжевый).');
-  const sho = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/shield/orig/${pre}_${String(i + 1).padStart(2, '0')}.png`);
+  const sho = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/shield/orig/${pre}_${String(i + 1).padStart(2, '0')}.webp`);
   for (let n = 1; n <= 5; n++) imgTile(g, sho(`Shield${n}`, 4), `щит: ${n} заряд(а)`, 73, 300);
   imgTile(g, sho('Explosion53', 9), 'Поле разрушения (409), ≈0.84 с', 230, 60, 300);
   imgTile(g, sho('Explosion83', 12), 'Квантовый взрыв (сл. 18)', 260, 60, 400);
 
   g = section('sat-game', 'Спутник — сейчас в игре',
     'Кадры оригинала A→B→C; вид зависит от свойства. 64 px сглажены ×4.');
-  const sa = (n: number, s = '') => ['A', 'B', 'C'].map((l) => `vfx/satellite/orig/UnitSpirit${n}Motion${l}${s}.png`);
+  const sa = (n: number, s = '') => ['A', 'B', 'C'].map((l) => `vfx/satellite/orig/UnitSpirit${n}Motion${l}${s}.webp`);
   imgTile(g, sa(4, '_s'), 'база, 3 × 0.1 с', 60, 100);
   imgTile(g, sa(6, '_s'), 'Блуждающие огоньки (390)', 60, 100);
   imgTile(g, sa(7), 'Термоядерная реакция (391), 3 × 0.08 с', 200, 80);
   imgTile(g, sa(18), 'Соул Блейд (сл. 62)', 100, 100);
-  imgTile(g, ['vfx/satellite/orig/Afterimage_Spirit18.png'], 'Соул Блейд: след (гаснет за 0.12 с)', 100, 100);
+  imgTile(g, ['vfx/satellite/orig/Afterimage_Spirit18.webp'], 'Соул Блейд: след (гаснет за 0.12 с)', 100, 100);
   imgTile(g, sa(10), 'Гиперион (сл. 32): солнце 1, B→C→A × 0.08 с', 200, 80);
   imgTile(g, sa(11), 'Гиперион (сл. 32): солнце 2', 200, 80);
   imgTile(g, sa(14), 'Магнитное поле (сл. 45), масштаб 0.25', 100, 100);
@@ -293,19 +293,19 @@ function build() {
 
   g = section('cloak-game', 'Маскировка — сейчас в игре',
     'Маг и щит полупрозрачные (α 0.3), бледная подложка экрана. При выходе — взрыв 18; у Телепорта (сл. 40) — взрыв 96, голубой.');
-  const co = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/cloak/orig/${pre}_${String(i + 1).padStart(2, '0')}.png`);
+  const co = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/cloak/orig/${pre}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, co('Explosion18', 8), 'взрыв выхода, 8 × 0.06 с', 230, 60, 400);
   imgTile(g, co('Explosion96', 11), 'Телепорт (сл. 40), 11 × 0.035 с', 200, 35, 400);
 
   g = section('incin-game', 'Испепеление — сейчас в игре',
     'Облачко: 10 кадров (6 × 0.05 с, 4 × 0.03 с), растёт ×1.115 за тик и краснеет. Пироман (489): язык пламени, кадры 50 (выгружено 14 из 15).');
-  const ic = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/incinerate/orig/${pre}_${String(i + 1).padStart(2, '0')}.png`);
+  const ic = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/incinerate/orig/${pre}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, ic('Incinerate1', 10), 'облачко пламени (база, 488, 490)', 160, 50, 300);
   imgTile(g, ic('Explosion50', 14), 'язык пламени (489 Пироман), 30/30/60 мс', 200, 60, 300);
 
   g = section('ray-game', 'Магический луч — сейчас в игре',
     'Старт 36_03 на 0.06 с, дальше 13_03/13_04 через 0.06 с; кружок у мага 13_01/02. Цвет: база фиолет → светлее, 515 золотой, 516 красный → оранжевый. 517: кадры 14, мерцание 0.125 с.');
-  const ry = (n: string[]) => n.map((x) => `vfx/ray/orig/Incinerate${x}.png`);
+  const ry = (n: string[]) => n.map((x) => `vfx/ray/orig/Incinerate${x}.webp`);
   imgTile(g, ry(['36_03', '13_03', '13_04', '13_03', '13_04']), 'луч (база/515/516)', 300, 60);
   imgTile(g, ry(['13_01', '13_02']), 'кружок у мага', 60, 60);
   imgTile(g, ry(['14_04', '14_05', '14_06']), '517 Электромагнитное: луч', 300, 95);
@@ -313,13 +313,13 @@ function build() {
 
   g = section('flash-game', 'Вспышка — сейчас в игре',
     'Стоит на месте, по кадрам 1–7 бежит хитбокс. База/542: кадры 12, 10 × 0.055 с. 543 Рагнарок: кадры 20, тёплый. 544 Когти: кадры 12, 0.04 с, красный, случайный угол.');
-  const fl = (n: number) => Array.from({ length: 10 }, (_, i) => `vfx/flash/orig/Incinerate${n}_${String(i + 1).padStart(2, '0')}.png`);
+  const fl = (n: number) => Array.from({ length: 10 }, (_, i) => `vfx/flash/orig/Incinerate${n}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, fl(12), 'база и 542 Уничтожение', 320, 55, 300);
   imgTile(g, fl(20), '543 Рагнарок', 320, 55, 300);
 
   g = section('ebolt-game', 'Энергопуля — сейчас в игре',
     'Сгусток летит и тормозит, кадры 01→02→03 по 0.06 с. 497 Возврат: свой цвет. 498 Искра: 4 кадра с миганием. 499 Вспышка: свой сгусток + взрыв 33, 9 × 0.06 с.');
-  const eb = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/ebolt/orig/${n}_${String(i + 1).padStart(2, '0')}.png`);
+  const eb = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/ebolt/orig/${n}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, eb('Incinerate2', 3), 'база', 84, 60);
   imgTile(g, eb('Incinerate17', 3), '497 Возврат', 84, 60);
   imgTile(g, eb('Incinerate7', 4), '498 Искра', 140, 150);
@@ -328,7 +328,7 @@ function build() {
 
   g = section('eshock-game', 'Электрический удар — сейчас в игре',
     'Молния из мага, не летит: кадры 01→05 растут, 06→10 рассыпаются, ≈0.57 с. 470 Цепная — те же кадры. 471 — короткая летящая молния + взрыв 124. 472 Сверхпроводимость — двойная, голубая.');
-  const es = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/eshock/orig/${n}_${String(i + 1).padStart(2, '0')}.png`);
+  const es = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/eshock/orig/${n}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, es('Incinerate11', 10), 'база и 470 Цепная', 385, 50, 300);
   imgTile(g, es('Incinerate45', 9), '471 Высокая производительность', 190, 45, 300);
   imgTile(g, es('Explosion124', 6), '471: взрыв, 0.03 + 5 × 0.045 с', 260, 45, 300);
@@ -336,8 +336,8 @@ function build() {
 
   g = section('thunder-game', 'Молния — сейчас в игре',
     'Разряд с неба гаснет за 0.27 с, кольцо удара 8 × 0.06 с со случайным поворотом. 416 Гром — разряды B0–B2 и кольцо 38. 417 — бирюзовое кольцо 7. 418 Суд — разряды D0–D5 и кольцо 58.');
-  const th = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/thunder/orig/${n}_${String(i + 1).padStart(2, '0')}.png`);
-  const thb = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/thunder/orig/${n}${i}.png`);
+  const th = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/thunder/orig/${n}_${String(i + 1).padStart(2, '0')}.webp`);
+  const thb = (n: string, c: number) => Array.from({ length: c }, (_, i) => `vfx/thunder/orig/${n}${i}.webp`);
   imgTile(g, thb('ThunderA', 1), 'разряд базы', 160, 270, 200);
   imgTile(g, th('Explosion7', 8), 'кольцо удара, 8 × 0.06 с', 204, 60, 300);
   imgTile(g, thb('ThunderB', 3), '416 Гром: разряды', 160, 120);
@@ -347,7 +347,7 @@ function build() {
 
   g = section('meteor-game', 'Метеор — сейчас в игре',
     'Камень падает по диагонали (кадры A1–A3 по 0.04 с), взрыв 10 × 0.06 с: белая вспышка → тёмный дым; тёмный след гаснет 0.6 с. 443 — лавовый кратер. 445 Астероид — камень C. Слияние 35 — камень E почти вертикально.');
-  const mt = (n: string[]) => n.map((x) => `vfx/meteor/orig/${x}.png`);
+  const mt = (n: string[]) => n.map((x) => `vfx/meteor/orig/${x}.webp`);
   const rng = (p: string, c: number, pad = false) => Array.from({ length: c }, (_, i) => p + (pad ? String(i + 1).padStart(2, '0') : String(i + 1)));
   imgTile(g, mt(rng('MeteorA', 3)), 'камень базы', 200, 40);
   imgTile(g, mt(rng('Explosion9_', 10, true)), 'взрыв, 10 × 0.06 с', 237, 60, 300);
@@ -359,7 +359,7 @@ function build() {
 
   g = section('frostnova-game', 'Ледяные иглы — сейчас в игре',
     'Голубые иглы кольцом из точки, урон в первые 0.06 с, кадры по 0.06 с. 398 Абсолютный ноль, 399 Ледниковый период (3 удара), 400 Землетрясение — свои кадры.');
-  const fn = (n: number, c: number) => Array.from({ length: c }, (_, i) => `vfx/frostnova/orig/Explosion${n}_${String(i + 1).padStart(2, '0')}.png`);
+  const fn = (n: number, c: number) => Array.from({ length: c }, (_, i) => `vfx/frostnova/orig/Explosion${n}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, fn(12, 8), 'база', 280, 60, 300);
   imgTile(g, fn(30, 7), '398 Абсолютный ноль', 280, 60, 300);
   imgTile(g, fn(35, 8), '399 Ледниковый период', 280, 60, 300);
@@ -367,7 +367,7 @@ function build() {
 
   g = section('blizzard-game', 'Метель — сейчас в игре',
     'Сосулька падает под углом (кадры по 0.04 с), удар 7 × 0.06 с. 507 Падающая звезда — своя игла и удар 34 (2-й кадр пустой). 508 Пожар — три огненных взрыва 50 подряд.');
-  const bz = (n: string, c: number, pad = true, dir = 'blizzard') => Array.from({ length: c }, (_, i) => `vfx/${dir}/orig/${n}${pad ? String(i + 1).padStart(2, '0') : i + 1}.png`);
+  const bz = (n: string, c: number, pad = true, dir = 'blizzard') => Array.from({ length: c }, (_, i) => `vfx/${dir}/orig/${n}${pad ? String(i + 1).padStart(2, '0') : i + 1}.webp`);
   imgTile(g, bz('BlizzardA', 3, false), 'сосулька', 160, 40);
   imgTile(g, bz('Explosion17_', 7), 'удар, 7 × 0.06 с', 200, 60, 300);
   imgTile(g, bz('BlizzardB', 3, false), '507 Падающая звезда', 160, 40);
@@ -381,18 +381,18 @@ function build() {
 
   g = section('lava-game', 'Лавовое поле — сейчас в игре',
     'Огненная лужа: кадры A→B→C по 0.15 с, проявляется 0.66 с, урон раз в 0.45 с, гаснет 0.66 с. В игре ≈247 px при размере 1.');
-  imgTile(g, ['A', 'B', 'C'].map((c) => `vfx/lava/orig/MeteorLand4${c}.png`), 'лужа', 247, 150);
+  imgTile(g, ['A', 'B', 'C'].map((c) => `vfx/lava/orig/MeteorLand4${c}.webp`), 'лужа', 247, 150);
 
   g = section('ezone-game', 'Электрозона — сейчас в игре',
     'Кольцо молний вокруг мага, кадры A/B/C по 0.09 с (дрожит). 426 ЭМИ — бирюзовое. 427 Огненная аура — огненное кольцо 14 × 0.05 с. Слияние 37 Эффект Мейснера — свои кадры.');
-  const ez = (n: string[]) => n.map((x) => `vfx/ezone/orig/${x}.png`);
+  const ez = (n: string[]) => n.map((x) => `vfx/ezone/orig/${x}.webp`);
   imgTile(g, ez(['ElectricZone1A', 'ElectricZone1B', 'ElectricZone1C']), 'база и 426', 245, 90);
   imgTile(g, ez(Array.from({ length: 14 }, (_, i) => `FireRing${i + 1}`)), '427 Огненная аура', 245, 50, 300);
   imgTile(g, ez(['ElectricZone3A', 'ElectricZone3B', 'ElectricZone3C']), 'слияние 37 Эффект Мейснера', 245, 90);
 
   g = section('cyclone-game', 'Вихрь — сейчас в игре',
     'Вихрь виляет и растёт, кадры по 0.033 с. 462 Электрическая сфера — шар пульсирует и пускает 2 молнии. 463 Космические пустоты — тёмная воронка. Слияние 50 Чёрная дыра — свои 3 кадра.');
-  const cy = (n: string[]) => n.map((x) => `vfx/cyclone/orig/${x}.png`);
+  const cy = (n: string[]) => n.map((x) => `vfx/cyclone/orig/${x}.webp`);
   imgTile(g, cy(['TornadoA1', 'TornadoA2', 'TornadoA3', 'TornadoA4']), 'база', 100, 33);
   imgTile(g, cy(['TornadoC1', 'TornadoC2', 'TornadoC3', 'TornadoC4']), '462 Электрическая сфера', 140, 210);
   imgTile(g, cy(Array.from({ length: 8 }, (_, i) => `Incinerate15_0${i + 1}`)), '462: молния, ≈0.42 с', 130, 50, 300);
@@ -406,15 +406,15 @@ function build() {
 
   g = section('tsunami-game', 'Цунами — сейчас в игре',
     'Волна идёт вдоль движения, кадры 01-02-03-02 по 0.07–0.09 с. 434 Полюс — ледяная волна. 436 Великое извержение — свои кадры. 435 — те же, что база.');
-  const ts = (n: number) => [1, 2, 3, 2].map((i) => `vfx/tsunami/orig/Incinerate${n}_0${i}.png`);
+  const ts = (n: number) => [1, 2, 3, 2].map((i) => `vfx/tsunami/orig/Incinerate${n}_0${i}.webp`);
   imgTile(g, ts(4), 'база и 435', 370, 80);
   imgTile(g, ts(9), '434 Полюс', 370, 80);
   imgTile(g, ts(8), '436 Великое извержение', 370, 80);
 
   g = section('armageddon-game', 'Армагеддон — сейчас в игре',
     'Звезда падает и сжимается в точку (9 × 0.03 с), белая вспышка экрана, трещины на земле гаснут.');
-  imgTile(g, Array.from({ length: 9 }, (_, i) => `vfx/armageddon/orig/Armageddon${i + 1}.png`), 'звезда', 60, 30, 500);
-  imgTile(g, ['vfx/armageddon/orig/ArmageddonLandA.png'], 'трещины', 260, 1000);
+  imgTile(g, Array.from({ length: 9 }, (_, i) => `vfx/armageddon/orig/Armageddon${i + 1}.webp`), 'звезда', 60, 30, 500);
+  imgTile(g, ['vfx/armageddon/orig/ArmageddonLandA.webp'], 'трещины', 260, 1000);
 
   // Аудит картинок комбинаций (docs/orig/NEXT.md, шаг 0)
   const ca = section('combo-audit', 'Комбинации — какие картинки сейчас', 'Красные — рисуются заглушкой (кодом). Серые — кадры оригинала есть, но ещё не сверены с видео/кодом.');
@@ -431,7 +431,7 @@ function build() {
   g = section('vfx', 'Огненный шар (старая проба)',
     'Шар нарисован слоями по меркам оригинала: красная кайма → золото → бледный → крем, языки-капсулы назад (research/vfx/fireball/ball_draw.py), 6 кадров по 0.06 с. ' +
     'Взрыв — из редактора Effekseer, 9 кадров по 0.06 с; «плавно» — 18 кадров. Размер «в игре»: шар 148×77, взрыв 218 px.');
-  const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/fireball/${pre}_${String(i + 1).padStart(2, '0')}.png`);
+  const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `vfx/fireball/${pre}_${String(i + 1).padStart(2, '0')}.webp`);
   imgTile(g, seq('ball2', 6), 'шар крупно', 328, 60);
   imgTile(g, seq('ball2', 6), 'шар в игре', 93, 60);   // кадр 328 px = часть спрайта 520 px, в игре ×0.285
   imgTile(g, seq('hit', 9), 'взрыв, 9 кадров', 256, 60, 400);

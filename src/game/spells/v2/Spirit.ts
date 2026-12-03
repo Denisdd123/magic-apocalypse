@@ -66,13 +66,13 @@ const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 
 /** список загрузки для GameScene.preload: [ключ, путь] */
 export const SPIRIT_LOAD: [string, string][] = [
-  ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.png`])),
-  ['sp_inc5', `${D}Incinerate5_00.png`],
-  ['sp_inc10', `${D}Incinerate10_00.png`],
-  ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.png`]),
-  ...seq('Incinerate18', 8).map((k, i): [string, string] => [BLADE[i], `${D}${k}.png`]),
-  ...seq('Incinerate20', 10).map((k, i): [string, string] => [SPEAR[i], `vfx/bolt/orig/${k}.png`]),
-  ...([19, 31, 43] as const).flatMap((n) => seq(`BulletSmoke${n}`, 4).map((k, i): [string, string] => [`sp_smoke${n}_0${i + 1}`, `${D}${k}.png`])),
+  ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
+  ['sp_inc5', `${D}Incinerate5_00.webp`],
+  ['sp_inc10', `${D}Incinerate10_00.webp`],
+  ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.webp`]),
+  ...seq('Incinerate18', 8).map((k, i): [string, string] => [BLADE[i], `${D}${k}.webp`]),
+  ...seq('Incinerate20', 10).map((k, i): [string, string] => [SPEAR[i], `vfx/bolt/orig/${k}.webp`]),
+  ...([19, 31, 43] as const).flatMap((n) => seq(`BulletSmoke${n}`, 4).map((k, i): [string, string] => [`sp_smoke${n}_0${i + 1}`, `${D}${k}.webp`])),
 ];
 
 interface Unit { img: Phaser.GameObjects.Image; ox: number; oy: number; shotT: number }

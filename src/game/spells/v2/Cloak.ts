@@ -16,7 +16,7 @@ const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${p
 const EX18 = seq('Explosion18', 8), EX96 = seq('Explosion96', 11);
 const GROUND = 'GhostEffectGround', FLASH = 'UI_WhiteGround';
 export const CLOAK_LOAD: [string, string][] = [
-  ...[...EX18, ...EX96, GROUND, FLASH].map((k): [string, string] => [k, `${O}${k}.png`]),
+  ...[...EX18, ...EX96, GROUND, FLASH].map((k): [string, string] => [k, `${O}${k}.webp`]),
 ];
 
 /**

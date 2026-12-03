@@ -22,10 +22,10 @@ const NEEDLE_C = ['bz_BlizzardC1', 'bz_BlizzardC2', 'bz_BlizzardC3'], NEEDLE_D =
 const EX29F = seq('bz_Explosion29', 11), EX81F = seq('bz_Explosion81', 11), EX105F = seq('bz_Explosion105', 11);
 /** список загрузки (GameScene.preload): [ключ, путь от public]; Explosion50 — общие файлы с Испепелением */
 export const BLIZZARD_LOAD: [string, string][] = [
-  ...[...NEEDLE, ...STAR].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.png`]),
-  ...[...EX17F, ...EX34F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.png`]),
-  ...[...NEEDLE_C, ...NEEDLE_D, ...EX29F, ...EX81F, ...EX105F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.png`]),
-  ...EX50F.map((k): [string, string] => [k, `vfx/incinerate/orig/${k.slice(3)}.png`]),
+  ...[...NEEDLE, ...STAR].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.webp`]),
+  ...[...EX17F, ...EX34F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.webp`]),
+  ...[...NEEDLE_C, ...NEEDLE_D, ...EX29F, ...EX81F, ...EX105F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.webp`]),
+  ...EX50F.map((k): [string, string] => [k, `vfx/incinerate/orig/${k.slice(3)}.webp`]),
 ];
 /** кадр сосульки меняется каждые 0.04 с (BlizzardA/B_AnimationA) */
 const NEEDLE_DT = 0.04;
@@ -160,7 +160,8 @@ class Blizzard extends DataSpell {
         // 105 (0x1193f58): scale (картинка и коллайдер 3.5) Area·r·0.35 + 0.25, кадры 11 × 0.045 (+ пустой 12-й)
         const ex: Ex = { base: r * 0.35, plus: 0.25, coll: 3.5, frames: EX105F, vb: r * 0.35, vp: 0.25, anim: { f0: 0.045, f: 0.045, last: 0.09 } };
         // BlizzardD: старт 17.5 ед., 50 тиков × 0.35 ед. (1.5 с); кадры D1..3 по 0.06 с, scale 1; удар — окно 6 кадров × 0.045 с
-        this.fall(x, y, rnd(70, 75) * DEG, 17.5, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, this.dmg, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
+        const d = this.dmg; // урон фиксируется при Bullet_Create (иначе берёт множитель «5-го каста» следующего цикла)
+        this.fall(x, y, rnd(70, 75) * DEG, 17.5, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, d, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
         yield this.pSpeed * this.fifth();
       }
     }
@@ -189,19 +190,22 @@ class Blizzard extends DataSpell {
   /** ID 17: маг + (±2.72, ±3.45) ед., угол Random(−70°, −75°), 29 × 0.65 ед. */
   private shard() {
     const x = W.player.x + rnd(-2.72, 2.72) * U, y = W.player.y - rnd(-3.45, 3.45) * U;
-    this.fall(x, y, rnd(70, 75) * DEG, 20, 0.65, 29, NEEDLE[0], 1, 0, () => this.explode(x, y, this.dmg, EX17, true), NEEDLE);
+    const d = this.dmg; // урон фиксируется при Bullet_Create (иначе берёт множитель «5-го каста» следующего цикла)
+    this.fall(x, y, rnd(70, 75) * DEG, 20, 0.65, 29, NEEDLE[0], 1, 0, () => this.explode(x, y, d, EX17, true), NEEDLE);
   }
 
   /** 507 (ID 34): scale 1.5, 37 × 0.5 ед. (1.11 с) */
   private star() {
     const x = W.player.x + rnd(-2.72, 2.72) * U, y = W.player.y - rnd(-3.45, 3.45) * U;
-    this.fall(x, y, rnd(70, 75) * DEG, 20, 0.5, 37, STAR[0], 1.5, 0, () => this.explode(x, y, this.dmg, EX34, true), STAR);
+    const d = this.dmg; // урон фиксируется при Bullet_Create (иначе берёт множитель «5-го каста» следующего цикла)
+    this.fall(x, y, rnd(70, 75) * DEG, 20, 0.5, 37, STAR[0], 1.5, 0, () => this.explode(x, y, d, EX34, true), STAR);
   }
 
   /** 15 (ID 81): маг + (±3.5, ±5.5) ед., сосулька C (кадры C1..3 по 0.04 с) под −72…−78°, 33 × 0.55 ед., scale 2 */
   private winter() {
     const x = W.player.x + rnd(-3.5, 3.5) * U, y = W.player.y - rnd(-5.5, 5.5) * U;
-    this.fall(x, y, rnd(72, 78) * DEG, 20, 0.55, 33, NEEDLE_C[0], 2, 0, () => this.explode(x, y, this.dmg, EX81, true, WIN81), NEEDLE_C, 0.04);
+    const d = this.dmg; // урон фиксируется при Bullet_Create (иначе берёт множитель «5-го каста» следующего цикла)
+    this.fall(x, y, rnd(72, 78) * DEG, 20, 0.55, 33, NEEDLE_C[0], 2, 0, () => this.explode(x, y, d, EX81, true, WIN81), NEEDLE_C, 0.04);
   }
 
   // ———— взрывы ————

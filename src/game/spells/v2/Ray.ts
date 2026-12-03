@@ -16,7 +16,7 @@ const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
 const R = (n: string) => 'ry_' + n;
 const FILES = ['Incinerate13_01', 'Incinerate13_02', 'Incinerate13_03', 'Incinerate13_04', 'Incinerate36_03',
   'Incinerate14_01', 'Incinerate14_02', 'Incinerate14_03', 'Incinerate14_04', 'Incinerate14_05', 'Incinerate14_06'];
-export const RAY_LOAD: [string, string][] = FILES.map((f) => [R(f), `vfx/ray/orig/${f}.png`]);
+export const RAY_LOAD: [string, string][] = FILES.map((f) => [R(f), `vfx/ray/orig/${f}.webp`]);
 /** ширина холста луча, px */
 const BEAM_W: Record<string, number> = { Incinerate36_03: 950 };
 /** луч Apply_ArcaneRay стоит в локальной (4.95, 0) от точки мага, кружок — в (0.35, 0) */

@@ -24,7 +24,7 @@ const EX21 = seq('Explosion21', 9), EX79 = seq('Explosion79', 10), EX82 = seq('E
 export const THUNDER_LOAD: [string, string][] = [
   A0, ...B_BOLT, ...D_BOLT, ...EX7, ...EX38, ...EX58,
   ...E_BOLT, ...F_BOLT, ...G_BOLT, ...H_BOLT, ...EX21, ...EX79, ...EX82, ...EX106,
-].map((k): [string, string] => [k, `${O}${k}.png`]);
+].map((k): [string, string] => [k, `${O}${k}.webp`]);
 /** Explosion79_Animation: сторона коллайдера по кадрам (0.05 с), на 8-м кадре коллайдер выключен */
 const C79 = [2.0, 2.8, 3.2, 3.5, 3.5, 3.5, 4.0];
 

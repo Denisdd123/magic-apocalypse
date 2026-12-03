@@ -23,11 +23,11 @@ const HEX: [number, number, number][] = [[-1.6035, 1.601, 0], [0.5863, 2.1908, 6
 const D = 'vfx/ezone/orig/';
 /** ключи → пути (от public) для GameScene.preload */
 export const EZONE_LOAD: [string, string][] = [
-  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone[i], `${D}ElectricZone1${l}.png`]),
-  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone3[i], `${D}ElectricZone3${l}.png`]),
-  ...FIRE.map((k, i): [string, string] => [k, `${D}FireRing${i + 1}.png`]),
-  ...INC.map((k): [string, string] => [k, `${D}${k}.png`]),
-  ...RING.map((k): [string, string] => [k, `${D}${k}.png`]),
+  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone[i], `${D}ElectricZone1${l}.webp`]),
+  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone3[i], `${D}ElectricZone3${l}.webp`]),
+  ...FIRE.map((k, i): [string, string] => [k, `${D}FireRing${i + 1}.webp`]),
+  ...INC.map((k): [string, string] => [k, `${D}${k}.webp`]),
+  ...RING.map((k): [string, string] => [k, `${D}${k}.webp`]),
 ];
 
 /** Ширина «спицы» слияния 20 (Unity: Add01 — тег 2; Add02, Add03 — теги 3, 4, scale 0.6) */

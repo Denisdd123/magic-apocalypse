@@ -18,7 +18,7 @@ const GROUND = [0.02, 0.03, 0.04, 0.05, 0.04, 0.03, 0.02];
 const seq = (pre: string) => Array.from({ length: 10 }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 const F12 = seq('Incinerate12'), F20 = seq('Incinerate20');
 /** список загрузки (ключ, путь от public) — подключает GameScene.preload */
-export const FLASH_LOAD: [string, string][] = [...F12, ...F20].map((k): [string, string] => [k, `vfx/flash/orig/${k}.png`]);
+export const FLASH_LOAD: [string, string][] = [...F12, ...F20].map((k): [string, string] => [k, `vfx/flash/orig/${k}.webp`]);
 /** набор кадров по режиму (слияния в бете выключены: 7/44 — набор 20 по таблице §12.1, 49/59 — пока 12 вместо 34/37) */
 const framesOf = (m: Mode) => (m === 'rag' || m === 'c7' || m === 'c44' ? F20 : F12);
 function textures() {

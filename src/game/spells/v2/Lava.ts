@@ -7,9 +7,9 @@ import { DataSpell, defFromData } from '../DataSpell';
 import { Co, PX, U, TICK } from './_orig';
 /** кадры лужи MeteorLand4A/B/C (полный холст 512 px, PPU 100); грузятся в GameScene.preload */
 export const LAVA_LOAD: [string, string][] = [
-  ['lv_a', 'vfx/lava/orig/MeteorLand4A.png'],
-  ['lv_b', 'vfx/lava/orig/MeteorLand4B.png'],
-  ['lv_c', 'vfx/lava/orig/MeteorLand4C.png'],
+  ['lv_a', 'vfx/lava/orig/MeteorLand4A.webp'],
+  ['lv_b', 'vfx/lava/orig/MeteorLand4B.webp'],
+  ['lv_c', 'vfx/lava/orig/MeteorLand4C.webp'],
 ];
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);

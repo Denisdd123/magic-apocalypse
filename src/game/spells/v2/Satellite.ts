@@ -13,9 +13,9 @@ const LEARN_BONUS: Mod = { stat: 'dmg', op: 'pct', v: 20, text: 'Урон спу
 const D = 'vfx/satellite/orig/';
 const SAT_FR = (n: number) => ['A', 'B', 'C'].map((l) => `sat_${n}${l}`);
 export const SATELLITE_LOAD: [string, string][] = [
-  ...([4, 6] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.png`])),
-  ...([5, 7, 10, 11, 14, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.png`])),
-  ['sat_ai18', `${D}Afterimage_Spirit18.png`],
+  ...([4, 6] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
+  ...([5, 7, 10, 11, 14, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.webp`])),
+  ['sat_ai18', `${D}Afterimage_Spirit18.webp`],
 ];
 /** вид по ApplyID: кадры, шаг Satellite_AniDelay (с), во сколько раз текстура крупнее холста оригинала */
 interface Look { fr: string[]; dt: number; k: number }

@@ -17,7 +17,7 @@ const I11 = seq('Incinerate11', 10), I45 = seq('Incinerate45', 9), EX124 = seq('
 /** слияния: Incinerate28 800×160 (22, ID 85), Incinerate32 700×128 (47, ID 101) */
 const I28 = seq('Incinerate28', 11), I32 = seq('Incinerate32', 11);
 const DIR = 'vfx/eshock/orig/';
-export const ESHOCK_LOAD: [string, string][] = [...I11, ...I45, ...EX124, ...I16, ...I28, ...I32].map((k): [string, string] => [k, `${DIR}${k}.png`]);
+export const ESHOCK_LOAD: [string, string][] = [...I11, ...I45, ...EX124, ...I16, ...I28, ...I32].map((k): [string, string] => [k, `${DIR}${k}.webp`]);
 /** ElectricB: кадр Incinerate16 на шаг (−1 = Sprite_Trans) */
 const FRAMES_B = [0, 1, -1, 2, 3, -1, 4, 5, -1, 6, 7, 8, 9, 10];
 

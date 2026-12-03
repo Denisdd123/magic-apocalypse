@@ -18,13 +18,13 @@ const PXI = ORIG_U / 100 * 0.8;
 
 /** Кадры оригинала sprite_ui: Item5/6/7 (сундуки) + ItemEffect5/6/7 (белый силуэт), Item17/18/31–34, ItemArrow, ItemPos5/6/7/18 */
 export const PICKUPS_LOAD: [string, string][] = [
-  ...[5, 6, 7].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`], ['pkPos' + n, `art/pickups/ItemPos${n}_s.png`]]),
-  ...[31, 32, 33, 34].map((n): [string, string] => ['pkRune' + n, `art/pickups/Item${n}.png`]),
-  ['pkTree', 'art/pickups/Item17.png'], ['pkCurse', 'art/pickups/Item18.png'], ['pkPos18', 'art/pickups/ItemPos18_s.png'],
+  ...[5, 6, 7].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.webp`], ['pkFx' + n, `art/pickups/ItemEffect${n}.webp`], ['pkPos' + n, `art/pickups/ItemPos${n}_s.webp`]]),
+  ...[31, 32, 33, 34].map((n): [string, string] => ['pkRune' + n, `art/pickups/Item${n}.webp`]),
+  ['pkTree', 'art/pickups/Item17.webp'], ['pkCurse', 'art/pickups/Item18.webp'], ['pkPos18', 'art/pickups/ItemPos18_s.webp'],
   // указатель — те же спрайты ×4 со сглаженным краем (Д9: в оригинале альфа 0/255 и растяжение ×2 давали рваные края)
-  ['pkArrow', 'art/pickups/ItemArrow_s.png'],
+  ['pkArrow', 'art/pickups/ItemArrow_s.webp'],
   // обелиски 10 / 11 (после волны-зачистки)
-  ...[10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.png`], ['pkFx' + n, `art/pickups/ItemEffect${n}.png`]]),
+  ...[10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.webp`], ['pkFx' + n, `art/pickups/ItemEffect${n}.webp`]]),
 ];
 /** Цвет стрелки-указателя: предмет / сундук (Obj_ItemPos) */
 const ARROW_ITEM = 0xfffae1;

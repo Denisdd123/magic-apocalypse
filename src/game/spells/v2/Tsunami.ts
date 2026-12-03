@@ -25,8 +25,8 @@ const EXPL = Array.from({ length: 14 }, (_, i) => `tsu_Explosion50_${String(i + 
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const TSUNAMI_LOAD: [string, string][] = [
   ...Object.values(REAL).flatMap(([n, c]) =>
-    Array.from({ length: c }, (_, i): [string, string] => [`tsu_Incinerate${n}_0${i + 1}`, `vfx/tsunami/orig/Incinerate${n}_0${i + 1}.png`])),
-  ...EXPL.map((k): [string, string] => [k, `vfx/tsunami/orig/${k.slice(4)}.png`]),
+    Array.from({ length: c }, (_, i): [string, string] => [`tsu_Incinerate${n}_0${i + 1}`, `vfx/tsunami/orig/Incinerate${n}_0${i + 1}.webp`])),
+  ...EXPL.map((k): [string, string] => [k, `vfx/tsunami/orig/${k.slice(4)}.webp`]),
 ];
 
 /** кадр по циклу 01 → 02 → 03 → 02 */

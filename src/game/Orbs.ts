@@ -3,8 +3,8 @@ import { DEPTH, MAX_ORBS, VIEW_W, ORIG_U } from '../config';
 
 /** Кадры оригинала sprite_ui/Item1/2/3/15 (тип предмета = номер спрайта) */
 export const ORBS_LOAD: [string, string][] = [
-  ['orbItem1', 'art/orbs/Item1.png'], ['orbItem2', 'art/orbs/Item2.png'],
-  ['orbItem3', 'art/orbs/Item3.png'], ['orbItem15', 'art/orbs/Item15.png'],
+  ['orbItem1', 'art/orbs/Item1.webp'], ['orbItem2', 'art/orbs/Item2.webp'],
+  ['orbItem3', 'art/orbs/Item3.webp'], ['orbItem15', 'art/orbs/Item15.webp'],
 ];
 
 /** Опыт со сферы, как в оригинале: от «стоимости» текущего уровня, с уровнем чуть падает */

@@ -19,7 +19,7 @@ const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorL
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
   ...EXP, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
-].map((k): [string, string] => [k, `vfx/meteor/orig/${k.slice(3)}.png`]);
+].map((k): [string, string] => [k, `vfx/meteor/orig/${k.slice(3)}.webp`]);
 /** TrailRenderer: картинка MeteorA1, ширина 1 ед., цвет материала; time — по ID взрыва (C_Battle_AllyExplosion) */
 interface Trail { time: number; color: number }
 const TR_A: Trail = { time: 0.45, color: 0xff0000 };   // Material_MeteorA (1,0,0)
@@ -221,9 +221,9 @@ class Meteor extends DataSpell {
 
   /** MeteorA_AnimationB: угол Random(−75°, −68°) (экран: вниз-вправо), старт 20 ед., 26 × 0.7015 ед. */
   private fallA(x: number, y: number, area: number, pw: number) {
-    const ang = rnd(68, 75) * DEG;
+    const ang = rnd(68, 75) * DEG, dmg = this.dmg * pw; // урон — при Bullet_Create
     this.fall(x, y, ang, 20, 0.7015, 26, TICK, 1.25, () => {
-      this.explode(x, y, area * pw, this.dmg * pw, EX9);
+      this.explode(x, y, area * pw, dmg, EX9);
       this.scorch(x, y, area * pw * 1.1, T.land1);
     });
   }
@@ -240,9 +240,9 @@ class Meteor extends DataSpell {
   /** 445 (ID 54, MeteorC): local(i) = (−4.88 + 0.22i, 9.76 − 0.44i), i = 1..22 по 0.03 с; камень Area·0.38 */
   private asteroid(x: number, y: number, area: number, pw: number) {
     const ang = Math.atan2(0.44, 0.22);   // экран: вниз-вправо, наклон 2:1
-    const L = Math.hypot(4.88, 9.76);
+    const L = Math.hypot(4.88, 9.76), dmg = this.dmg * pw; // урон — при Bullet_Create
     this.fall(x, y, ang, L, Math.hypot(0.22, 0.44), 22, TICK, area * 0.38, () => {
-      this.explode(x, y, area * pw, this.dmg * pw, EX54);
+      this.explode(x, y, area * pw, dmg, EX54);
       this.scorch(x, y, area * pw * 1.1, T.land3, 0x333333);
     }, ROCK_C);
   }

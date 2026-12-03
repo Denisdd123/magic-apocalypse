@@ -72,24 +72,25 @@ export class GameScene extends Phaser.Scene {
   preload() {
     // новая графика 2.0 (art-raw → public/v2, scripts/import_art.py): до меню — только нужное для боя
     for (const [k, p] of Object.entries(ART)) if (CRITICAL.test(p)) this.load.image(k, ICON_ORIG[k] ?? p);
+    this.load.image('aura001', 'art/fx/aura001.webp'); // ореол Экскалибура (Aura001)
     // огненный шар «гладкий» (выбран Денисом 2026-11-26, docs/STYLE_GUIDE.md): 3 кадра Bullet6
-    for (const i of [1, 2, 3]) this.load.image(`fb_ball_${i}`, `vfx/fireball/v3/smooth_0${i}.png`);
+    for (const i of [1, 2, 3]) this.load.image(`fb_ball_${i}`, `vfx/fireball/v3/smooth_0${i}.webp`);
     // кадры оригинала, уже гладкие (полный холст Unity): взрыв шара, пуля и взрыв Пандемониума
     const o = 'vfx/fireball/orig/', p2 = (i: number) => String(i).padStart(2, '0');
-    for (let i = 1; i <= 9; i++) this.load.image(`Explosion6_${p2(i)}`, `${o}Explosion6_${p2(i)}.png`);
-    for (let i = 1; i <= 8; i++) this.load.image(`Explosion27_${p2(i)}`, `${o}Explosion27_${p2(i)}.png`);
-    for (let i = 1; i <= 3; i++) this.load.image(`Bullet27_${p2(i)}`, `${o}Bullet27_${p2(i)}.png`);
+    for (let i = 1; i <= 9; i++) this.load.image(`Explosion6_${p2(i)}`, `${o}Explosion6_${p2(i)}.webp`);
+    for (let i = 1; i <= 8; i++) this.load.image(`Explosion27_${p2(i)}`, `${o}Explosion27_${p2(i)}.webp`);
+    for (let i = 1; i <= 3; i++) this.load.image(`Bullet27_${p2(i)}`, `${o}Bullet27_${p2(i)}.webp`);
     // Уравнение демона (слияние 6): пуля Bullet26 и взрыв Explosion26
-    for (let i = 1; i <= 3; i++) this.load.image(`Bullet26_${p2(i)}`, `${o}Bullet26_${p2(i)}.png`);
-    for (let i = 1; i <= 11; i++) this.load.image(`Explosion26_${p2(i)}`, `${o}Explosion26_${p2(i)}.png`);
+    for (let i = 1; i <= 3; i++) this.load.image(`Bullet26_${p2(i)}`, `${o}Bullet26_${p2(i)}.webp`);
+    for (let i = 1; i <= 11; i++) this.load.image(`Explosion26_${p2(i)}`, `${o}Explosion26_${p2(i)}.webp`);
     // Ядовитый газ и Созвездие: взрывы 52 / 75–77 как есть, мелкие снаряды и дымки — сглаженные ×4 (_s)
-    for (let i = 1; i <= 14; i++) this.load.image(`Explosion52_${p2(i)}`, `${o}Explosion52_${p2(i)}.png`);
-    for (const n of [75, 76, 77]) for (let i = 1; i <= 8; i++) this.load.image(`Explosion${n}_${p2(i)}`, `${o}Explosion${n}_${p2(i)}.png`);
+    for (let i = 1; i <= 14; i++) this.load.image(`Explosion52_${p2(i)}`, `${o}Explosion52_${p2(i)}.webp`);
+    for (const n of [75, 76, 77]) for (let i = 1; i <= 8; i++) this.load.image(`Explosion${n}_${p2(i)}`, `${o}Explosion${n}_${p2(i)}.webp`);
     for (const k of ['Bullet52_01', 'BulletSmoke52_01', 'BulletSmoke52_02', 'BulletSmoke52_03', 'Bullet75_01', 'Bullet75_02', 'Bullet75_03',
-      'BulletSmoke75_01', 'BulletSmoke75_02', 'BulletSmoke75_03']) this.load.image(k + '_s', `${o}${k}_s.png`);
+      'BulletSmoke75_01', 'BulletSmoke75_02', 'BulletSmoke75_03']) this.load.image(k + '_s', `${o}${k}_s.webp`);
     // Магическая пуля: кадры оригинала (vfx/bolt/orig, мелкие сглажены ×4 — _s)
     for (const [k, p] of BOLT_LOAD) this.load.image(k, `vfx/bolt/orig/${p.split('/').pop()}`);
-    for (const k of EX24) this.load.image(k, `vfx/class/${k}.png`);   // Тёмный маг: взрыв 24 (DetonateDead)
+    for (const k of EX24) this.load.image(k, `vfx/class/${k}.webp`);   // Тёмный маг: взрыв 24 (DetonateDead)
     for (const [k, p] of MAGE_LOAD) this.load.image(k, p);    // Маг AUnit1 + тень (art/mage)
     for (const [k, p] of ORBS_LOAD) this.load.image(k, p);    // Сферы маны и сердце (art/orbs)
     for (const [k, p] of PICKUPS_LOAD) this.load.image(k, p); // Сундуки, руны, Древо, указатели (art/pickups)
@@ -217,7 +218,7 @@ export class GameScene extends Phaser.Scene {
     const special = P.pendingLevels <= 0;
     const scr = special ? W.book.buildSpecialScreen() : W.book.buildScreen();
     if (special) P.pendingSpecial--;
-    showLevelUp(P.level, scr, (c) => {
+    showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
       const attr = W.book.pick(c, special);
       const done = () => this.afterChoice(special);
       if (c.kind === 'enchant') { showEnhance((id) => { W.book.enchant(id); done(); }); return; }

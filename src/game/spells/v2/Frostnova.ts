@@ -19,7 +19,7 @@ const EX87 = seq('Explosion87', 8);
 /** Для GameScene.preload: [ключ, путь от public] */
 export const FROSTNOVA_LOAD: [string, string][] = [
   ...[...seq('Explosion12', 8), ...seq('Explosion30', 8), ...seq('Explosion35', 8), ...seq('Explosion48', 14), ...EX87, 'Explosion91_01', 'Explosion91_02']
-    .map((k): [string, string] => [k, `vfx/frostnova/orig/${k}.png`]),
+    .map((k): [string, string] => [k, `vfx/frostnova/orig/${k}.webp`]),
 ];
 
 function textures() {

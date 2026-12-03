@@ -8,7 +8,7 @@ import { PX, U, TICK } from './_orig';
 const DEG = Math.PI / 180;
 /** кольца оригинала: A = MagicCircle1↔2, B = MagicCircle4↔5 (смена 0.08 с), при слиянии 27 (ComID 1) A/B = 7↔8; холст 520², PPU 100, scale 0.85, альфа 0.706 */
 const MC = (n: number) => `mc_${n}`;
-export const MCIRCLE_LOAD: [string, string][] = [1, 2, 4, 5, 7, 8].map((n) => [MC(n), `vfx/mcircle/orig/MagicCircle${n}.png`]);
+export const MCIRCLE_LOAD: [string, string][] = [1, 2, 4, 5, 7, 8].map((n) => [MC(n), `vfx/mcircle/orig/MagicCircle${n}.webp`]);
 const SCALE0 = 0.85, FRAME_DT = 0.08;
 
 /**

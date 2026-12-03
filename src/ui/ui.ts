@@ -310,7 +310,7 @@ function cardHtml(c: Choice) {
     ${corner}`;
 }
 
-export function showLevelUp(level: number, scr: LevelScreen, onPick: (c: Choice) => void, onRefund: () => void, onMerge: (c: ComboData) => void) {
+export function showLevelUp(level: number | string, scr: LevelScreen, onPick: (c: Choice) => void, onRefund: () => void, onMerge: (c: ComboData) => void) {
   clearModals();
   const m = el('div', 'modal levelup');
   // ui.md §2: y центров карточек и y кнопки «Вернуть N% маны» по числу карточек (шаг 222.5)

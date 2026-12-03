@@ -10,8 +10,8 @@ const STAR = Array.from({ length: 9 }, (_, i) => `ar_Armageddon${i + 1}`);
 const LAND = 'ar_ArmageddonLandA';
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const ARMAGEDDON_LOAD: [string, string][] = [
-  ...STAR.map((k): [string, string] => [k, `vfx/armageddon/orig/${k.slice(3)}.png`]),
-  [LAND, 'vfx/armageddon/orig/ArmageddonLandA.png'],
+  ...STAR.map((k): [string, string] => [k, `vfx/armageddon/orig/${k.slice(3)}.webp`]),
+  [LAND, 'vfx/armageddon/orig/ArmageddonLandA.webp'],
 ];
 function textures() { /* кадры грузит GameScene (ARMAGEDDON_LOAD) */ }
 
