@@ -264,6 +264,8 @@ class Fireball extends DataSpell {
           const v = 0.022 * MSPEED * this.speedMul * U;
           b.x += Math.cos(b.ang) * v; b.y += Math.sin(b.ang) * v;
         }
+        // Г9: в оригинале курс — это поворот самого объекта (Translate по своей оси), картинка смотрит по ходу
+        b.img.setRotation(b.ang);
       },
       // Explosion27_01..08: 1-й кадр 0.06 с, дальше по 0.035 с
       onEnd: (b) => this.explodeId(b.x, b.y, dmg * 3, S, 0.48, 0.5, 3.3, 8 * 0.035, 0xd8e4ff, [EX27, 0.06, 0.035]),
