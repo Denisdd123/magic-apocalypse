@@ -24,6 +24,8 @@ const BALL_PIVOT = [241, 241, 222], BALL_PIVOT_Y = 109;
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 /** кадры оригинала (холсты Unity: Explosion6 548², Explosion27 520², Bullet27 400×348) */
 const EX6 = seq('Explosion6', 9), EX27 = seq('Explosion27', 8), B27 = seq('Bullet27', 3);
+/** Уравнение демона: пуля Bullet26 520×300 (центр холста = pivot), взрыв Explosion26 548² × 11 */
+const B26 = seq('Bullet26', 3), EX26 = seq('Explosion26', 11);
 /** Газ и Созвездие: взрывы 52 / 75–77 — кадры оригинала; снаряды и дымки сглажены ×4 (smooth_small.py) → масштаб /4 */
 const EX52 = seq('Explosion52', 14), EX75 = [75, 76, 77].map((n) => seq(`Explosion${n}`, 8));
 const B52 = 'Bullet52_01_s', B75 = seq('Bullet75', 3).map((k) => k + '_s');
@@ -247,11 +249,15 @@ class Fireball extends DataSpell {
   private demonBall(ang: number) {
     const P = W.player, S = this.size, dmg = this.dmg;
     {
+      // BulletAttack кейс 26: localScale (S·0.5 + 0, S·0.4 + 0.16) — слагаемое X = аргумент Bullet_Create (0 для 26),
+      // коллайдер 0.6 × 0.5; кадры Bullet26_01..03 по 0.06 с (Fireball_Com01_Animation)
+      const sx = S * 0.5, sy = S * 0.4 + 0.16;
       this.bullets.fire({
         x: P.x, y: P.y, ang, sp: 0.6 * MSPEED * this.speedMul * U, life: 60 * TICK,
-        tex: T.ball, scaleX: 0.5 * K_BALL * S, scaleY: 0.45 * K_BALL * S, tint: 0xd8a0ff,
-        hl: 0.1375 * U * S, hw: 0.153 * U * S, pierce: 999, dmg, src: this.def.id,
-        onHit: (b) => { this.explodeId(b.x, b.y, dmg, S, 0.25, 0.2, 2.65, 11 * 0.05, 0xd8a0ff); return true; },
+        tex: B26[0], frames: B26, frameDt: 0.06, scaleX: sx, scaleY: sy, normal: true,
+        hl: 0.3 * sx * U, hw: 0.25 * sy * U, pierce: 999, dmg, src: this.def.id,
+        // ExplosionAttack 26: Explosion26_01..11, окно урона 0.03 с, затем кадр 0.05 с
+        onHit: (b) => { this.explodeId(b.x, b.y, dmg, S, 0.25, 0.2, 2.65, 11 * 0.05, 0xd8a0ff, [EX26, 0.03, 0.05]); return true; },
       });
     }
   }

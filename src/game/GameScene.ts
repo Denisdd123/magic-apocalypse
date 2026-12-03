@@ -79,6 +79,9 @@ export class GameScene extends Phaser.Scene {
     for (let i = 1; i <= 9; i++) this.load.image(`Explosion6_${p2(i)}`, `${o}Explosion6_${p2(i)}.png`);
     for (let i = 1; i <= 8; i++) this.load.image(`Explosion27_${p2(i)}`, `${o}Explosion27_${p2(i)}.png`);
     for (let i = 1; i <= 3; i++) this.load.image(`Bullet27_${p2(i)}`, `${o}Bullet27_${p2(i)}.png`);
+    // Уравнение демона (слияние 6): пуля Bullet26 и взрыв Explosion26
+    for (let i = 1; i <= 3; i++) this.load.image(`Bullet26_${p2(i)}`, `${o}Bullet26_${p2(i)}.png`);
+    for (let i = 1; i <= 11; i++) this.load.image(`Explosion26_${p2(i)}`, `${o}Explosion26_${p2(i)}.png`);
     // Ядовитый газ и Созвездие: взрывы 52 / 75–77 как есть, мелкие снаряды и дымки — сглаженные ×4 (_s)
     for (let i = 1; i <= 14; i++) this.load.image(`Explosion52_${p2(i)}`, `${o}Explosion52_${p2(i)}.png`);
     for (const n of [75, 76, 77]) for (let i = 1; i <= 8; i++) this.load.image(`Explosion${n}_${p2(i)}`, `${o}Explosion${n}_${p2(i)}.png`);

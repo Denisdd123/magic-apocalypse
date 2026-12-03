@@ -226,6 +226,8 @@ function build() {
   imgTile(g, fo('Explosion6', 9), 'взрыв шара, 9 × 0.06 с', 218, 60, 400);
   imgTile(g, fo('Bullet27', 3), 'Пандемониум: шар', 155, 60);
   imgTile(g, fo('Explosion27', 8), 'Пандемониум: взрыв, 8 кадров', 289, 35, 400);
+  imgTile(g, fo('Bullet26', 3), 'Уравнение демона (сл. 6): шар, 3 × 0.06 с', 155, 60);
+  imgTile(g, fo('Explosion26', 11), 'Уравнение демона: взрыв, 0.03 + 10 × 0.05 с', 218, 45, 400);
   const fs = (pre: string, n: number) => fo(pre, n).map((u) => u.replace('.png', '_s.png'));
   imgTile(g, fs('Bullet52', 1), 'Газ: снаряд (сглажен)', 64, 60);
   imgTile(g, fs('BulletSmoke52', 3), 'Газ: дымок (сглажен)', 64, 50, 200);
@@ -277,13 +279,16 @@ function build() {
   imgTile(g, sho('Explosion83', 12), 'Квантовый взрыв (сл. 18)', 260, 60, 400);
 
   g = section('sat-game', 'Спутник — сейчас в игре',
-    'Кадры оригинала A→B→C; вид зависит от свойства. 64 px сглажены ×4. Слияния 32/45 в бету не входят.');
+    'Кадры оригинала A→B→C; вид зависит от свойства. 64 px сглажены ×4.');
   const sa = (n: number, s = '') => ['A', 'B', 'C'].map((l) => `vfx/satellite/orig/UnitSpirit${n}Motion${l}${s}.png`);
   imgTile(g, sa(4, '_s'), 'база, 3 × 0.1 с', 60, 100);
   imgTile(g, sa(6, '_s'), 'Блуждающие огоньки (390)', 60, 100);
   imgTile(g, sa(7), 'Термоядерная реакция (391), 3 × 0.08 с', 200, 80);
   imgTile(g, sa(18), 'Соул Блейд (сл. 62)', 100, 100);
   imgTile(g, ['vfx/satellite/orig/Afterimage_Spirit18.png'], 'Соул Блейд: след (гаснет за 0.12 с)', 100, 100);
+  imgTile(g, sa(10), 'Гиперион (сл. 32): солнце 1, B→C→A × 0.08 с', 200, 80);
+  imgTile(g, sa(11), 'Гиперион (сл. 32): солнце 2', 200, 80);
+  imgTile(g, sa(14), 'Магнитное поле (сл. 45), масштаб 0.25', 100, 100);
   imgTile(g, sa(5), 'ID 5 (взрывы спутника — пока не включается)', 100, 100);
 
   g = section('cloak-game', 'Маскировка — сейчас в игре',
@@ -413,8 +418,9 @@ function build() {
 
   // Аудит картинок комбинаций (docs/orig/NEXT.md, шаг 0)
   const ca = section('combo-audit', 'Комбинации — какие картинки сейчас', 'Красные — рисуются заглушкой (кодом). Серые — кадры оригинала есть, но ещё не сверены с видео/кодом.');
-  const STUB = new Set([6, 20, 23, 24, 31, 32, 36, 45, 48, 61]);
-  const BETA_ART = new Set([10, 12, 14, 15, 25, 39, 51, 2, 8, 18, 26, 28, 33, 35, 37, 40, 42, 43, 50, 53, 54, 62]);
+  const STUB = new Set<number>([]);
+  // пачки 1–3 картинок комбинаций (2026-12-03): 10,14,25,39,12,15,51 · 23,48,61,24,31,20,36 · 32,45,6
+  const BETA_ART = new Set([10, 12, 14, 15, 25, 39, 51, 23, 48, 61, 24, 31, 20, 36, 32, 45, 6, 2, 8, 18, 26, 28, 33, 35, 37, 40, 42, 43, 50, 53, 54, 62]);
   for (const c of [...COMBOS].sort((a, b) => a.base.spell - b.base.spell || a.id - b.id)) {
     const d = document.createElement('div'); d.className = 'tile dark';
     d.style.cssText = 'width:150px;text-align:left;border-color:' + (STUB.has(c.id) ? '#e0524d' : BETA_ART.has(c.id) ? '#3f9b5f' : '#555e70');

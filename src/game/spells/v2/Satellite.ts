@@ -14,7 +14,7 @@ const D = 'vfx/satellite/orig/';
 const SAT_FR = (n: number) => ['A', 'B', 'C'].map((l) => `sat_${n}${l}`);
 export const SATELLITE_LOAD: [string, string][] = [
   ...([4, 6] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.png`])),
-  ...([5, 7, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.png`])),
+  ...([5, 7, 10, 11, 14, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.png`])),
   ['sat_ai18', `${D}Afterimage_Spirit18.png`],
 ];
 /** вид по ApplyID: кадры, шаг Satellite_AniDelay (с), во сколько раз текстура крупнее холста оригинала */
@@ -25,6 +25,11 @@ const LOOK: Record<number, Look> = {
   6: { fr: SAT_FR(6), dt: 0.1, k: 4 },
   7: { fr: SAT_FR(7), dt: 0.08, k: 1 },
   18: { fr: SAT_FR(18), dt: 0.1, k: 1 },
+  /** слияние 45 «Магнитное поле»: ApplyID 14, обычный Play_Satellite_Motion */
+  14: { fr: SAT_FR(14), dt: 0.1, k: 1 },
+  /** слияние 32 «Гиперион»: Play_SatelliteA/B_Motion_Com01 — кадры B → C → A по 0.08 с; [0] — 10, [1] — 11 */
+  10: { fr: ['B', 'C', 'A'].map((l) => `sat_10${l}`), dt: 0.08, k: 1 },
+  11: { fr: ['B', 'C', 'A'].map((l) => `sat_11${l}`), dt: 0.08, k: 1 },
 };
 /** след Соул Блейд: Play AfterImg01 — каждые 0.045 с, если в пуле ≥ 6 свободных; FadeGhost01 — альфа → 0 за 0.12 с */
 const AI_DT = 0.045, AI_FADE = 0.12, AI_FREE = 6, AI_POOL = 12;
@@ -147,33 +152,37 @@ class Satellite extends DataSpell {
       let h = this.hitStore.get(id);
       if (!h) this.hitStore.set(id, (h = new Set()));
       s.hits = h;
-      s.img.setTexture(this.frame(0)).setBlendMode(this.stub ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
-      if (s.frost) s.img.setTint(0x9fd8ff); else s.img.clearTint();
+      s.img.setTexture(this.frame(0, s)).setBlendMode(this.stub ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
+      // второе солнце Гипериона — свой спрайт UnitSpirit11 (синий); тонировка только у заглушки
+      if (s.frost && this.stub) s.img.setTint(0x9fd8ff); else s.img.clearTint();
     });
   }
 
-  /** слияния 32 и 45 в бету не входят — у них остаются прежние заглушки (одна картинка) */
+  /** заглушка — только если кадры оригинала не загружены (галерея без загрузки) */
   private get stub(): string | null {
-    if (this.hasCombo(32) && this.fusion391) return OT.satHyp;
-    if (this.hasCombo(45)) return OT.satMag;
+    const id = this.applyId;
+    if (W.scene.textures.exists(LOOK[id].fr[0])) return null;
+    if (id === 10) return OT.satHyp;
+    if (id === 14) return OT.satMag;
     return null;
   }
 
   /** ExplosionArea > 0 (ApplyID 5, 128 px): источник значения в данных не найден — пока всегда 0 (вопрос в отчёте) */
   private get exploding(): boolean { return false; }
 
-  /** ApplyID_Satellite (StartInformation_B): 391 → 7, 62 → 18, 390 → 6, ExplosionArea → 5, иначе 4 */
+  /** ApplyID_Satellite (StartInformation_B): 391 → 7 (со слиянием 32 — 10/11), 45 → 14, 62 → 18, 390 → 6, ExplosionArea → 5, иначе 4 */
   private get applyId(): number {
-    if (this.fusion391) return 7;
+    if (this.fusion391) return this.hasCombo(32) ? 10 : 7;
+    if (this.hasCombo(45)) return 14;
     if (this.hasCombo(62)) return 18;
     if (this.wisp) return 6;
     return this.exploding ? 5 : 4;
   }
   private get look(): Look { return LOOK[this.applyId]; }
   /** кадр A→B→C по кругу, шаг Satellite_AniDelay; нет текстуры (галерея без загрузки) — заглушка */
-  private frame(t: number): string {
+  private frame(t: number, s?: Sat): string {
     if (this.stub) return this.stub;
-    const L = this.look, key = L.fr[Math.floor(t / L.dt) % 3];
+    const L = s?.frost && this.applyId === 10 ? LOOK[11] : this.look, key = L.fr[Math.floor(t / L.dt) % 3];
     if (W.scene.textures.exists(key)) return key;
     return this.wisp ? OT.satWisp : OT.sat;
   }
@@ -257,7 +266,7 @@ class Satellite extends DataSpell {
       active = this.adT < TICK;
     }
 
-    const frameKey = this.frame(this.t);
+    const frameKey = this.frame(this.t);   // у Гипериона второе солнце берёт свой кадр в цикле
     const real = !this.stub && W.scene.textures.exists(this.look.fr[0]);
     // кадры оригинала: масштаб = localScale × PX / k; заглушки — по меркам OT_PX
     const [pxW, pxT] = OT_PX[frameKey] ?? [1, 1];
@@ -280,7 +289,7 @@ class Satellite extends DataSpell {
       const ux = -Math.cos(th), uy = Math.sin(th); // направление от мага к спутнику на экране
       s.x = P.x + ux * R; s.y = P.y + uy * R;
       s.a = Math.atan2(uy, ux);
-      s.img.setTexture(frameKey).setPosition(s.x, s.y).setRotation(s.a).setScale(texScale * scX, texScale * scY);
+      s.img.setTexture(s.frost ? this.frame(this.t, s) : frameKey).setPosition(s.x, s.y).setRotation(s.a).setScale(texScale * scX, texScale * scY);
       if (trail) this.addGhost(s, size);
       if (active) this.collide(s, hl, hw, s.frost ? dmg * 0.8 : dmg);
     }
