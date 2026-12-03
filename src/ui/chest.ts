@@ -37,6 +37,7 @@ export function synergyHtml(syn: SynergyDef, highlight: string[] = []) {
 }
 
 export function synergyPopup(syn: SynergyDef, highlight: string[]) {
+  // Д6: название и крупный значок сверху, ниже описание и состав (значок + имя по строке)
   const p = div('modal synpop', `<button class="close">✕</button>${synergyHtml(syn, highlight)}`);
   p.querySelector('.close')!.addEventListener('click', () => p.remove());
   p.addEventListener('click', (e) => { if (e.target === p) p.remove(); });

@@ -375,6 +375,12 @@ function comboSide(s: ComboData['base']) {
   return `<div class="cside">${src ? `<img src="${src}" alt="">` : ''}<span>${esc(sp?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}${W.book.learn.includes(s.prop) ? ' ✓' : ''}</small></span></div>`;
 }
 
+/** Маленький значок заклинания (или пассивки) половины слияния, без подписи */
+function comboMini(s: ComboData['base']) {
+  const sp = SPELL_BY_ID[s.spell], src = icon(sp ? 'spell_' + sp.key : 'pas_' + s.spell);
+  return src ? `<img src="${src}" alt="">` : '';
+}
+
 /** Field_MagicComShow (ui.md §4): все слияния беты одним списком; под каждым — нужные заклинания и свойства */
 function showComboList(onBack: () => void) {
   const m = el('div', 'modal levelup combolist');
@@ -383,7 +389,9 @@ function showComboList(onBack: () => void) {
   const list = el('div', 'clist');
   for (const c of COMBOS.filter((c) => BETA_MERGES.has(c.id))) {
     const src = icon(comboIconKey(c));
-    const card = el('button', 'citem', `${src ? `<img src="${src}" alt="">` : ''}<b>${esc(c.name)}</b>${comboSide(c.base)}<em>+</em>${comboSide(c.donor)}`);
+    // Д4: картинка на всю карточку (рваная рамка Sheet_Artifact), внизу слева значки «А + Б» без названий
+    const card = el('button', 'citem', `${src ? `<img class="cbig" src="${src}" alt="">` : ''}<span class="cab">${comboMini(c.base)}<em>+</em>${comboMini(c.donor)}</span>`);
+    card.setAttribute('aria-label', c.name);
     card.addEventListener('click', () => showComboDetail(c));
     list.appendChild(card);
   }
