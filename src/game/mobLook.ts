@@ -79,6 +79,7 @@ export const deathTex = (id: number, f: number) => `du_${id}_${f}`;
 
 /** Список загрузки: [ключ текстуры, путь от public] — все EUnit (мобы зоны 1 + боссы 41–46) и все DUnit */
 export const MOB_LOAD: [string, string][] = [
+  ['monster_icon1', 'art/mobs/MonsterIcon1.png'], ['monster_icon2', 'art/mobs/MonsterIcon2.png'],
   ...Object.keys(MOB_METRIC).flatMap((k) => Array.from({ length: MOB_METRIC[+k][2] }, (_, f): [string, string] => [`eu_${k}_${f}`, mobFile(+k, f)])),
   ...Object.entries(DEATH_FRAMES).flatMap(([id, n]) => Array.from({ length: n }, (_, f): [string, string] => [deathTex(+id, f), deathFile(+id, f)])),
 ];

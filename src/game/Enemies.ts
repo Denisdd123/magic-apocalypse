@@ -91,7 +91,9 @@ export class Enemy {
   img!: Phaser.GameObjects.Image;
   /** вспышка попадания (SpriteHitFlash: FlashAmount 0.6) — белый силуэт поверх */
   fl!: Phaser.GameObjects.Image;
-  ring?: Phaser.GameObjects.Image;
+  back?: Phaser.GameObjects.Image;   // Obj_UnitSprite_Back: силуэт-контур элитки
+  eyes?: Phaser.GameObjects.Image;   // Obj_MonsterIcon
+  eyesY = 0;
   id = 0;
 }
 
@@ -140,6 +142,11 @@ const UNIT_BOX: Record<number, [number, number]> = {
 };
 /** Контур элиток: LineColor красной #f20d1f, UP #8c40f2 */
 const ELITE_LINE = [0, 0xf20d1f, 0x8c40f2];
+/** MonsterIcon_PosY по UnitID (Start_Unit), ед. */
+const ICON_Y: Record<number, number> = {
+  1: 0.6, 6: 0.75, 7: 0.75, 8: 0.9, 11: 0.85, 12: 0.85, 13: 1, 14: 0.85, 16: 1, 17: 1, 18: 1.15, 19: 1.35, 21: 1.45, 22: 1.6, 23: 1.65,
+  24: 1.15, 26: 1.55, 27: 1.7, 28: 1.65, 29: 1.55, 31: 0.9, 32: 0.9, 33: 1.6, 34: 1.25, 35: 0.75, 36: 0.75, 37: 0.75, 38: 0.75, 39: 0.75, 40: 0.75,
+};
 /** Полоска HP эпика/босса: Front (1, .118, .078), Back (.118, 0, 0), y −2.7 ед. */
 const BAR = { w: 1.12 * U, h: 0.1 * U, y: 2.7 * U, front: 0xff1e14, back: 0x1e0000 };
 
@@ -258,12 +265,18 @@ export class Enemies {
       .setScale(sc).setTint(ucolor(type.uid, Wv.zone));
     e.fl.setTexture(mobTex(type.uid, e.frame)).setScale(sc).setVisible(false);
     if (elite) {
-      if (!e.ring) e.ring = this.scene.add.image(0, 0, 'elite_ring').setDepth(DEPTH.enemy);
-      const d = mobVisible(type.uid) * (ORIG_U / 100) * S * 1.15;   // по видимому телу: холст оригинала шире
-      e.ring.setVisible(true).setDisplaySize(d, d).setTint(ELITE_LINE[cat]);
+      // оригинал (Start_Unit): позади — тот же кадр ×1.072, залитый LineColor (шейдер GUItext)
+      if (!e.back) e.back = this.scene.add.image(0, 0, '__DEFAULT').setDepth(DEPTH.enemy - 0.01);
+      e.back.setTexture(e.img.texture.key).setVisible(true).setPosition(x, y).setFlipX(false)
+        .setScale(sc * 1.072).setTintFill(ELITE_LINE[cat]);
+      // значок с глазами: MonsterIcon1 ×0.8 / MonsterIcon2 ×0.9 в мировых ед., на высоте MonsterIcon_PosY × размер
+      if (!e.eyes) e.eyes = this.scene.add.image(0, 0, 'monster_icon1').setDepth(DEPTH.enemy + 0.05);
+      e.eyesY = (ICON_Y[type.uid] ?? 0) * S * U;
+      e.eyes.setTexture(`monster_icon${cat}`).setVisible(true).setPosition(x, y - e.eyesY)
+        .setScale((ORIG_U / 100) * (cat === 1 ? 0.8 : 0.9));
       // идёт событие проклятой руны — любая созданная элитка помечается и исчезнет через 180 с (Play_Time_TransitionUnit)
       if (W.pickups && W.pickups.transMax >= 1) { e.trans = true; e.transT = 180; }
-    } else if (e.ring) e.ring.setVisible(false);
+    } else if (e.back) { e.back.setVisible(false); e.eyes!.setVisible(false); }
     if (boss) {
       if (!e.bar) {
         e.bar = this.scene.add.image(0, 0, '__WHITE').setDepth(DEPTH.enemy + 0.1).setOrigin(0, 0.5);
@@ -391,7 +404,7 @@ export class Enemies {
     if (e.pooled) { e.pooled = false; this.poolUsed--; }
     if (e.elite) this.specialUsed--;
     e.img.setVisible(false); e.fl.setVisible(false);
-    if (e.ring) e.ring.setVisible(false);
+    if (e.back) { e.back.setVisible(false); e.eyes!.setVisible(false); }
     if (e.bar) { e.bar.setVisible(false); e.barF!.setVisible(false); }
     this.free.push(e);
     this.aliveCount--;
@@ -438,7 +451,7 @@ export class Enemies {
           e.x += (dx / d) * sp; e.y += (dy / d) * sp;
           e.frame = (e.frame + 1) % e.frames;
           const tex = mobTex(e.type.uid, e.frame);
-          e.img.setTexture(tex); e.fl.setTexture(tex);
+          e.img.setTexture(tex); e.fl.setTexture(tex); if (e.elite) e.back!.setTexture(tex);
         }
       }
       if (e.kx || e.ky) {
@@ -489,7 +502,7 @@ export class Enemies {
       if (e.flashT > 0) { e.flashT -= dt; if (e.flashT <= 0) this.baseFlash(e); }
       e.img.setPosition(e.x, e.y);
       if (e.fl.visible) e.fl.setPosition(e.x, e.y);
-      if (e.ring) e.ring.setPosition(e.x, e.y);
+      if (e.elite) { e.back!.setPosition(e.x, e.y).setFlipX(e.img.flipX); e.eyes!.setPosition(e.x, e.y - e.eyesY); }
       if (e.bar) {
         const bx = e.x - BAR.w / 2, by = e.y + BAR.y;
         e.bar.setPosition(bx, by);

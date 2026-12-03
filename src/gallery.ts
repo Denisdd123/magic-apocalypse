@@ -186,7 +186,6 @@ function build() {
     const keys = Array.from({ length: mobFrames(t.uid) }, (_, f) => mobTex(t.uid, f));
     tile(g, keys, `${k} · ${t.uid} (HP ${t.hp})`, t.id === 'boss' ? 0.5 : 1, { fps: 12 });
   }
-  tile(g, ['elite_ring'], 'кольцо элитки', 0.6);
 
   g = section('mobs-game', 'Мобы — сейчас в игре', 'Кадры оригинала EUnit (мобы, боссы 41–46) и DUnit (смерти). Мелкие (EUnit1, DUnit1) сглажены ×4.');
   {

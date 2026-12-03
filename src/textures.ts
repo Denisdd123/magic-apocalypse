@@ -437,11 +437,6 @@ export function makeTextures(scene: Phaser.Scene) {
     g.fillStyle(0xff4a4a, 1); g.fillCircle(30, 26, 1.8); g.fillCircle(38, 26, 1.8);
   });
 
-  make(scene, 'elite_ring', 128, 128, (g) => {
-    g.lineStyle(5, 0xb8343f, 0.9); g.strokeCircle(64, 64, 58);
-    g.lineStyle(10, 0xb8343f, 0.25); g.strokeCircle(64, 64, 56);
-  });
-
   // --- Предметы ---
   // Сферы маны — цвета как у спрайтов оригинала (research/orig_sprites/items Item1/2/3):
   // малая — голубой диск (#23b9f5), средняя — оранжевый (#fbb110), большая — розовое свечение с белым ядром (#fc99ef).
