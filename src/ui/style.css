@@ -626,3 +626,7 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .clitem.sel i { background: #fffde1; }
 .clitem:active i { transform: scale(0.94); }
 .classsel .go { flex: none; margin-top: 10px; min-width: 160px; height: 52px; border: none; background: none; box-shadow: none; color: #fff; font-size: 30px; }
+
+/* Е11: список синергий картинками, прокрутка — у .panel */
+.syngrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.syngrid .chip.syn { width: 100%; height: auto; aspect-ratio: 1; }

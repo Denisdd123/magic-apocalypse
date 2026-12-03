@@ -2,7 +2,7 @@ import { PASSIVES, SPELLS } from '../game/SpellBook';
 import { W } from '../game/World';
 import { clearModals, fmtTime, icon } from './ui';
 import { RARITY, SYNERGIES, artifactById } from '../game/Artifacts';
-import { artIcon, artifactText, synergyHtml, synergyPopup } from './chest';
+import { artIcon, artifactText, synChip, synergyPopup } from './chest';
 
 function artifactsHtml() {
   if (!W.artifacts.owned.length) return '<div class="empty">Артефактов пока нет.<br>Ищи сундуки — стрелка у края экрана покажет, где он.</div>';
@@ -116,9 +116,9 @@ export function showPause(onResume: () => void, onQuit: () => void) {
     if (k === 'magic') subPanel('Магия', '', spellsHtml());
     if (k === 'art') subPanel('Артефакты', `${W.artifacts.owned.length} шт.`, artifactsHtml());
     if (k === 'syn') {
-      // Е12: нажатие по синергии в списке — то же окно, что и из сундука
-      const panel = subPanel('Синергии', `Активно: ${W.artifacts.synergies.size} из ${SYNERGIES.length}`, SYNERGIES.map((s) => synergyHtml(s)).join(''));
-      panel.querySelectorAll('.syn').forEach((el, i) => el.addEventListener('click', () => synergyPopup(SYNERGIES[i], [])));
+      // Е11+Е12: все синергии значками с кольцом прогресса; нажатие — то же окно, что из сундука
+      const panel = subPanel('Синергии', `Активно: ${W.artifacts.synergies.size} из ${SYNERGIES.length}`, `<div class="syngrid">${SYNERGIES.map((s) => synChip(s, 0)).join('')}</div>`);
+      panel.querySelectorAll('.chip').forEach((el, i) => el.addEventListener('click', () => synergyPopup(SYNERGIES[i], [])));
     }
     if (k === 'quit') {
       const c = div('modal confirm', '<h1>Завершить забег?</h1><div class="btns"><button class="y">Да</button><button class="n">Нет</button></div>');
