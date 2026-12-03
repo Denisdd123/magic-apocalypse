@@ -9,39 +9,26 @@ import { Co, PX, U } from './_orig';
 const DEG = Math.PI / 180;
 
 // ——— кадры оригинала (холст 720×720, PPU 100) + заглушки слияний 20 / 36 ———
-const T = { zone: ['ez_1a', 'ez_1b', 'ez_1c'], zone3: ['ez_3a', 'ez_3b', 'ez_3c'], arc: 'ez_arc', ice: 'ez_ice' };
+const T = { zone: ['ez_1a', 'ez_1b', 'ez_1c'], zone3: ['ez_3a', 'ez_3b', 'ez_3c'] };
 const FIRE = Array.from({ length: 14 }, (_, i) => `ez_fr${i + 1}`);
 const ZONE_PX = 720;
+/** 20: Incinerate27_01..08 (509×309 … 352×543), pivot (x, y от низа) — кадр сам «смотрит» в свою сторону, спрайт не вращается */
+const INC = Array.from({ length: 8 }, (_, i) => `Incinerate27_0${i + 1}`);
+const INC_PIV: [number, number][] = [[0.436, 0.003], [0.588, 0.129], [0.814, 0.434], [0.85, 0.607], [0.567, 0.799], [0.445, 0.873], [0.239, 0.568], [0.116, 0.449]];
+/** 36: FireRing21..34; 21 и 22 меньше 100 px — сглажены ×4 (smooth_small.py, ключ _s, масштаб /4) */
+const RING = Array.from({ length: 14 }, (_, i) => `FireRing${21 + i}${i < 2 ? '_s' : ''}`);
+const RING_PIV: [number, number][] = [[-1.634, 2.613], [-0.785, 1.646], [-0.427, 1.244], [-0.109, 0.916], [0.18, 0.597], [0.287, 0.493], [0.321, 0.429], [0.352, 0.36], [0.38, 0.332], [0.386, 0.288], [0.401, 0.207], [0.41, 0.197], [0.411, 0.146], [0.412, 0.145]];
+/** 6 SpecialSprite шестиугольника (SpecialGround): позиция (ед.) и поворот z (°, Unity — против часовой) */
+const HEX: [number, number, number][] = [[-1.6035, 1.601, 0], [0.5863, 2.1908, 60], [2.189, 0.5873, 120], [1.6024, -1.6022, 180], [-0.5865, -2.19, -120], [-2.1903, -0.5874, -60]];
 const D = 'vfx/ezone/orig/';
 /** ключи → пути (от public) для GameScene.preload */
 export const EZONE_LOAD: [string, string][] = [
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone[i], `${D}ElectricZone1${l}.png`]),
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone3[i], `${D}ElectricZone3${l}.png`]),
   ...FIRE.map((k, i): [string, string] => [k, `${D}FireRing${i + 1}.png`]),
+  ...INC.map((k): [string, string] => [k, `${D}${k}.png`]),
+  ...RING.map((k): [string, string] => [k, `${D}${k}.png`]),
 ];
-
-function textures() {
-  const tx = W.scene.textures;
-  const make = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) => {
-    if (tx.exists(key)) return;
-    const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
-    draw(g); g.generateTexture(key, w, h); g.destroy();
-  };
-  // Incinerate27 (заряд-дуга слияния 20): дуга 128×64
-  make(T.arc, 128, 64, (g) => {
-    for (const [w, a] of [[8, 0.2], [3, 0.6], [1.5, 1]] as const) {
-      g.lineStyle(w, 0xffffff, a);
-      g.beginPath(); g.arc(64, 150, 118, -Math.PI / 2 - 0.48, -Math.PI / 2 + 0.48); g.strokePath();
-    }
-  });
-  // FireRing21..34 (слияние 36): голубой шестиугольник из дуг
-  make(T.ice, 128, 128, (g) => {
-    g.lineStyle(6, 0x9fe0ff, 0.3);
-    g.strokePoints([0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 64 + Math.cos(i * Math.PI / 3) * 56, y: 64 + Math.sin(i * Math.PI / 3) * 56 })), true);
-    g.lineStyle(2, 0xe0f6ff, 1);
-    g.strokePoints([0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: 64 + Math.cos(i * Math.PI / 3) * 56, y: 64 + Math.sin(i * Math.PI / 3) * 56 })), true);
-  });
-}
 
 /** Ширина «спицы» слияния 20 (Unity: Add01 — тег 2; Add02, Add03 — теги 3, 4, scale 0.6) */
 const SPOKE_PHASE = [1, 3.8, 3.0, 5.8];
@@ -81,6 +68,8 @@ class Ezone extends DataSpell {
   private zoneTex = T.zone[0];
   /** 36: зона стоит в точке залпа */
   private park: { x: number; y: number } | null = null;
+  /** 36: шесть дуг SpecialSprite01..06 */
+  private ring: Phaser.GameObjects.Image[] = [];
 
   // ———— числа (StartInformation_B) ————
   private get area(): number { return Math.max(0.2, Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100); }
@@ -111,7 +100,6 @@ class Ezone extends DataSpell {
 
   onChange() {
     super.onChange();
-    textures();
     const k = this.kind;
     if (k === this.mode && this.co.length) return;
     this.mode = k;
@@ -127,7 +115,12 @@ class Ezone extends DataSpell {
 
   destroy() { this.clearColls(); this.co = []; }
 
-  private clearColls() { for (const c of this.colls) c.img?.destroy(); this.colls = []; }
+  private clearColls() {
+    for (const c of this.colls) c.img?.destroy();
+    this.colls = [];
+    for (const im of this.ring) im.destroy();
+    this.ring = [];
+  }
 
   private coll(withImg = true): Coll {
     const img = withImg ? W.scene.add.image(0, 0, T.zone[0]).setDepth(DEPTH.zone + 0.2).setBlendMode(Phaser.BlendModes.ADD) : null;
@@ -254,22 +247,25 @@ class Ezone extends DataSpell {
   // ———— Play_ElectricZone_Com01_Animation (20 Отладка молний): 4 «спицы» ————
   private *spoke(i: number): Generator<number, void, unknown> {
     const c = this.coll();
-    c.img?.setTexture(T.arc);
+    // Add01..03 без спрайта до первого кадра; материал EffectSprite = обычная альфа
+    c.img?.setBlendMode(Phaser.BlendModes.NORMAL).setVisible(false);
     const dir = i < 2 ? 1 : -1, sub = i >= 2 ? 0.6 : 1;
     let th = 0, r = 0;
-    c.follow = () => { c.x = W.player.x - Math.sin(th) * r; c.y = W.player.y - Math.cos(th) * r; c.img?.setPosition(c.x, c.y); };
+    // коллайдер — центр (0, 2.45) в повёрнутом кадре; картинка — у мага (pivot кадра в центре зоны)
+    c.follow = () => { c.x = W.player.x - Math.sin(th) * r; c.y = W.player.y - Math.cos(th) * r; c.img?.setPosition(W.player.x, W.player.y); };
     yield 0.1 + this.aDelay * SPOKE_PHASE[i];
     for (;;) {
       c.hits.clear(); c.dmg = this.dmg; c.on = true;
-      for (const deg of SPOKE_ANG) {
+      for (let k = 0; k < SPOKE_ANG.length; k++) {
         const S = this.cul * sub;
-        th = dir * deg * DEG;
+        th = dir * SPOKE_ANG[k] * DEG;
         // BoxCollider (2.2, 0.35·Cul), центр (0, 2.45) в повёрнутом кадре; экран: y вниз
         r = 2.45 * S * U;
         c.follow!(); c.a = -th;
         c.hl = 2.2 * S / 2 * U; c.hw = 0.35 * this.cul * S / 2 * U;
-        c.img?.setVisible(true).setRotation(c.a).setAlpha(0.925)
-          .setDisplaySize(c.hl * 2, c.hl);
+        // Add02/Add03 — flipX (зеркало вокруг pivot = отрицательный scaleX), α 0.925
+        c.img?.setTexture(INC[k]).setOrigin(INC_PIV[k][0], 1 - INC_PIV[k][1]).setVisible(true).setRotation(0).setAlpha(0.925)
+          .setScale(S * PX * -dir, S * PX);
         yield this.aDelay;
       }
     }
@@ -277,9 +273,22 @@ class Ezone extends DataSpell {
 
   // ———— Play_FrozenHeart_Animation (36 Ледяное сердце) ————
   private *heart(): Generator<number, void, unknown> {
-    const c = this.coll();
-    c.img?.setTexture(T.ice).setVisible(false);
+    const c = this.coll(false);
+    // 6 SpecialSprite (SpecialGround): Obj_ElectricZone стоит в точке залпа, масштаб корня — на детей; материал — обычная альфа
+    const sp = HEX.map(() => W.scene.add.image(0, 0, RING[12]).setDepth(DEPTH.zone + 0.2).setBlendMode(Phaser.BlendModes.NORMAL));
+    this.ring = sp;
+    // кадр на всех шести дугах; последний (FireRing34) остаётся до следующего залпа — в оригинале спрайты не гасятся
+    const show = (f: number, sc: number, px: number, py: number) => {
+      const k = RING[f].endsWith('_s') ? 0.25 : 1;
+      HEX.forEach(([hx, hy, rot], j) => {
+        sp[j].setTexture(RING[f]).setOrigin(RING_PIV[f][0], 1 - RING_PIV[f][1]).setPosition(px + hx * sc * U, py - hy * sc * U)
+          .setRotation(-rot * DEG).setScale(sc * PX * k).setVisible(true);
+      });
+    };
     let n = 0;
+    // до первого залпа в сцене стоит FireRing33; корень Start_FrozenHeart: localScale = Cul − 0.2
+    this.park = { x: W.player.x, y: W.player.y };
+    show(12, this.cul - 0.2, this.park.x, this.park.y);
     for (;;) {
       yield this.aDelay + 0.25;
       c.hits.clear(); c.on = true;
@@ -291,11 +300,10 @@ class Ezone extends DataSpell {
       for (let f = 0; f < 14; f++) {
         if (f === 11) c.on = false;
         c.x = this.park.x; c.y = this.park.y; c.a = 0; c.hl = c.hw = ICE_COLL[f] * sc / 2 * U;
-        c.img?.setVisible(true).setPosition(c.x, c.y).setAlpha(f < 11 ? 1 : (14 - f) / 4)
-          .setDisplaySize(ICE_COLL[f] * sc * U, ICE_COLL[f] * sc * U);
+        show(f, sc, c.x, c.y);
         yield ICE_WAIT[f];
       }
-      c.on = false; c.hl = 0; c.img?.setVisible(false);
+      c.on = false; c.hl = 0;
     }
   }
 }

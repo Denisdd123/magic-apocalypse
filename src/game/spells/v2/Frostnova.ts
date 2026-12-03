@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
@@ -9,43 +10,31 @@ import { Co, PX, U } from './_orig';
 const BLOSSOM_RANGE = 28;
 /** Землетрясение: ApplyStunTime */
 const STUN = 0.2;
-const T = { ice: 'fn_ice', quake: 'fn_quake' };
+const T = { white: 'fn_white' };
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 /** кадры оригинала (холсты Unity: Explosion12/30/35 500², Explosion48 720²) */
 const EX12 = seq('Explosion12', 8), EX30 = seq('Explosion30', 7), EX35 = seq('Explosion35', 8), EX48 = seq('Explosion48', 14);
+/** Снежное цветение (87): 8 кадров 446…305 px; Большой разлом (91): два слоя 701² (основа, Explosion91_01) и 713² (_Sub, Explosion91_02) */
+const EX87 = seq('Explosion87', 8);
 /** Для GameScene.preload: [ключ, путь от public] */
 export const FROSTNOVA_LOAD: [string, string][] = [
-  ...[...seq('Explosion12', 8), ...seq('Explosion30', 8), ...seq('Explosion35', 8), ...seq('Explosion48', 14)]
+  ...[...seq('Explosion12', 8), ...seq('Explosion30', 8), ...seq('Explosion35', 8), ...seq('Explosion48', 14), ...EX87, 'Explosion91_01', 'Explosion91_02']
     .map((k): [string, string] => [k, `vfx/frostnova/orig/${k}.png`]),
 ];
 
 function textures() {
   const tx = W.scene.textures;
-  const make = (key: string, w: number, draw: (g: Phaser.GameObjects.Graphics) => void) => {
-    if (tx.exists(key)) return;
-    const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
-    draw(g); g.generateTexture(key, w, w); g.destroy();
-  };
-  // Explosion12 500 px: короткие тонкие голубые иглы по кольцу (≈0.55…1.0 R), центр пустой
-  make(T.ice, 500, (g) => {
-    const c = 250;
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2 + Math.sin(i * 7.3) * 0.03;
-      const r0 = 120 + ((i * 37) % 60), r1 = r0 + 30 + ((i * 53) % 70) + (i % 9 === 0 ? 60 : 0);
-      g.lineStyle(i % 3 ? 3 : 5, 0xb0f0ff, 1);
-      g.lineBetween(c + Math.cos(a) * r0, c + Math.sin(a) * r0, c + Math.cos(a) * r1, c + Math.sin(a) * r1);
-    }
-  });
-  // Explosion48 720 px (рисуем 120): бурое кольцо трещин
-  make(T.quake, 120, (g) => {
-    const c = 60;
-    g.lineStyle(3, 0xd0a878, 1); g.strokeCircle(c, c, 50);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      g.lineStyle(2, 0xd0a878, 1); g.lineBetween(c + Math.cos(a) * 18, c + Math.sin(a) * 18, c + Math.cos(a + 0.15) * 56, c + Math.sin(a + 0.15) * 56);
-    }
-  });
+  if (tx.exists(T.white)) return;
+  // подложка Большого разлома: белый прямоугольник (UI_WhiteGround 720×1280), красится кодом оригинала
+  const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
+  g.fillStyle(0xffffff, 1); g.fillRect(0, 0, 4, 4); g.generateTexture(T.white, 4, 4); g.destroy();
 }
+
+/** Explosion91_Animation: основной слой, _Sub и подложка EffectGround_IceNovaA (все материал EffectSprite = обычная альфа) */
+interface Rift { t: number; main: Phaser.GameObjects.Image; sub: Phaser.GameObjects.Image; gr: Phaser.GameObjects.Image }
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const rgbTint = (r: number, g: number, b: number) =>
+  (Math.round(clamp01(r) * 255) << 16) | (Math.round(clamp01(g) * 255) << 8) | Math.round(clamp01(b) * 255);
 
 interface Hit { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number>; kind: 'abs' | 'quake'; done: boolean; rift?: boolean }
 
@@ -62,6 +51,7 @@ interface Hit { x: number; y: number; t: number; half: number; dmg: number; hits
 class Frostnova extends DataSpell {
   private co: Co | null = null;
   private hits: Hit[] = [];
+  private rifts: Rift[] = [];
   /** StunResistance врагов (по id): 1 → ×0.67 после каждого оглушения */
   private stunRes = new Map<number, number>();
 
@@ -85,12 +75,17 @@ class Frostnova extends DataSpell {
     if (!this.co) this.co = new Co(this.loop());
   }
 
-  destroy() { this.co = null; this.hits.length = 0; this.stunRes.clear(); }
+  destroy() {
+    this.co = null; this.hits.length = 0; this.stunRes.clear();
+    for (const r of this.rifts) { r.main.destroy(); r.sub.destroy(); r.gr.destroy(); }
+    this.rifts.length = 0;
+  }
 
   update(dt: number) {
     if (!this.co) this.onChange();
     this.co!.update(dt);
     this.updateHits(dt);
+    this.updateRifts(dt);
   }
 
   // ———— Play_IceNova ————
@@ -131,8 +126,11 @@ class Frostnova extends DataSpell {
     if (abs) this.hits.push({ x, y, t: 0, half: half * 1.25, dmg: 0, hits: hitSet, kind: 'abs', done: false });
     const sc = base * area * PX;
     if (base === 1.45) {
-      // Снежное цветение (слияние, вне беты): прежняя заглушка
-      W.fx.puff(x, y, 500 * base * area * PX, 0xffffff, 0.48, T.ice, rot);
+      // Explosion87_Animation: 8 кадров по 0.03 с (01 — окно коллайдера), поворот z = Random(0, 361)°, масштаб area (с k) × 1.45;
+      // цвет кадра 01 (0.905, 0.98, 1, 0.9), кадры 02..08 (0.737, 0.941, 1, 0.9)
+      W.fx.anim(x, y, EX87, 0.03, 0.03, sc, sc, {
+        hook: (img, _t, f) => { img.setRotation(rot).setTint(f === 0 ? 0xe7faff : 0xbcf0ff).setAlpha(0.9); },
+      });
     } else if (abs) {
       // Explosion30_Animation: кадр 01 держится оба окна (0.03 + 0.03), далее 02..07 по 0.06 с, 08 не показывается
       W.fx.anim(x, y, EX30, 0.06, 0.06, sc);
@@ -149,9 +147,52 @@ class Frostnova extends DataSpell {
     const h: Hit = { x, y, t: 0, half, dmg: this.dmg, hits: new Set(), kind: 'quake', done: false, rift };
     this.quakeHit(h);
     this.hits.push(h);
-    // картинка: Explosion48 720 px × 0.875 × Area; Explosion91 — размер кадров не разобран (заглушка по коллайдеру)
-    if (rift) W.fx.puff(x, y, half * 2.2, 0xffffff, 1.4, T.quake);
+    // картинка: Explosion48 720 px × 0.875 × Area; Explosion91 — два слоя + подложка (Explosion91_Animation)
+    if (rift) this.addRift(x, y, scale);
     else W.fx.anim(x, y, EX48, 0.06, 0.06, scale * this.area * PX);   // Explosion48_Animation: 14 кадров по 0.06 с
+  }
+
+  /** Explosion91_Animation: scale = 0.25 + 0.5·Area (localScale корня); дети: основа (z 0), _Sub (z +0.1, позади), подложка ×4 (z +70) */
+  private addRift(x: number, y: number, scale: number) {
+    const s = scale * PX;
+    const mk = (key: string, ox: number, oy: number, depth: number) =>
+      W.scene.add.image(x, y, key).setOrigin(ox, 1 - oy).setScale(s).setDepth(depth).setBlendMode(Phaser.BlendModes.NORMAL);
+    const main = mk('Explosion91_01', 0.51493543, 0.51003087, DEPTH.fx);
+    const sub = mk('Explosion91_02', 0.513, 0.509, DEPTH.fx - 0.1);
+    const gr = W.scene.add.image(x, y, T.white).setDisplaySize(720 * 4 * s, 1280 * 4 * s).setDepth(0.5);
+    const r: Rift = { t: 0, main, sub, gr };
+    this.rifts.push(r);
+    this.paintRift(r);
+  }
+
+  /** цвета по кадрам корутины: 3 окна по 0.06 с, затем 20 тиков затухания (alpha −0.05·i, подложка 0.45 − 0.0225·i) */
+  private paintRift(r: Rift) {
+    const w = unityWait(0.06), k = Math.floor(r.t / w);
+    let m: number[], sb: number[], ga = 0.45;
+    if (k === 0) { m = [1, 0.9, 0.3, 1]; sb = [0.4, 0.3, 0.25, 1]; }
+    else if (k === 1) { m = [1, 0.7, 0.22, 1]; sb = [0.35, 0.1, 0.05, 1]; }
+    else if (k === 2) { m = [1, 0.53, 0.08, 1]; sb = [0.3, 0.08, 0.03, 1]; }
+    else {
+      const i = k - 2;
+      m = [1 - 0.04 * i, 0.53 - 0.035 * i, 0.08 - 0.001 * i, 1 - 0.05 * i];
+      sb = [0.3, 0.08, 0.03, 1 - 0.05 * i];
+      ga = 0.45 - 0.0225 * i;
+    }
+    r.main.setTint(rgbTint(m[0], m[1], m[2])).setAlpha(clamp01(m[3]));
+    r.sub.setTint(rgbTint(sb[0], sb[1], sb[2])).setAlpha(clamp01(sb[3]));
+    r.gr.setTint(rgbTint(0.0095, 0.005, 0)).setAlpha(clamp01(ga));
+  }
+
+  private updateRifts(dt: number) {
+    const life = 23 * unityWait(0.06);
+    for (let i = this.rifts.length - 1; i >= 0; i--) {
+      const r = this.rifts[i];
+      r.t += dt;
+      if (r.t >= life) {
+        r.main.destroy(); r.sub.destroy(); r.gr.destroy();
+        this.rifts[i] = this.rifts[this.rifts.length - 1]; this.rifts.pop();
+      } else this.paintRift(r);
+    }
   }
 
   private quakeHit(h: Hit) {

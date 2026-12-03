@@ -3,7 +3,7 @@ import { SPELL_BY_ID } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { boxDamage, Co, OrigBullets, type OBullet, TICK, U } from './_orig';
+import { boxDamage, Co, OrigBullets, type OBullet, PX, TICK, U } from './_orig';
 
 const DEG = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -15,52 +15,19 @@ const FLOOD_Y = [-4.2, -2.1, 0, 2.1, 4.2];
 /** 48 Феникс: веер относительно джойстика, без повторов до опустошения */
 const PHOENIX_FAN = [-40, -20, 0, 20, 40];
 
-// ——— текстуры-заглушки по меркам спрайтов (rect 800×300, рисуем 200×75 = ×4; рисуем с Денисом позже) ———
-const K = 4;
+// ——— кадры оригинала (холсты spritedata: Incinerate4/8/29 800×300, 9 1280×300, 33 1120×620, 44 600×225; PPU 100, pivot центр → масштаб = localScale × PX) ———
 type Kind = 'water' | 'ice' | 'lava' | 'flood' | 'phoenix' | 'glacium';
-const COLORS: Record<Kind, [number, number, number]> = {
-  // тело, гребень, хвост
-  water: [0x33c6ff, 0xffffff, 0x1f8fd0],      // Incinerate4
-  ice: [0x9fe4ff, 0xffffff, 0x6fb8e8],        // Incinerate9
-  lava: [0xd8261a, 0x1a0a08, 0xffb030],       // Incinerate8: красное тело, чёрный гребень, жёлто-оранжевый хвост
-  flood: [0x2fa8ff, 0xe8fbff, 0x1a70c0],      // Incinerate29
-  phoenix: [0xff5a1a, 0xfff0b0, 0xc01808],    // Incinerate33
-  glacium: [0xbff0ff, 0xffffff, 0x80c8f0],    // Incinerate44
-};
-/** кадры оригинала (Incinerate4 / 9 / 8; холсты 800×300, 1280×300, 800×300; PPU 100, pivot центр → масштаб = localScale × PX) */
-const REAL: Partial<Record<Kind, number>> = { water: 4, ice: 9, lava: 8 };
-const texKey = (k: Kind, f: number) => (REAL[k] ? `tsu_Incinerate${REAL[k]}_0${f + 1}` : `ts_${k}_${f}`);
+/** номер Incinerate и число кадров (у 33 Феникса — 4, у остальных 3) */
+const REAL: Record<Kind, [number, number]> = { water: [4, 3], ice: [9, 3], lava: [8, 3], flood: [29, 3], phoenix: [33, 4], glacium: [44, 3] };
+const texKey = (k: Kind, f: number) => `tsu_Incinerate${REAL[k][0]}_0${f + 1}`;
+/** Explosion102_Animation (C_Battle_AllyExplosion.c:2925): SpriteList_Explosion01..15[50] = Explosion50_01..14 (380×380; индекс списка = номер спрайта, как у 105 → Explosion105; 15-го кадра нет), кадры 0.03, 0.03, затем Delay_ExplosionAni 0.04; BaseExplosionScale 0.7 */
+const EXPL = Array.from({ length: 14 }, (_, i) => `tsu_Explosion50_${String(i + 1).padStart(2, '0')}`);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
-export const TSUNAMI_LOAD: [string, string][] = Object.values(REAL).flatMap((n) =>
-  [1, 2, 3].map((f): [string, string] => [`tsu_Incinerate${n}_0${f}`, `vfx/tsunami/orig/Incinerate${n}_0${f}.png`]));
-/** множитель масштаба: заглушки нарисованы в 1/4 размера, кадры оригинала — в полный */
-const kk = (k: Kind) => (REAL[k] ? 1 : K);
-/** длина видимой части кадров 01..03 (720 / 685 / 644 из 800) */
-const FRAME_LEN = [0.9, 0.856, 0.805];
-
-function textures() {
-  const tx = W.scene.textures;
-  for (const kind of Object.keys(COLORS) as Kind[]) {
-    if (REAL[kind]) continue;
-    const [body, crest, tail] = COLORS[kind];
-    FRAME_LEN.forEach((len, f) => {
-      const key = texKey(kind, f);
-      if (tx.exists(key)) return;
-      const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
-      const w = 200, h = 75, x1 = 100 + (w * len) / 2 - 2, x0 = 100 - (w * len) / 2;
-      // рваный хвост слева
-      g.fillStyle(tail, 0.55);
-      for (let i = 0; i < 6; i++) g.fillEllipse(x0 + 14 + i * 9, 20 + ((i * 17) % 36), 26, 7);
-      // тело
-      g.fillStyle(body, 0.85); g.fillEllipse((x0 + x1) / 2 + 8, 37, (x1 - x0) * 0.86, 62);
-      g.fillStyle(body, 1); g.fillEllipse((x0 + x1) / 2 + 22, 37, (x1 - x0) * 0.6, 50);
-      // гребень спереди (справа)
-      g.fillStyle(crest, 1); g.fillEllipse(x1 - 16, 37, 26, 58);
-      g.fillStyle(body, 1); g.fillEllipse(x1 - 26, 37, 18, 46);
-      g.generateTexture(key, w, h); g.destroy();
-    });
-  }
-}
+export const TSUNAMI_LOAD: [string, string][] = [
+  ...Object.values(REAL).flatMap(([n, c]) =>
+    Array.from({ length: c }, (_, i): [string, string] => [`tsu_Incinerate${n}_0${i + 1}`, `vfx/tsunami/orig/Incinerate${n}_0${i + 1}.png`])),
+  ...EXPL.map((k): [string, string] => [k, `vfx/tsunami/orig/${k.slice(4)}.png`]),
+];
 
 /** кадр по циклу 01 → 02 → 03 → 02 */
 const CYCLE = [0, 1, 2, 1];
@@ -99,7 +66,6 @@ class Tsunami extends DataSpell {
 
   onChange() {
     super.onChange();
-    textures();
     if (!this.co) this.co = new Co(this.loop());
   }
 
@@ -171,11 +137,11 @@ class Tsunami extends DataSpell {
   private baseWave(kind: Kind, x: number, y: number, ang: number, step: number, sc: number, life: number, o: Partial<OBullet> = {}): OBullet {
     const b = this.bullets.fire({
       x, y, ang, sp: (step * this.flow / TICK) * U, life,
-      tex: texKey(kind, 0), scaleX: kk(kind) * sc,
+      tex: texKey(kind, 0), scaleX: sc,
       hl: 1.7 * sc * U, hw: 1.4 * sc * U, cx: 1.1 * sc * U,
       pierce: 999, dmg: this.dmg * this.sumDmg, src: this.def.id, ...o,
     });
-    if (kind === 'lava') b.img.setBlendMode(Phaser.BlendModes.NORMAL);
+    if (kind !== 'water' && kind !== 'ice') b.img.setBlendMode(Phaser.BlendModes.NORMAL);
     return b;
   }
 
@@ -254,7 +220,7 @@ class Tsunami extends DataSpell {
     const S = this.size, sx = S * 0.15 + 0.75, sy = S * 0.1 + 0.55;
     const b = this.bullets.fire({
       x: bx, y: by, ang, sp: (0.48 / TICK) * U, life: 43 * TICK,
-      tex: texKey('phoenix', 0), scaleX: K * sx, scaleY: K * sy,
+      tex: texKey('phoenix', 0), scaleX: sx, scaleY: sy,
       hl: 3.75 * sx * U, hw: 3.25 * sy * U, pierce: 999, dmg: this.dmg, src: this.def.id,
       data: { kind: 'phoenix', fd: 0.05, i: 0, nextT: 0.05, phase: 0, freeze: false, boom: 0 } as WaveData,
       alpha: (bb) => (bb.t < 35 * TICK ? 0.85 : 0.8 - 0.1 * Math.floor((bb.t - 35 * TICK) / TICK)),
@@ -264,17 +230,18 @@ class Tsunami extends DataSpell {
         // Tsunami102_Animation: кадры 2/3/4 по 0.05 с → 1, 1, 2 взрыва ID 102
         while (bb.t >= d.nextT && d.i < 3) {
           d.i++; d.nextT += 0.05;
+          bb.img.setTexture(texKey('phoenix', d.i));
           const k = d.i === 3 ? 2 : 1, rr = [3.3, 3.6, 3.9][d.i - 1];
           for (let j = 0; j < k; j++) {
             const a = Math.random() * Math.PI * 2, r = rnd(1, rr);
             const ex = bb.x + Math.cos(a) * r * U, ey = bb.y + Math.sin(a) * r * U, half = 2.5 * 0.7 / 2 * U;
             boxDamage(ex, ey, 0, half, half, this.dmg * 0.25, this.def.id);
-            W.fx.puff(ex, ey, half * 2.4, 0xff7a30, 0.3);
+            W.fx.anim(ex, ey, EXPL, 0.03, 0.04, 0.7 * PX);
           }
         }
       },
     });
-    b.img.setBlendMode(Phaser.BlendModes.ADD);
+    b.img.setBlendMode(Phaser.BlendModes.NORMAL);
   }
 
   /** ID 123 (Глейсиум): scale (S·0.6 + 0.6, S·0.5 + 0.5), коллайдер (3, 2.8) центр (1.5, 0), MovingE 0.28, AnimationE */
@@ -283,7 +250,7 @@ class Tsunami extends DataSpell {
     const hl = 1.5 * sx * U;
     const b = this.bullets.fire({
       x: bx, y: by, ang, sp: (0.28 * this.flow / TICK) * U, life: 99,
-      tex: texKey('glacium', 0), scaleX: K * sx, scaleY: K * sy,
+      tex: texKey('glacium', 0), scaleX: sx, scaleY: sy,
       hl: 0, hw: 1.4 * sy * U, cx: 1.5 * sx * U, pierce: 999, dmg: this.dmg, src: this.def.id,
       data: { kind: 'glacium', fd: 0, i: 0, nextT: wait0, phase: 0, freeze: false } as WaveData,
       step: (bb) => {
@@ -300,6 +267,7 @@ class Tsunami extends DataSpell {
       },
     });
     b.alpha = () => 1;
+    b.img.setBlendMode(Phaser.BlendModes.NORMAL);
   }
 }
 
