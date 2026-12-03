@@ -2,7 +2,7 @@ import { PASSIVES, SPELLS } from '../game/SpellBook';
 import { W } from '../game/World';
 import { clearModals, fmtTime, icon } from './ui';
 import { RARITY, SYNERGIES, artifactById } from '../game/Artifacts';
-import { artIcon, artifactText, synergyHtml } from './chest';
+import { artIcon, artifactText, synergyHtml, synergyPopup } from './chest';
 
 function artifactsHtml() {
   if (!W.artifacts.owned.length) return '<div class="empty">Артефактов пока нет.<br>Ищи сундуки — стрелка у края экрана покажет, где он.</div>';
@@ -30,6 +30,7 @@ function subPanel(title: string, sub: string, body: string) {
   const s = div('modal subpanel', `<button class="close">✕</button><h1>${esc(title)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}<div class="panel">${body}</div>`);
   s.querySelector('.close')!.addEventListener('click', () => s.remove());
   root().appendChild(s);
+  return s;
 }
 
 function spellsHtml() {
@@ -114,7 +115,11 @@ export function showPause(onResume: () => void, onQuit: () => void) {
     const k = b.dataset.k;
     if (k === 'magic') subPanel('Магия', '', spellsHtml());
     if (k === 'art') subPanel('Артефакты', `${W.artifacts.owned.length} шт.`, artifactsHtml());
-    if (k === 'syn') subPanel('Синергии', `Активно: ${W.artifacts.synergies.size} из ${SYNERGIES.length}`, SYNERGIES.map((s) => synergyHtml(s)).join(''));
+    if (k === 'syn') {
+      // Е12: нажатие по синергии в списке — то же окно, что и из сундука
+      const panel = subPanel('Синергии', `Активно: ${W.artifacts.synergies.size} из ${SYNERGIES.length}`, SYNERGIES.map((s) => synergyHtml(s)).join(''));
+      panel.querySelectorAll('.syn').forEach((el, i) => el.addEventListener('click', () => synergyPopup(SYNERGIES[i], [])));
+    }
     if (k === 'quit') {
       const c = div('modal confirm', '<h1>Завершить забег?</h1><div class="btns"><button class="y">Да</button><button class="n">Нет</button></div>');
       c.querySelector('.y')!.addEventListener('click', () => { clearModals(); onQuit(); });
