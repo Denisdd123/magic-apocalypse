@@ -95,11 +95,12 @@ const randInt = (a: number, b: number) => a + Math.floor(Math.random() * (b - a)
 export const BETA_MERGES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 63]);
 
 /**
- * Слияния, после которых заклинание-донор замолкает: секция слияний StartInformation_B (после секций заклинаний)
- * делает StopCoroutine его корутин. Проверено по asm: 22 (0x11dbb9c: Дух — Obj_UnitSpiritMid off, Spirit01_Motion,
- * Familiar_Attack), 47 (0x11de7c0: Play_Incinerate), 63 (0x11dfac8: Play_ThunderA/C). Остальные слияния — HOLES.md Г7.
+ * Донор слияния замолкает: секция слияний StartInformation_B в ветке Contains(10000+id) делает StopCoroutine
+ * корутин донора / SetActive(false) его объектов. Проход по всем веткам — research/tools/merge_stops.py
+ * (итог research/merge_stops.txt, HOLES.md Г7). Не гасят донора только эти ветки: 9 и 57 (Щит не трогают),
+ * 26 (Маг. круг не трогают; 28 обнуляет его уровень → Stop Play_MagicCircle). Доноры-пассивки (18, 27, 40) не заклинания.
  */
-const DONOR_OFF = new Set([22, 47, 63]);
+const DONOR_KEEP = new Set([9, 26, 57]);
 
 export class SpellBook {
   spells = new Map<string, Spell>();
@@ -408,15 +409,14 @@ export class SpellBook {
     this.applyCombo(c);
   }
 
-  /** Слияние: основа получает модификаторы и механику слияния. Донор ОСТАЁТСЯ: в оригинале ветка
-   *  AbilityStatApply ≥ 10001 (@0x1210a00+) только применяет эффекты ID_01..; Learn донора не трогается,
-   *  его свойства лишь не участвуют в других слияниях (Create_Ability, levelup.md §2). */
+  /** Слияние: основа получает модификаторы и механику слияния. Learn донора не трогается (AbilityStatApply ≥ 10001
+   *  только применяет эффекты ID_01..), но его атака гаснет (StartInformation_B, кроме DONOR_KEEP). */
   applyCombo(c: ComboData) {
     this.fusions.add(c.id);
     const base = this.spells.get(KEY_BY_ID[c.base.spell]) as DataSpell | undefined;
     if (base) { base.fusion = c; base.onChange(); }
     else this.globalCombos.add(c.id);
-    if (DONOR_OFF.has(c.id)) {
+    if (!DONOR_KEEP.has(c.id)) {
       const donor = this.spells.get(KEY_BY_ID[c.donor.spell]);
       if (donor) { donor.off = true; donor.destroy(); }
     }

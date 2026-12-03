@@ -77,7 +77,7 @@ interface Shock {
  *     (Incinerate32, масштаб 1.8 × (0.5·Size + 0.8), +1.25 ед., ElectricG), урон ×6 в коде (текст ×7);
  *  63 Дисчардж — Play_Electric, ID 125: молния 471 (0–4 шага по 0.6 ед.) → взрыв 124 + 3 молнии (Random(0,90) + 0/120/240°),
  *     каждая 15 шагов по 1.15 ед. за 0.03 с; урон ×20 в коде (текст ×12).
- *  Доноры этих слияний выключаются (SpellBook DONOR_OFF).
+ *  Доноры этих слияний выключаются (SpellBook: все, кроме DONOR_KEEP).
  */
 class Eshock extends DataSpell {
   private co: Co | null = null;
