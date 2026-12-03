@@ -179,7 +179,6 @@ export class GameScene extends Phaser.Scene {
     W.zone.onMerchant = () => { if (!this.zoneQ.includes('shop')) this.zoneQ.push('shop'); };
     this.chestQ = [];
     W.pickups.onChest = (t) => { this.chestQ.push(t); };
-    W.pickups.onRune = (r) => toast(`<b style="color:#${RUNES[r].tint.toString(16).padStart(6, '0')}">${RUNES[r].name}</b><br>${RUNES[r].text}`, 2000);
     W.artifacts.onSynergy = (syn) => toast(`Синергия активирована!<br><b>${syn.emoji} ${syn.name}</b><br>${syn.text.join('<br>')}`, 3200);
     // стартовые кристаллы вокруг мага и кристаллы на плитках поля — как в оригинале (Orbs.startField)
     W.orbs.startField();
