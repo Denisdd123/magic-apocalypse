@@ -146,7 +146,8 @@ class Ray extends DataSpell {
   /** ArcaneRayA/B_Animation: шаги 0.06 с (цвет, смена спрайтов), мерцание 517, затухание */
   private beamStep(b: OBullet, mode: Mode, rotating: boolean) {
     const d = b.data, P = W.player;
-    if (rotating) b.ang = d.base + this.rot;
+    // 516/C16: луч — дочерний объект вращающейся группы: поворачиваем и картинку, а не только хитбокс
+    if (rotating) { b.ang = d.base + this.rot; b.img.setRotation(b.ang); }
     const c = Math.cos(b.ang), s = Math.sin(b.ang);
     // луч начинается у кружка (0.35 ед. от мага): изображение с началом в левом крае
     const ox = P.x + c * RING_OFF * U, oy = P.y + s * RING_OFF * U;
