@@ -131,7 +131,7 @@ export function showRevive(onRevive: () => void, onDie: () => void) {
   const m = div('modal revive', `
     <div class="rcv">
       <i class="rv-ground"></i><i class="rv-ankh"></i>
-      <h1 class="rv-title">Жизнь или смерть</h1>
+      <h1 class="rv-title">RISE AGAIN?</h1>
       <button class="rv-btn rv-yes"><i style="background-image:url('/art/ui/rev_select.webp')"></i>Возродиться</button>
       <button class="rv-btn rv-no"><i style="background-image:url('/art/ui/rev_cancel.webp')"></i>Умереть</button>
     </div>`);
@@ -148,7 +148,7 @@ export function showDeath(onRetry: () => void, onMenu: () => void) {
     <div class="dcv">
       <button class="dstat" aria-label="О персонаже"></button>
       <button class="ddmg" aria-label="История боя"></button>
-      <h1 class="dtitle">Эксперимент провален</h1>
+      <h1 class="dtitle">THE ABYSS CLAIMS YOU</h1>
       <i class="dline"></i>
       <div class="darea">Разлом · первая зона</div>
       <i class="dico dtime"></i><b class="dnum dtn">${fmtTime(W.time)}</b>
