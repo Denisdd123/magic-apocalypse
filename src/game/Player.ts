@@ -68,7 +68,8 @@ export class Player {
   }
 
   /** ManaCost = Dictionary_AllStat[clamp(Level, 1, 100)]["마나 요구량"] */
-  get xpNeed() { return MANA_COST[Math.max(1, Math.min(LEVEL_MAX, this.level))]; }
+  get levelMax() { return LEVEL_MAX + W.stats.levelMaxPlus; }
+  get xpNeed() { return MANA_COST[Math.max(1, Math.min(this.levelMax, this.level))]; }
 
   /** кадр анимации смерти; true — доиграла, мага не видно (Sprite_Trans) */
   playDeath(dt: number) {
@@ -176,7 +177,7 @@ export class Player {
    * лечение LevelHpNum % (эффект 60), экран левел-апа. Один вызов — не больше одного экрана; уровень растёт при выборе карточки.
    */
   manaGain(v: number) {
-    if (this.dead || this.level >= LEVEL_MAX) return;
+    if (this.dead || this.level >= this.levelMax) return;
     this.xp += v;
     if (this.xp >= this.xpNeed && this.pendingLevels === 0) {
       this.xp -= this.xpNeed;

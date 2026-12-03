@@ -91,10 +91,10 @@ const SPELL_IDS = new Set(Object.keys(KEY_BY_ID).map(Number));
 const DEF_BY_OID = (oid: number) => SPELLS.find((d) => d.id === KEY_BY_ID[oid]);
 /** Group «каждый уровень одно и то же» / «колонка = уровень» живут в данных уровней заклинаний 2.2 (сверено с levelup.md §5) */
 const randInt = (a: number, b: number) => a + Math.floor(Math.random() * (b - a)); // Random.Range(int): b не включается
-/** Слияния 26–28 в оригинале закрыты до зоны 4 (Game_AreaMaxNum ≤ 3) — решение Дениса 2026-11-26: в 3.0 открыты всегда. 60 не делаем. */
+/** Слияния 26–28 в оригинале закрыты до зоны 4 (Game_AreaMaxNum ≤ 3) — решение Дениса 2026-11-26: в 3.0 открыты всегда. 60 — только после 26 и ровно 2 слияний (условие зоны ≥ 7 снято). */
 
 /** Демо 3.0 beta (решение Дениса 2026-11-26): игроку предлагаются только эти слияния, остальные включим позже */
-export const BETA_MERGES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 63]);
+export const BETA_MERGES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]);
 
 /**
  * Донор слияния замолкает: секция слияний StartInformation_B в ветке Contains(10000+id) делает StopCoroutine
@@ -242,6 +242,13 @@ export class SpellBook {
       cdr: this.globalCombos.has(26) ? Math.min(0.5, 0.003 * lv) : 0,
       atk: this.globalCombos.has(28) ? 0.2 * this.fusions.size : 0,
     };
+    // 60: L = сумма уровней всех изученных заклинаний (StartInformation_B @0x11c39a0)
+    if (this.globalCombos.has(60)) {
+      let sum = 0;
+      for (const id of SPELL_IDS) sum += this.magicLevel(id);
+      s.deusDmg = sum * 0.01;
+      s.deusCd = Math.min(0.9, sum * 0.001);
+    }
     s.amp += want.amp - g.amp; s.size += want.size - g.size; s.atkPct += want.atk - g.atk;
     if (want.cdr !== g.cdr) { s.cdr = 1 - (1 - s.cdr) / (1 - g.cdr) * (1 - want.cdr); }
     this.globApplied = want;
@@ -260,7 +267,7 @@ export class SpellBook {
 
   /** List_ApplyMagicComPossible (Create_Ability, levelup.md §2 шаг 3) */
   availableMerges(): number[] {
-    if (this.comboQuota() <= this.mergeNum) return [];
+    if (this.comboQuota() <= this.mergeNum || this.learn.includes(10060)) return []; // после 60 слияний нет
     const learned = this.learn.slice();
     const rm = (v: number) => { const i = learned.indexOf(v); if (i >= 0) learned.splice(i, 1); };
     for (const x of this.learn) {
@@ -280,6 +287,8 @@ export class SpellBook {
       if (this.magicLevel(a.parent) < a.maxLevel || this.magicLevel(b.parent) < b.maxLevel) continue;
       out.push(j);
     }
+    // 60 «Деус экс махина»: без ингредиентов — «слияние 26 + ровно 2 слияния» (levelup.md, Button_MagicCom_Decision)
+    if (this.mergeNum === 2 && this.learn.includes(10026)) out.push(60);
     return out;
   }
 
@@ -472,6 +481,12 @@ export class SpellBook {
       if (donor) { donor.off = true; donor.destroy(); }
     }
     for (const m of c.mods) if (m.stat === 'revive' && m.op === 'add') W.stats.revives += m.v;
+    for (const e of MERGE[c.id]?.effects ?? []) {
+      if (!e) continue;
+      if (e[0] === 35) W.stats.artFx[35] = (W.stats.artFx[35] ?? 0) + e[1]; // квота слияний
+      if (e[0] === 106) W.stats.levelMaxPlus += e[1]; // макс. уровень
+    }
+    this.globT = 0;
   }
 
   /** Очарование выбранного заклинания */
@@ -487,7 +502,7 @@ export class SpellBook {
     return {
       kind: 'combo', id: 'combo' + c.id, oid: 10000 + c.id, icon: 'combo_' + num + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''),
       title: c.name, level: 0, isNew: false, attr: false, combo: c,
-      lines: [`${nm(c.base.spell)} + ${nm(c.donor.spell)}`, ...c.mechanics, ...c.mods.filter((m) => m.op !== 'note').map((m) => m.text)],
+      lines: [...(c.base.spell ? [`${nm(c.base.spell)} + ${nm(c.donor.spell)}`] : []), ...c.mechanics, ...c.mods.filter((m) => m.op !== 'note').map((m) => m.text)],
     };
   }
 

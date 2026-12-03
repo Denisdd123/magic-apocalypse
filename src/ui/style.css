@@ -630,3 +630,6 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 /* Е11: список синергий картинками, прокрутка — у .panel */
 .syngrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .syngrid .chip.syn { width: 100%; height: auto; aspect-ratio: 1; }
+/* 60 «Деус экс махина»: пять длинных строк — мельче, чтобы влезли */
+.levelup .card.nobase .line, .levelup .card.nobase .pair { font-size: max(8.5px, calc(var(--u) * 14)); line-height: 1.1; margin: 0; }
+.levelup .card.nobase .badge { display: none; }

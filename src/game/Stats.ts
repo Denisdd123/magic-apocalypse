@@ -58,6 +58,11 @@ export class Stats {
   artifactCdr = 0;   // сокращение перезарядки артефактов (Шестерёнки, Стимпанк), доля
   /** Доп. шанс крита конкретного заклинания (Сюрикен), доля. todo: учесть в DataSpell/Enemies.damage */
   spellCrit: Record<string, number> = {};
+  /** Слияние 60 «Деус экс махина»: урон всех заклинаний ×(1 + deusDmg), перезарядка ×(1 − deusCd) */
+  deusDmg = 0;
+  deusCd = 0;
+  /** эффект 106 слияний (28: +5, 60: +10) — AllyUnitVar_LevelMaxNum */
+  levelMaxPlus = 0;
   /** Параметры механик артефактов, которым нужен хук в чужом коде (урон/убийство/снаряды/UI).
    *  Ключ — ID эффекта оригинала (строкой, напр. '116' = крит при первом ударе) или имя; значение — число из таблицы.
    *  Список ключей и смысл — в Artifacts.ts (TODO_FX). Пока никем не читаются. */
@@ -68,7 +73,7 @@ export class Stats {
   get maxHp() { return PLAYER.hp * (1 + this.hpPct); }
   get sizeMul() { return 1 + this.size; }
   get durMul() { return 1 + this.duration; }
-  get cdMul() { return (1 - this.cdr) * (1 - this.cdSpeedBonus); }
+  get cdMul() { return (1 - this.cdr) * (1 - this.cdSpeedBonus) * (1 - this.deusCd); }
   get moveSpeed() { return PLAYER.speed * (1 + this.speed + this.runeSpeed); }
   get pickupRadius() { return PLAYER.pickupRadius * (1 + this.pickup + this.runePickup); }
 
@@ -89,6 +94,6 @@ export class Stats {
    * (StartInformation_B @0x11c4700) — DataSpell считает это сам и передаёт magicIn = true.
    */
   spellDamage(pct: number, spellMul = 1, magicIn = false) {
-    return this.atk * (pct / 100) * (1 + this.amp + this.tempAmp + this.runeAmp + this.shieldAmp) * (magicIn ? 1 : 1 + this.magicDmg) * spellMul;
+    return this.atk * (pct / 100) * (1 + this.amp + this.tempAmp + this.runeAmp + this.shieldAmp) * (magicIn ? 1 : 1 + this.magicDmg) * spellMul * (1 + this.deusDmg);
   }
 }

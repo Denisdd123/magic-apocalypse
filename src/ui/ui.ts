@@ -377,7 +377,7 @@ function showComboList(onBack: () => void) {
   for (const c of COMBOS.filter((c) => BETA_MERGES.has(c.id))) {
     const src = icon(comboIconKey(c));
     // Д4: картинка на всю карточку (рваная рамка Sheet_Artifact), внизу слева значки «А + Б» без названий
-    const card = el('button', 'citem', `${src ? `<img class="cbig" src="${src}" alt="">` : ''}<span class="cab">${comboMini(c.base)}<em>+</em>${comboMini(c.donor)}</span>`);
+    const card = el('button', 'citem', `${src ? `<img class="cbig" src="${src}" alt="">` : ''}${c.base.spell ? `<span class="cab">${comboMini(c.base)}<em>+</em>${comboMini(c.donor)}</span>` : ''}`);
     card.setAttribute('aria-label', c.name);
     card.addEventListener('click', () => showComboDetail(c));
     list.appendChild(card);
@@ -392,9 +392,9 @@ function showComboList(onBack: () => void) {
 function showComboDetail(c: ComboData) {
   // Field_MagicComDetail (ui.md, строка 492): большой портрет сверху, имя, строка «А + Б», черта, описание; крупнее оригинала (Д5)
   const m = el('div', 'modal cdetail');
-  const lines = W.book.comboChoice(c).lines.slice(1), src = icon(comboIconKey(c));
+  const lines = W.book.comboChoice(c).lines.slice(c.base.spell ? 1 : 0), src = icon(comboIconKey(c));
   m.innerHTML = `${src ? `<img class="cd-pic" src="${src}" alt="">` : ''}<div class="cd-name">${esc(c.name)}</div>`
-    + `<div class="cd-ab">${comboPart(c.base)}<em>+</em>${comboPart(c.donor)}</div><i class="cd-line"></i>`
+    + `${c.base.spell ? `<div class="cd-ab">${comboPart(c.base)}<em>+</em>${comboPart(c.donor)}</div>` : ''}<i class="cd-line"></i>`
     + `<div class="cd-eff">${lines.map((l) => `<div>${numHl(l)}</div>`).join('')}</div>`;
   const back = el('button', 'learn cd-back', 'Назад');
   back.addEventListener('click', () => m.remove());
@@ -422,7 +422,7 @@ function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: (
   const draw = () => {
     const c = W.book.comboChoice(list[idx]);
     cards.innerHTML = '';
-    const card = el('div', 'card k-combo' + (c.lines.join(' ').length > 150 ? ' long' : ''));
+    const card = el('div', 'card k-combo' + (c.lines.join(' ').length > 150 ? ' long' : '') + (c.combo && !c.combo.base.spell ? ' nobase' : ''));
     card.innerHTML = cardHtml(c);
     cards.appendChild(card);
     N.textContent = `${idx + 1} / ${list.length}`;
