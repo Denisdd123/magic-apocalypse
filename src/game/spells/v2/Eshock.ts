@@ -47,6 +47,13 @@ const STEPS_E: [number, number, number, number][] = [
   [0, -3.7, 0.5, 0.03], [1, -3, 1.5, 0.03], [2, -1.75, 4, 0.04], [3, -0.5, 6.5, 0.04], [4, 0.5, 7, 0.04],
   [5, 1, 6, 0.05], [6, 2, 4, 0.05], [7, 2.5, 3, 0.06], [8, 3, 2, 0.06], [9, 3.5, 1, 0.07], [10, 0, 0, 0.07],
 ];
+/** ElectricF_Animation (34, ID 92): [кадр Incinerate11, центр x, размер x, пауза]; на кадре 05 (0.13 с) деление; жизнь 0.25 с */
+const STEPS_F: [number, number, number, number][] = [
+  [0, -2.75, 0.3, 0.03], [1, -2.35, 1.0, 0.03], [2, -1.45, 2.8, 0.03], [3, -0.5, 4.6, 0.04],
+  [4, 0.5, 4.8, 0.03], [5, 0.9, 4.0, 0.03], [6, 1.4, 3.0, 0.03], [7, 1.9, 2.0, 0.03],
+];
+/** тинт ветки по floor(SpecialVar01 mod 10) = номеру звена */
+const TINT_F = [0xebf5ff, 0xd9e6ff, 0xbfd1ff, 0xadbfff];
 /** ElectricG_Animation (47, ID 101), после паузы Random(0.03, 0.15): [кадр Incinerate32, центр x, размер x, пауза, сдвиг корня вперёд (ед.)] */
 const STEPS_G: [number, number, number, number, number][] = [
   [0, -3.22, 0.3, 0.03, 0], [1, -2.75, 1.1, 0.03, 0.07], [2, -1.6, 3.2, 0.04, 0.07], [3, -0.3, 4.8, 0.05, 0.07],
@@ -71,7 +78,9 @@ interface Shock {
  * Свойства: 470 Цепная молния (1–3 звена из EndPoint01 через 0.24 с, зигзаг ±40°/±16°, ×0.925),
  * 471 Высокая производительность (ID 124: короткая молния ×1.5 летит 0–6 шагов по 0.62 ед. за 0.05 с, взрыв 3.125 ед.),
  * 472 Сверхпроводимость (ID 57: по одному каждые 0.15 с в ближайшего, ±12°, Incinerate16, жизнь 0.63 с).
- * Слияния (StartInformation_B, docs/orig/spells/eshock.md §9.3–9.4):
+ * Слияния (StartInformation_B, docs/orig/spells/eshock.md §9.3–9.5):
+ *  34 Сердце грозы — Play_Electric, ID 92 (ElectricF): масштаб ElectricSize, высота 0.18, на 0.13 с заряд делится на 2
+ *     (каждый ×0.8 урона и размера), глубина 1–3, урон ×8; ульта «Арка» (ID 114) не делается;
  *  22 Буйство — Play_Electric_Com01: 3–7 залпов через 0.16 с, ID 85 (Incinerate28, масштаб 1.05×0.925·Size, +1.285 ед., ElectricE), урон ×8;
  *  47 Дыхание молнии — Play_Electric_Com03: Num раз по 4 разряда ID 101 по направлению движения (Aim 0) через 0.075 с
  *     (Incinerate32, масштаб 1.8 × (0.5·Size + 0.8), +1.25 ед., ElectricG), урон ×6 в коде (текст ×7);
@@ -101,6 +110,7 @@ class Eshock extends DataSpell {
   private get kind(): number {
     if (this.hasCombo(22)) return 10022;
     if (this.hasCombo(47)) return 10047;
+    if (this.hasCombo(34)) return 0;
     return this.hasProp(472) ? 472 : 0;
   }
 
@@ -140,7 +150,8 @@ class Eshock extends DataSpell {
         const P = W.player;
         for (let k = 0; k < this.count; k++) {
           const ang = Math.random() * Math.PI * 2;
-          if (this.hasProp(471)) this.run(this.high(P.x, P.y, ang));
+          if (this.hasCombo(34)) this.run(this.heart(P.x, P.y, ang));
+          else if (this.hasProp(471)) this.run(this.high(P.x, P.y, ang));
           else {
             const chain = this.hasProp(470) ? ((1 + Math.random() * 3) | 0) * 10 : 0;
             this.run(this.shockA(P.x, P.y, ang, this.size * rnd(0.92, 1.15), chain));
@@ -211,6 +222,7 @@ class Eshock extends DataSpell {
     if (k === 472) this.run(this.superB(P.x, P.y, Math.atan2(ty - P.y, tx - P.x) + rnd(-60, 60) * 0.2 * DEG));
     else if (k === 10022) this.run(this.shockE(P.x, P.y, ang));
     else if (k === 10047) this.run(this.shockG(P.x, P.y, Math.atan2(P.faceY, P.faceX)));
+    else if (this.hasCombo(34)) this.run(this.heart(P.x, P.y, ang));
     else if (this.hasProp(471)) this.run(this.high(P.x, P.y, ang));
     else this.run(this.shockA(P.x, P.y, ang, this.size * rnd(0.92, 1.15), this.hasProp(470) ? ((1 + Math.random() * 3) | 0) * 10 : 0));
   }
@@ -291,6 +303,39 @@ class Eshock extends DataSpell {
     // новое звено стартует прямо из EndPoint01 (без сдвига +0.45)
     const back = 0.45 * U;
     this.run(this.shockA(ex - Math.cos(a) * back, ey - Math.sin(a) * back, a, bs * 0.925, chain - 9));
+  }
+
+  /**
+   * ElectricF_Animation (34, ID 92). chain = SpecialVar01: у первого −1 (сдвиг +0.45 ед., глубина Random(1,4)·10),
+   * у веток SpecialVar01 − 9: 10 → 1; 20 → 11 → 2; 30 → 21 → 12 → 3.
+   */
+  private *heart(px: number, py: number, ang: number, bs = this.size, dmg = this.damage, chain = -1): Generator<number, void, unknown> {
+    let ox = px, oy = py;
+    if (chain === -1) {
+      ox += Math.cos(ang) * 0.45 * U; oy += Math.sin(ang) * 0.45 * U;
+      chain = ((1 + Math.random() * 3) | 0) * 10;
+    }
+    const k = chain % 10, tint = TINT_F[k];
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const sh = this.add(ox, oy, ang, bs, dmg, 0.18 * bs / 2 * U, I11[0]);
+    sh.on = true;
+    for (let i = 0; i < STEPS_F.length; i++) {
+      const [f, cx, sx, w] = STEPS_F[i];
+      sh.a = cx - sx / 2 + 2.85; sh.b = cx + sx / 2 + 2.85;
+      this.drawA(sh, f, tint);
+      if (i === 4 && chain >= 10) {
+        // из EndPoint01 (5.7) две ветки: k=0 назад к началу ±80°, k=1 к EndPoint02 (6.0) ±100°, k=2 назад ±160°
+        const ex = ox + c * 5.7 * bs * U, ey = oy + s * 5.7 * bs * U;
+        const to = k % 2 === 0 ? { x: px, y: py } : { x: ox + c * 6.0 * bs * U, y: oy + s * 6.0 * bs * U };
+        const aim = [400, 500, 800, 900][k];
+        for (let n = 0; n < 2; n++) {
+          const a = Math.atan2(to.y - ey, to.x - ex) + rnd(-aim, aim) * 0.2 * DEG;
+          this.run(this.heart(ex, ey, a, bs * 0.8, dmg * 0.8, chain - 9));
+        }
+      }
+      yield w;
+    }
+    this.remove(sh);
   }
 
   /** ElectricH_Animation (471, ID 124): короткая молния ×1.5 летит, затем взрыв в EndPoint01 */
