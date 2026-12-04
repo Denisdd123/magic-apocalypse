@@ -76,39 +76,45 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
   root().appendChild(m);
 }
 
-/** Усиление заклинания: выбрать любое своё заклинание → урон +50%, перезарядка −5% */
+/** Canvas_MagicUpgrade (ui.md): 17 атакующих заклинаний рваными листами Sheet_AbilityCh, имя и эффект сверху,
+ *  «Выбрать» внизу. Координаты — от центра холста 720×1280. */
 export function showEnhance(onPick: (oid: number) => void) {
   clearModals();
-  const m = div('modal enhance', `
-    <img class="enpic" src="${icon('enchant')}" alt="">
-    <h1>Очарование</h1>
-    <div class="sub">Выберите заклинание (каждое — один раз за забег)</div>
-    <div class="egrid"></div>
-    <div class="einfo"></div>
-    <button class="take" disabled>Выбрать</button>`);
-  const grid = m.querySelector('.egrid')!;
-  const info = m.querySelector('.einfo')!;
-  const take = m.querySelector('.take') as HTMLButtonElement;
-  let sel = 0;
+  const m = div('modal enhance', `<i class="en-bg"></i><h1>Выберите заклинание для усиления</h1><div class="en-name"></div><div class="en-eff"></div>`);
+  const title = m.querySelector('h1')!, name = m.querySelector('.en-name')!, eff = m.querySelector('.en-eff')!;
+  const take = document.createElement('button');
+  take.className = 'take'; take.textContent = 'Выбрать'; take.disabled = true;
+  // позиции карточек из сцены (Field_MagicUpgrade y +108): 4+4+4 в ряд, затем 3 и 2
+  const pos = [200, 35, -130].flatMap((y) => [-219, -73, 73, 219].map((x) => [x, y]))
+    .concat([-146, 0, 146].map((x) => [x, -295]), [-73, 73].map((x) => [x, -460]));
+  let sel = 0, n = 0;
   // Play_MagicUpgradeEffect_Start (type 1, decomp V_Artifact_Manager.c:991): показаны все 17 атакующих заклинаний,
   // изучено ли — не проверяется; серый только слот с меткой 8000+ID (уже очарован)
   SPELL_DATA.forEach((d, i) => {
     if (!d.enchant) return;
-    const def = ALL_SPELLS[i];
-    const c = div('ecard', `<img src="${icon(def.icon)}">`);
-    grid.appendChild(c);
-    if (W.book.enchanted.has(d.id)) { c.classList.add('used'); return; }
+    const def = ALL_SPELLS[i], [x, y] = pos[n++];
+    const c = document.createElement('button');
+    c.className = 'ecard';
+    c.setAttribute('aria-label', def.name);
+    c.style.setProperty('--x', String(x));
+    c.style.setProperty('--y', String(y + 108));
+    c.innerHTML = `<i></i><img src="${icon(def.icon)}" alt="">`;
+    m.appendChild(c);
+    if (W.book.enchanted.has(d.id)) { c.classList.add('used'); c.disabled = true; return; }
     c.addEventListener('click', () => {
       sel = d.id; take.disabled = false;
-      grid.querySelectorAll('.ecard').forEach((x) => x.classList.remove('sel'));
+      m.querySelectorAll('.ecard').forEach((e) => e.classList.remove('sel'));
       c.classList.add('sel');
-      info.innerHTML = `<div class="aname">${esc(def.name)}</div><div class="atext">${enchantMods(d).map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>`;
+      title.textContent = '';
+      name.textContent = def.name;
+      eff.innerHTML = enchantMods(d).map((e) => `<div>${esc(e.text)}</div>`).join('');
     });
   });
   // все уже очарованы — выйти без выбора
-  const none = !grid.querySelector('.ecard:not(.used)');
+  const none = !m.querySelector('.ecard:not(.used)');
   if (none) { take.disabled = false; take.textContent = 'Закрыть'; }
   take.addEventListener('click', () => { if (!sel && !none) return; clearModals(); onPick(sel); });
+  m.appendChild(take);
   root().appendChild(m);
 }
 

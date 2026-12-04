@@ -460,16 +460,21 @@ button:disabled { opacity: 0.38; }
 .modal.shop > .take { position: absolute; left: 50%; margin: 0 0 0 calc(var(--u) * -150); width: calc(var(--u) * 300); height: calc(var(--u) * 80); padding: 0; font-size: calc(var(--u) * 38); top: calc(50% + var(--u) * 490); } /* BUY (0,−530) 300x80 size 38 */
 
 /* ---------- Очарование ---------- */
-.modal.enhance { background: radial-gradient(ellipse at 50% 35%, rgba(28, 22, 12, 0.96), rgba(3, 3, 2, 0.99) 75%); justify-content: center; }
-.modal.enhance > * { width: 100%; max-width: 400px; text-align: center; }
-.enpic { width: 72px !important; height: 72px; object-fit: contain; filter: drop-shadow(0 0 14px rgba(216, 180, 106, 0.45)); }
-.egrid { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 10px 0; }
-.ecard { position: relative; width: 72px; height: 72px; background: #050405; border: 1px solid #3a342c; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9); }
-.ecard img { width: 58px; height: 58px; object-fit: contain; }
-.ecard.used { filter: brightness(0.35); cursor: default; }
-.ecard.sel { border-color: var(--amber); box-shadow: 0 0 14px rgba(216, 180, 106, 0.45); }
-.ecard b { position: absolute; right: 3px; bottom: 1px; font-size: 11px; color: var(--amber); }
-.einfo { min-height: 90px; padding-top: 8px; }
+.modal.enhance { display: block; padding: 0; background: #181614; --v: calc(var(--app-h, 100lvh) / 1280); }
+.enhance > * { position: absolute; left: calc(50% + var(--u) * var(--x, 0)); top: calc(50% - var(--v) * var(--y, 0)); transform: translate(-50%, -50%); margin: 0; padding: 0; text-align: center; }
+.enhance > .en-bg { width: calc(var(--u) * 709); height: calc(var(--v) * 1270); background: rgba(33, 29, 27, 0.41); -webkit-mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; }
+.enhance h1 { --y: 500; width: calc(var(--u) * 720); font-family: var(--head); font-weight: 500; font-size: calc(var(--u) * 29); color: #ffffeb; }
+.enhance > .en-name { --y: 545; width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 38); color: #fff; }
+.enhance > .en-eff { top: calc(50% - var(--v) * 485); transform: translateX(-50%); width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 23); line-height: 1.35; color: #aad1ff; }
+.enhance > .ecard { width: calc(var(--u) * 134.4); height: calc(var(--u) * 152.7); background: none; border: none; cursor: pointer; }
+.ecard i { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.33); -webkit-mask: url("/art/ui/sheet_abilitych.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/sheet_abilitych.webp") 0 0 / 100% 100% no-repeat; }
+.ecard img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(var(--u) * 84); height: calc(var(--u) * 97); object-fit: contain; }
+.ecard.used { cursor: default; opacity: 1; }
+.ecard.used i { background: rgba(60, 33, 25, 0.34); }
+.ecard.used img { filter: grayscale(1) brightness(0.45); }
+.ecard.sel i { background: rgba(140, 140, 140, 0.39); }
+.enhance > .take { --y: -550; width: calc(var(--u) * 350); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); }
+.enhance > .take:active { transform: translate(-50%, -50%) scale(0.97); }
 
 /* ---------- Уведомления ---------- */
 .toast {
