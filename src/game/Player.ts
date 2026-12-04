@@ -142,8 +142,9 @@ export class Player {
     const s = W.stats;
     if (s.regen > 0) {
       const r = s.maxHp * s.regen * dt, A = W.artifacts;
-      // Play_Regen @0x117d874: Хилинг-Фактор (41) + Жизненный щит (106) — излишек регена идёт в доп. здоровье (до макс. HP)
-      if (A.synNum(41) && A.hasNum(106)) { const over = this.hp + r - s.maxHp; if (over > 0) A.extraHp = Math.min(s.maxHp, A.extraHp + over); }
+      // Play_Regen (тик 1 с) @0x117d444: HP = min(HP + реген, макс); Хилинг-Фактор (41) + Жизненный щит (106):
+      // доп. здоровье += Synergy41_Var (= ApplyHpRegenNum) + HP − макс. У нас то же, размазано по кадрам: R — реген за секунду
+      if (A.synNum(41) && A.hasNum(106)) { const R = Math.round(s.maxHp * s.regen), over = R + Math.min(s.maxHp, this.hp + R) - s.maxHp; if (over > 0) A.extraHp = Math.min(s.maxHp, A.extraHp + over * dt); }
       this.heal(r);
     }
     // V_JoyStickController.FixedUpdate: направление по MoveVector (y вверх, наш y вниз) -> UnitMotionNumA
