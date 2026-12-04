@@ -132,7 +132,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 110: s.artifactCdr += -v / 100; break;
     case 135: s.runeDur += v / 100; break;
     case 106: s.levelMaxPlus += v; break;     // макс. уровень (AllyUnitVar_LevelMaxNum): 117 +5, 168 +1
-    case 143: s.eliteHpRatio *= (100 + v) / 100; break;
+    case 143: s.eliteHpU += v; break;
     default:
       if (id >= 700 && id <= 724) return; // служебные: 704 предел, 706 перезарядка, 708 % взрыва, 717/724 подписи
       s.artFx[id] = (s.artFx[id] ?? 0) + v;
@@ -280,7 +280,7 @@ const KILL_ARTS = [101, 172, 193, 211];
 const KILL_SYNS = [2, 9, 36, 45];
 const ORB_ARTS = [87, 100, 106, 160];
 const HURT_ARTS = [54, 94, 106];
-const SCAN_ARTS = [80, 88, 154, 162, 187];
+const SCAN_ARTS = [80, 88, 154, 187];
 
 // состояние по врагу: слот = id & MASK (id растут, живых ≤ 480 — коллизии практически исключены)
 const MASK = 8191;
@@ -730,7 +730,7 @@ export class ArtifactSet {
         if (e.type.id !== 'boss') {
           let k = 1;
           if (y.has(26)) k *= 0.91;                                        // Вондерлэнд: враги меньше
-          if (n.has(162) && e.elite) k *= 0.85;                             // Игрушечный замок: элитки меньше
+          // Игрушечный замок (162, эффект 79) — при спавне: Stats.eliteSizeRatio в Enemies.spawn
           if (k !== 1) { e.r *= k; e.unitSize *= k; e.img.setScale(e.img.scaleX * k); e.fl.setScale(e.img.scaleX); }
           let h = 1;
           if (n.has(88) && e.type.id === 'big') h *= 0.85;                  // Мутировавший ген

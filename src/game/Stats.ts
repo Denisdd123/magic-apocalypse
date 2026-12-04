@@ -44,7 +44,11 @@ export class Stats {
 
   // по врагам
   enemyHpRed = 0;    // снижение макс. HP всех врагов
-  eliteHpRatio = 1;  // ApplyEliteMonsterHpRatio (эффект 143): множители перемножаются
+  /** Σ эффекта 143. ApplyEliteMonsterHpRatio = max(0, (100 + Σ) × 0.01) — сумма, не произведение (StartInformation_B @0x11c6234) */
+  eliteHpU = 0;
+  get eliteHpRatio() { return Math.max(0, (100 + this.eliteHpU) * 0.01); }
+  /** ApplyEliteMonsterSizeRatio = (100 + Σ эффекта 79) × 0.01, не меньше 0.01 (StartInformation_B @0x11c53f8–0x11c5410) */
+  get eliteSizeRatio() { return Math.max(0.01, (100 + (this.artFx[79] ?? 0)) * 0.01); }
   enemySlow = 0;     // замедление всех врагов
   highHpBonus = 0;   // доп. урон по врагам с HP > 75%
 

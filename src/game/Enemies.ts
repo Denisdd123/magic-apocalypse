@@ -9,6 +9,11 @@ import { W } from './World';
 
 /** DetonateDead_Area по UnitID (Start_Unit, C_Battle_EnemyUnit.c:7337–8625): обычные 0.65, боссы 41–46 — свои */
 const DET_AREA: Record<number, number> = { 41: 1.05, 42: 1.1, 43: 1.15, 44: 1.0, 45: 1.0, 46: 0.95 };
+/** Взрыв смерти босса/эпика (ExplosionAttack 0x18, SpecialVar01 = 1 → Apply_ExplosionID 0x53, C_Battle_AllyExplosion.c:25438):
+ * цвет по SpecialVar03 — 0 белый (41–44), 1 (1, 0, 0) у 45, 2 (0.5, 1, 1) у 46 (Start_Unit :8564, :8626) */
+const EPIC_TINT: Record<number, number> = { 45: 0xff0000, 46: 0x80ffff };
+/** Explosion24A_Animation_A (@0x12a2e4c): кадры Explosion83_01..12 по 0.06 с, коллайдер 8.5 × 8.5 вкл. на 1-м, выкл. на 10-м */
+const EPIC_FR = Array.from({ length: 12 }, (_, i) => `shE83_${String(i + 1).padStart(2, '0')}`);
 /** кадры Explosion24 (vfx/class) */
 export const EX24 = Array.from({ length: 8 }, (_, i) => `Explosion24_0${i + 1}`);
 
@@ -251,7 +256,8 @@ export class Enemies {
     let baseMs = st.moveSpeed, kSpd = SPD_U_K[type.uid] ?? 1, kSize = 1, kSizeU = 1;
     if (cat === 1) { if (has30) kSize = 1.05; else { baseMs *= 0.85; kSpd = 0.65; kSize = 1.25; } }
     if (cat === 2) { if (has30) { baseMs *= 0.95; kSpd = 0.95; kSize = 1.1; } else { baseMs *= 0.7; kSpd = 0.65; kSize = 1.5; } }
-    if (elite) kSizeU = 0.5;                      // ApplyUnitSizeRatioU × 0.5
+    // UnitBase_UnitSize × (ApplyEliteMonsterSizeRatio × 1.25 | 1.05) — «Игрушечный замок» (эффект 79) уменьшает и коробку
+    if (elite) { kSizeU = 0.5; kSize *= s.eliteSizeRatio; }   // ApplyUnitSizeRatioU × 0.5
     const bossId = BOSS_HP_BONUS[type.uid] !== undefined;
     if (bossId) kSizeU = 0.25;                    // боссы/эпики 41–46: ApplyUnitSizeRatioU × 0.25
     // HP (balance.md §2): база элитки (2·HP + 1500 | 4000) × ApplyEliteMonsterHpRatio, + HpMax_Bonus
@@ -447,6 +453,7 @@ export class Enemies {
     g.clear();
     for (const e of this.list) if (e.alive) g.insert(e);
     if (this.dets.length) this.detonate();
+    if (this.epicBlasts.length) this.epicBlast(dt);
     const nb = this.nb;
 
     for (const e of this.list) {
@@ -603,6 +610,31 @@ export class Enemies {
 
   /** взрывы «DetonateDead», ждущие следующего кадра (коллайдер оригинала включается в Explosion24_Animation) */
   private dets: { x: number; y: number; dmg: number; area: number }[] = [];
+  /** взрывы смерти боссов/эпиков (Unit_DetonateDead_Epic); f — масштаб объекта = DetonateDead_Area × 1.35 */
+  private epicBlasts: { x: number; y: number; t: number; dmg: number; f: number; tint: number; hits: Set<number> }[] = [];
+
+  /** Unit_DetonateDead_Epic → ExplosionAttack(HpMax × 0.05, Area, SV01 = 1, SV03): квадрат 8.5 ед. × f, урон один раз каждому
+   * (List_EnemyUnitID_Damage), пока коллайдер включён (кадры 1–9). Explosion24A_Animation_B (подложка Citadel, α 0.1→0) не рисуем */
+  private epicBlast(dt: number) {
+    for (let i = this.epicBlasts.length - 1; i >= 0; i--) {
+      const b = this.epicBlasts[i];
+      if (b.t === 0) {
+        const sc = b.f * ORIG_U / 100;
+        W.fx.anim(b.x, b.y, EPIC_FR, 0.06, 0.06, sc, sc, { hook: (img) => img.setTint(b.tint) });
+      }
+      if (b.t < 9 * 0.06) {
+        const half = 8.5 / 2 * b.f * ORIG_U;
+        this.grid.query(b.x, b.y, half * Math.SQRT2, (o) => {
+          if (!o.alive || b.hits.has(o.id)) return;
+          const qx = Math.max(-half, Math.min(half, o.x - b.x)), qy = Math.max(-half, Math.min(half, o.y - b.y));
+          if ((o.x - b.x - qx) ** 2 + (o.y - b.y - qy) ** 2 > o.r * o.r) return;
+          b.hits.add(o.id);
+          this.damage(o, b.dmg);
+        });
+      } else { this.epicBlasts[i] = this.epicBlasts[this.epicBlasts.length - 1]; this.epicBlasts.pop(); continue; }
+      b.t += dt;
+    }
+  }
 
   /**
    * Тёмный маг (эффект 118 → AllyUnitVar_DetonateDeadRan). Play_Unit_Death (C_Battle_EnemyUnit.c:2286):
@@ -638,7 +670,7 @@ export class Enemies {
     }
   }
 
-  kill(e: Enemy) {
+  kill(e: Enemy, destroyed = false) {
     if (!e.alive) return;
     e.alive = false;
     this.tryDetonate(e);
@@ -649,7 +681,14 @@ export class Enemies {
     // мана = «마나량» моба (UNIT_STAT, у элиток и боссов тоже) × бонусы, потолок 0.0035 × ManaCost (Play_Unit_Death)
     W.player.killMana(e.xp);
     if (W.artifacts.killFx) W.artifacts.onKill(e);
-    if (e.cat >= 3) { W.zone.bossDied(e); return; }
+    if (e.cat >= 3 || (e.type.uid >= 41 && e.type.uid <= 46)) {
+      W.zone.bossDied(e);
+      // Play_Unit_Death, case 0x29–0x2e, не IsDestroy: DetonateDead_Damage = HpMax × 0.05 → Unit_DetonateDead_Epic
+      if (!destroyed && e.type.uid >= 41 && e.type.uid <= 46) this.epicBlasts.push({ x: e.x, y: e.y, t: 0, dmg: e.maxHp * 0.05, f: e.detArea * 1.35, tint: EPIC_TINT[e.type.uid] ?? 0xffffff, hits: new Set() });
+      // тег не «99» → дальше общий счётчик сфер маны (switchD default)
+      this.orbCount(e);
+      return;
+    }
     // DUnit-анимация смерти (Unit_DeathMotion), цвет DeathColor
     mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size, W.waves.zone);
     if (e.elite) {
@@ -660,8 +699,12 @@ export class Enemies {
       else W.orbs.drop(e.x, e.y, r <= 270 ? 'm' : 'l');
       return;
     }
-    // сфера маны за каждые N убийств: BaseManaBallDropKillCondition 12 → 20/22/24/26/28 по EnemyLevelNum (spawn.md §2)
-    // «Завод маны» (эффект 142 −20): порог = round(база × (100 − 20) × 0.01) (StartInformation_B @0x11c68d8)
+    this.orbCount(e);
+  }
+
+  /** сфера маны за каждые N убийств: BaseManaBallDropKillCondition 12 → 20/22/24/26/28 по EnemyLevelNum (spawn.md §2)
+   * «Завод маны» (эффект 142 −20): порог = round(база × (100 − 20) × 0.01) (StartInformation_B @0x11c68d8) */
+  private orbCount(e: Enemy) {
     if (++this.orbKills >= Math.round(orbKillsNeed() * Math.max(0, 1 - W.stats.orbRate))) {
       this.orbKills = 0;
       W.orbs.drop(e.x, e.y, Math.random() < LOOT.smallOrbChance ? 's' : 'm');
