@@ -203,7 +203,8 @@ export class Pickups {
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i];
       it.t += dt;
-      it.img.setPosition(it.x, it.y + Math.sin(it.t * 3) * 2);
+      // покачивания нет: в C_BattleField нет Animator, TreasureBox/C_Battle_Item двигают предмет только при подлёте (Play_Item_Move)
+      it.img.setPosition(it.x, it.y);
       if (it.dur) {
         if (this.tickDur(it)) { this.kill(it); this.items.splice(i, 1); continue; }
         it.dur.fl.setPosition(it.img.x, it.img.y);
@@ -211,7 +212,7 @@ export class Pickups {
       if (it.fx) {
         // вспышка силуэта при появлении сундука (альфа 1 − 0.05·i, i по 0.035 с)
         const i = Math.floor(it.t / FX_STEP);
-        if (i >= FX_N) { it.fx.destroy(); it.fx = undefined; } else it.fx.setPosition(it.x, it.y + Math.sin(it.t * 3) * 2).setAlpha(1 - 0.05 * i);
+        if (i >= FX_N) { it.fx.destroy(); it.fx = undefined; } else it.fx.setPosition(it.x, it.y).setAlpha(1 - 0.05 * i);
       }
       if (it.arrow) {
         // C_Battle_ItemPosCamera: стрелка у края (вьюпорт 0.1…0.9), если предмет не виден
