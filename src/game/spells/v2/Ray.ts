@@ -117,6 +117,19 @@ class Ray extends DataSpell {
     }
   }
 
+  /**
+   * StartInformation_B, слияния 16 (@0x11dafb4) и 58 (@0x11df66c): размер (у 16 — и длительность) идут в % урона;
+   * затем ×(Num + 1) у 16 и ×4·Num у 58. «×2» той же формулы — это мод свойства 516.
+   */
+  private rayDmg(mode: Mode): number {
+    if (mode !== 'c16' && mode !== 'c58') return this.dmg;
+    const base = this.data.base.dmgPct ?? 100;
+    const size = this.pctOf('size') + W.stats.size * 100;
+    if (mode === 'c58') return this.dmgOf(base, size) * 4 * this.count;
+    const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
+    return this.dmgOf(base, size + time) * (this.count + 1);
+  }
+
   /** Bullet_Create 4 / 51 / 67 / 40 / 23 / 10016 / 90 / 94 / 111 */
   private ray(mode: Mode, ang: number) {
     const S = this.size;
@@ -136,7 +149,7 @@ class Ray extends DataSpell {
     this.beams.fire({
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: life + 4 * TICK,
       tex: R('Incinerate36_03'), scaleX: 1, scaleY: sy, normal: true,
-      hl, hw, cx: hl, pierce: 1e9, dmg: this.dmg, src: this.def.id,
+      hl, hw, cx: hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
       data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy, flick: 0 },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),

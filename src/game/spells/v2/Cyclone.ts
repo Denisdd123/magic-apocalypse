@@ -217,10 +217,7 @@ class Cyclone extends DataSpell {
   private *superTyphoon(): Generator<number, void, unknown> {
     yield this.pSpeed + 0.5;
     for (;;) {
-      for (let i = 0; i < this.num; i++) {
-        this.make('super', 0);
-        if (i < this.num - 1) yield VOID_DELAY;
-      }
+      this.make('super', 0); // вихри объединены: ветка 39 ставит TornadoNum = 1 (@0x11ddd58)
       yield (this.pSpeed + this.durSec + 0.5) * this.fifth();
     }
   }
@@ -252,7 +249,9 @@ class Cyclone extends DataSpell {
 
   // ———— создание (TornadoAttack) ————
   private make(kind: Kind, ang: number) {
-    const P = W.player, S = this.size;
+    const P = W.player;
+    // 39: размер +20 % за каждый объединённый вихрь, урон ×4 (StartInformation_B @0x11ddb38)
+    const S = this.size + (kind === 'super' ? 0.2 * (this.num - 1) : 0);
     let x = P.x, y = P.y, tex = T.a, sc = S * 0.375, coll = 2.5, v = 3.0 * 0.026 / TA, grow = S * 0.375 * 0.0075, expand = 0;
     let life = this.durSec, fade = 3, fadeA = 0.1875, tint = 0xffffff;
     switch (kind) {
@@ -284,7 +283,7 @@ class Cyclone extends DataSpell {
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
-      dmg: this.dmg * pd, hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
+      dmg: this.dmg * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
     };
     this.winds.push(w);
     this.draw(w, 0.75);

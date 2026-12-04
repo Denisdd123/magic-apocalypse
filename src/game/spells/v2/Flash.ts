@@ -11,6 +11,9 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const GAP = 0.128;
 /** FlashShock_AnimationA: кадры 1–7 — центр хитбокса по оси и ширина (лок. ед. дочернего спрайта) */
 const RUN: [number, number][] = [[-2.9, 1.0], [-2.28, 2.2], [-1.17, 4.5], [0, 6.1], [0.3, 5.5], [0.8, 4.5], [1.55, 3.0]];
+/** FlashShock_Com03_Animation (слияние 49): узкая коробка [центр, длина] и высота по кадрам, 7-й кадр — без урона */
+const RUN49: [number, number][] = [[-1.55, 3.3], [0.08, 6.45], [0.15, 6.5], [0.08, 6.45], [0.08, 6.45], [0.08, 6.45]];
+const H49 = [0.4, 0.6, 0.4, 0.3, 0.2, 0.1];
 /** белая вспышка земли: alpha по шагам 0.035 с */
 const GROUND = [0.02, 0.03, 0.04, 0.05, 0.04, 0.03, 0.02];
 
@@ -122,7 +125,13 @@ class Flash extends DataSpell {
         yield Math.min(999, Math.max(0.5, this.pSpeed - 1)) * this.fifth();
         continue;
       }
-      if (this.hasCombo(49)) { for (let i = 0; i < n; i++) { this.make('c49', i === 0); if (i + 1 < n) yield 0.08; } yield this.pSpeed * this.fifth(); continue; }
+      if (this.hasCombo(49)) {
+        // StartInformation_B @0x11de920: Num += ⌊clamp((5 − КД)·2, 0, 10)⌋
+        const m = n + Math.floor(Math.max(0, Math.min(10, (5 - this.pSpeed) * 2)));
+        for (let i = 0; i < m; i++) { this.make('c49', i === 0); if (i + 1 < m) yield 0.08; }
+        yield this.pSpeed * this.fifth();
+        continue;
+      }
       if (this.hasCombo(59)) {
         // Эксидиум: 7 тиков по 0.04 с × 2 = 14 вспышек; боевая только центральная
         const angs = Array.from({ length: 18 }, (_, k) => k * 20).sort(() => Math.random() - 0.5);
@@ -147,7 +156,7 @@ class Flash extends DataSpell {
     const P = W.player, S = this.size;
     let ang = this.moveAng(), x = P.x, y = P.y;
     let rx = S * 2.3, ry = S * 2.3, d = 0.055, h = 1.7, tint = 0xffffff, center = this.hasProp(542);
-    const dmg = this.dmg;
+    let dmg = this.dmg;
     switch (mode) {
       case 'rag': {
         // ID 2: (маг + dir) ± 0.5 ед.; k = 0..4 → Location0k вбок (±0.75 / ±1.5 лок. × корень)
@@ -169,7 +178,7 @@ class Flash extends DataSpell {
         rx = 4.5 / 1.2; ry = 2.35 / 1.2; d = 0.05; h = 0.52; tint = 0x99ffcc;
         break;
       }
-      case 'c49': ang = Math.random() * Math.PI * 2; rx = 3.3 / 1.2; ry = (S * 0.5 + 1) / 1.2; d = 0.082; h = 0.6; tint = 0xfff0c0; break;
+      case 'c49': ang = Math.random() * Math.PI * 2; rx = 3.3 / 1.2; ry = (S * 0.5 + 1) / 1.2; d = 0.082; h = 0.6; tint = 0xfff0c0; center = false; dmg *= 10; break; // урон ×10 — ветка 49 (@0x11de9ac)
       case 'c59': {
         rx = 3.5 / 1.2; ry = (S * 0.6 + 2) / 1.2; d = 0.06; tint = 0xffffff;
         if (slot >= 0) { x += Math.cos(slot * DEG) * 1.25 * U; y += Math.sin(slot * DEG) * 1.25 * U; }
@@ -191,11 +200,12 @@ class Flash extends DataSpell {
     const fr = Math.floor(f.t / f.d);          // 0..9
     if (fr >= 10) return false;
     f.img.setTexture(f.frames[fr]);   // кадры 8–10 уже нарисованы затухающими
-    if (fr < 7 && f.live) {
-      const [cx, w] = RUN[fr];
+    if (fr < (f.mode === 'c49' ? 6 : 7) && f.live) {
+      const c49 = f.mode === 'c49';
+      const [cx, w] = (c49 ? RUN49 : RUN)[fr];
       const c = Math.cos(f.ang), s = Math.sin(f.ang);
       const ox = f.x + c * cx * f.kx * U, oy = f.y + s * cx * f.kx * U;
-      boxDamage(ox, oy, f.ang, (w / 2) * f.kx * U, (f.h / 2) * f.ky * U, f.dmg, this.def.id, f.hits);
+      boxDamage(ox, oy, f.ang, (w / 2) * f.kx * U, ((c49 ? H49[fr] : f.h) / 2) * f.ky * U, f.dmg, this.def.id, f.hits);
       // 542: центр-полоса (высота 0.6) — урон ×10 (эффект 611 = 1000 %)
       if (f.center) boxDamage(ox, oy, f.ang, (w / 2) * f.kx * U, 0.3 * f.ky * U, f.dmg * 10, this.def.id, f.hitsC);
     }
