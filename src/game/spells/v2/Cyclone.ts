@@ -156,11 +156,11 @@ class Cyclone extends DataSpell {
     for (;;) {
       if (this.hasCombo(50)) { yield* this.blackHole(); return; }
       if (this.hasCombo(39)) { yield* this.superTyphoon(); return; }
-      if (this.hasCombo(10)) { this.make('orbit', 0); yield this.pSpeed * this.fifth(); continue; }
       if (this.hasProp(463)) {
-        // Play_Void: по одному через 0.35 с, Num штук, затем КД
+        // Play_Void: по одному через 0.35 с, Num штук, затем КД. Слияние 10 (StartInformation_B @0x11da834) — та же Play_Void
+        // (+ Play_TornadoMid_Rotation01), только ApplyID 76; ветка «+461» (Num−2, время ×0.5, КД ×2) недостижима: 461 и 463 взаимоисключающие
         for (let i = 0; i < this.num; i++) {
-          this.make('b', 0);
+          this.make(this.hasCombo(10) ? 'orbit' : 'b', this.hasCombo(10) ? rnd(0, 24) * DEG : 0);
           if (i < this.num - 1) yield VOID_DELAY;
         }
         yield this.pSpeed * this.fifth();
@@ -264,7 +264,8 @@ class Cyclone extends DataSpell {
         else { sc = S * 0.1 + 0.1; coll = 6; expand = 0.055; life += 1.0; fade = 20; tint = this.hasOrig() ? 0xffffff : 0x8040c0; }
         break;
       // fade — только картинка: AnimationD гаснет 5 шагов по 0.04, G — 10 тиков (урона при угасании нет)
-      case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = 0; tint = 0xff42ff; fade = (5 * TD) / TC; break;
+      // 76: Expand = −0.00125 (0xbaa3d70a в TornadoAttack @0x12bc8f0) — «сужение», AnimationD прибавляет раз в 5 шагов по 0.04 с
+      case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC; break;
       // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
       case 'neutron': sc = S * 0.12 + 0.3 + 0.25 * S * (this.num - 1); coll = 5; v = 2.5; grow = 0; expand = S * 0.05625; tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
       // 25 (ID 88): Expand 0.01 (×0.998), скорость Speed·CulVar·0.06 за тик, CulVar ×0.99 (AnimationF); угасание 4 тика
@@ -277,8 +278,9 @@ class Cyclone extends DataSpell {
     const img = (this.pool.pop() ?? W.scene.add.image(0, 0, tex)).setTexture(tex).setVisible(true)
       .setDepth(DEPTH.zone).setBlendMode(kind === 'a' || kind === 'c' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setTint(tint).setAlpha(0.75).setRotation(ang);
-    // слияние 10 (Bullet_Create case 0x4c): угол случайный, радиус по X и по Y отдельно Random(0.95, 4.65) ед.
-    const oa = Math.random() * Math.PI * 2, orad = () => (0.95 + Math.random() * 3.7) * U;
+    // слияние 10 (Bullet_Create case 0x4c, asm 0x103a42c): угол Random(0,1)·2π, радиус по X и по Y отдельно Random(1, 2) ед.
+    // (Ghidra показывала «+0.95 / +4.65» — мусор регистров); дочерний к Obj_UnitTornadoMid мага
+    const oa = Math.random() * Math.PI * 2, orad = () => (1 + Math.random()) * U;
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
@@ -326,6 +328,9 @@ class Cyclone extends DataSpell {
           // центр вращается −1.95° за тик 0.03
           const a = 1.95 * DEG, c = Math.cos(a), s = Math.sin(a);   // Unity −1.95° (по часовой) = на экране (y вниз) угол растёт
           const ox = w.ox * c - w.oy * s; w.oy = w.ox * s + w.oy * c; w.ox = ox;
+          // AnimationD: после D0 (0.09) шаги по 0.04, на шаге 4 из 0..4 scale += Expand (и при угасании тоже); grow = исходный scale
+          const k = w.t >= D0 + 4 * TD ? Math.floor((w.t - D0 - 4 * TD) / (5 * TD)) + 1 : 0;
+          w.sc = Math.max(0, w.grow + w.expand * k);
           break;
         }
         case 'neutron': {
