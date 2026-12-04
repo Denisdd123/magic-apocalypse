@@ -113,6 +113,8 @@ export class Orbs {
   }
 
   private fillTile(cx: number, cy: number) {
+    // CreateItem_Field: при OnlyBossON + ApplyObeliskON ≠ 0 предметы поля не создаются
+    if (W.waves?.onlyBoss || W.pickups?.obeliskOn) return;
     const T = FIELD.tile, ch = FIELD.chance * (1 + W.stats.fieldItemRate);
     for (let i = 0; i < FIELD.slots; i++) {
       if (Math.random() >= ch) continue;
@@ -128,6 +130,8 @@ export class Orbs {
       const r = 1 + ((Math.random() * 3000) | 0);
       const x = cx * T + (Math.random() * 2 - 1) * FIELD.spread, y = cy * T + (Math.random() * 2 - 1) * FIELD.spread;
       if (r < 751) continue;
+      // после 50:00 всё, кроме сердца, остаётся лишь в 3 случаях из 10
+      if (r < 1101 && W.time > 3000 && Math.random() < 0.7) continue;
       if (r < 1101) { W.pickups.rune(r < 851 ? 'fury' : r < 951 ? 'invuln' : r < 1001 ? 'greed' : 'cleanse', x, y, { x: cx, y: cy }); continue; }
       if (r < 2601) { const o = this.drop(x, y, 'life', 0); if (o) { o.tile = true; o.tx = cx; o.ty = cy; } }
     }

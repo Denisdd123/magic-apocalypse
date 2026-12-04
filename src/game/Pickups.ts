@@ -125,6 +125,9 @@ export class Pickups {
     this.chest(p.x, p.y, id === 7 ? 7 : 5);
   }
 
+  /** ApplyObeliskON: обелиск стоит и не подобран */
+  get obeliskOn() { return this.items.some((it) => it.kind === 'chest' && it.chest! >= 10); }
+
   rune(type: RuneType, x: number, y: number, tile?: { x: number; y: number }) {
     const img = this.scene.add.image(x, y, 'pkRune' + RUNES[type].id).setDepth(DEPTH.orb).setScale(PXI);
     // указателя у рун нет: Obj_ItemPos включают только TreasureBox и C_Battle_Item.Play_CreateItem_EffectA (предмет 18)
