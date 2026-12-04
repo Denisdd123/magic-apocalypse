@@ -75,9 +75,10 @@ export class Player {
   levelAdd = 0;
   /** ApplyLevelAddMax = Ability[1]["기술 개수"] (= 50, ResetInformation @0x114c4f0) + эффект 43 (синергия 30 «Гений» +10) */
   get levelAddMax() { return 50 + Math.round(W.stats.artFx[43] ?? 0); }
-  /** ManaCost: обычный уровень — AllStat[clamp(Level,1,100)]; сверх максимума — AllStat[100 + clamp(round(LevelAdd·0.5), 0, 10)] */
+  /** ManaCost (хвост AbilityStatApply @0x1110100): обычный уровень — AllStat[Level] без потолка 100 (при макс. уровне > 100,
+   *  эффект 106, берутся строки 101+); сверх максимума — AllStat[100 + clamp(round(LevelAdd·0.5), 0, 10)] */
   get xpNeed() {
-    if (this.level < this.levelMax) return MANA_COST[Math.max(1, Math.min(100, this.level))];
+    if (this.level < this.levelMax) return MANA_COST[Math.max(1, Math.min(MANA_COST.length - 1, this.level))];
     const h = this.levelAdd * 0.5; let r = Math.round(h); if (h % 1 === 0.5 && r % 2) r--; // C# Math.Round — к чётному
     return MANA_COST[100 + Math.max(0, Math.min(10, r))];
   }
@@ -215,9 +216,14 @@ export class Player {
     }
   }
 
-  /** Мана со сфер и прочих источников: × (1 + получение маны), без потолка (C_Battle_Item.Obtain_Item) */
-  gainXp(v: number) { this.manaGain(v * (1 + W.stats.xpGain)); }
+  /** Мана за убийство (Play_Unit_Death @0x10c6210): 마나량 моба × (1 + получение маны) × (1 + EnemyManaObtainRatio %, эффект 44 —
+   *  «Экзорцизм» 172), потолок ManaObtainLimit = 0.0035 × ManaCost (0x6366b0). Time_EnemyManaObtainRatio всегда 0 (пишет только автосейв). */
+  killMana(m: number) {
+    const v = m * (1 + W.stats.xpGain) * (1 + (W.stats.artFx[44] ?? 0) / 100);
+    this.manaGain(Math.max(0, Math.min(v, 0.0035 * this.xpNeed)));
+  }
 
-  /** Мана за убийство (Play_Unit_Death): 마나량 моба × (1 + получение маны), потолок ManaObtainLimit = 0.0035 × ManaCost */
-  killMana(m: number) { this.manaGain(Math.max(0, Math.min(m * (1 + W.stats.xpGain), 0.0035 * this.xpNeed))); }
+  /** Множитель маны со сфер (Obtain_Item @0x10ccd30, Play_Obtain_WorldTreeOrb): (1 + получение маны) × (1 + ManaBallObtainRatio %, эффект 45).
+   *  ApplyPeaceManaBallRatio = 0: эффект 124 (Start_Peace) нет ни у одного свойства в таблице. */
+  orbManaMul() { return (1 + W.stats.xpGain) * (1 + (W.stats.artFx[45] ?? 0) / 100); }
 }

@@ -350,7 +350,7 @@ export class GameScene extends Phaser.Scene {
     if (this.hudT <= 0) {
       this.hudT = 0.1;
       const P = W.player;
-      this.hud!.set(P.xp / P.xpNeed, W.time, W.mana);
+      this.hud!.set(P.level >= P.levelMax && P.levelAdd >= P.levelAddMax ? 1 : P.xp / P.xpNeed, W.time, W.mana); // предел «+N»: полоса полная (X_Select_Ability, fillAmount 1)
       // полоска Obj_MonsterClearBar во время зачистки (вид — партия 7); HP боссов и эпиков — полоски под ними
       this.hud!.boss(W.waves.clearFrac);
       this.hud!.merchant(W.zone.merchantFrac);

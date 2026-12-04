@@ -251,7 +251,7 @@ export class Pickups {
       while (this.treeT <= 0 && this.treeN > 0) {
         this.treeT += 0.03; this.treeN--;
         const Pl = W.player, k = Math.min(1, Math.max(0.01, (100 - 0.75 * Pl.level) / 100));
-        Pl.manaGain((Pl.xpNeed * 0.01 + 3) * k);
+        Pl.manaGain((Pl.xpNeed * 0.01 + 3) * k * Pl.orbManaMul());
       }
     }
   }

@@ -548,7 +548,6 @@ export class ArtifactSet {
   /** Enemies.kill (только при killFx) */
   onKill(e: Enemy) {
     const n = this.nums, y = this.synNums, boss = e.type.id === 'boss';
-    if (n.has(172)) W.player.gainXp((boss ? 500 : e.elite ? 10 : e.xp) * 0.2);                  // Экзорцизм
     if (n.has(193) && this.underCharges === 0 && ++this.underKills >= 100) { this.underKills = 0; this.underCharges = 50; } // Загробный мир
     if (this.killedByUnder === e) { this.killedByUnder = null; if (y.has(36) && n.has(87)) this.bell(1); } // Реквием
     if (y.has(45) && !e.elite && !boss && Math.random() < 0.01) W.orbs.drop(e.x, e.y, 'l', 1);   // Джинн
@@ -666,7 +665,8 @@ export class ArtifactSet {
     if (this.ffCd > 0) this.ffCd -= dt;
     if (this.potionCd > 0) this.potionCd -= dt;
     if (this.bondPending) this.pickBond();
-    if (this.nums.has(84)) P.manaGain(P.xpNeed * 0.01 * dt);                                        // Эфир: 1% маны в секунду
+    // Эфир (эффект 67): Play_Regen раз в 1 с ManaGain(ManaCost × MpRegenRateNum × 0.0001); у нас размазано по кадрам, как реген HP
+    if ((W.stats.artFx[67] ?? 0) > 0) P.manaGain(P.xpNeed * (W.stats.artFx[67] ?? 0) * 0.0001 * dt);
     if (this.nums.has(160)) { this.schemeT -= dt; if (this.schemeT <= 0) { this.schemeT = 5; this.schemeN = 0; } } // Схема маны
     if (this.aura) this.aura.setPosition(P.x, P.y);
 
