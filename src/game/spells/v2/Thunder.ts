@@ -45,7 +45,7 @@ interface Boom { x: number; y: number; t: number; hits: Set<number>; win: [numbe
  * разряд ThunderA0 160×814 px, центр на 409 px выше цели, гаснет 9 тиков (α −0.12); кольцо 512 px × масштаб, 8 кадров по 0.06.
  * Свойства: 416 Гром (ID 38: 2–3 удара цепочкой через 0.12 с, сдвиг ±0.6 ед., квадрат 0.9×0.88·Area),
  * 417 Грозовой взрыв (Play_ThunderC: по одной каждые 0.1 с в точку маг ± (3.3, 5) ед., ID 41: 2.25 × (0.45·Area + 0.75), окно 0.03 с),
- * 418 Суд (одна молния, Area +20 % за каждую, ID 58: квадрат 1.65·k полный урон 0.03 с, затем ×2 и половина урона 0.03 с).
+ * 418 Суд (одна молния, Area +20 % за каждую, ID 58: квадрат 1.65·k·1.25·e полный урон 0.03 с, затем ×2 и половина урона 0.03 с).
  * Слияния (StartInformation_B, разобрано 2026-12-03, docs/orig/spells/thunder.md §«Слияния по коду»):
  *  1 Гнев небес — Play_ThunderC, шаг ThunderDSpeed 0.035 с, ID 21 в точку маг ± (3.8, 5.8) ед.; урон ×5, число ×3;
  *  13 Орбитальная — Play_Thunder_Com02: центр = маг + (cos·R(1,4), sin·R(1,5)), Num ударов ID 79 вокруг центра ±R(1,4.8), i-й с задержкой 0.02·i + 0.03 с;
@@ -193,11 +193,15 @@ class Thunder extends DataSpell {
     this.ring(x, y, EX7, 0.05, s * PX, 0.03, (img, n) => { if (n >= 1) img.setTint(0x00ffe6); else img.clearTint(); });
   }
 
-  /** ID 58 (Суд): k = 0.4·(Area − 1) + 1; квадрат 1.65·k (полный урон 0.03 с), затем ×2 и урон ×0.5 ещё 0.03 с */
+  /**
+   * ID 58 (Суд), ExplosionAttack case 0x3a (asm 0x11956d4): пара (0.4, 0.1)·(Area − 1) + 1 пишется в
+   * ApplyExplosionArea_Plus = k и ApplyExplosionExpand = e. Спрайт ObjExplosionSprite: масштаб 1.25·e; на нём же
+   * BoxCollider 1.65·k (локально) → в мире 1.65·k·1.25·e. Полный урон 0.03 с, затем коллайдер ×2 и урон ×0.5 ещё 0.03 с.
+   */
   private judgment(x: number, y: number) {
     const area = this.area(Math.max(0, this.num * 20));
-    const k = 0.4 * (area - 1) + 1, s = 1.25 * k;
-    const half = 1.65 * k / 2 * U;
+    const k = 0.4 * (area - 1) + 1, e = 0.1 * (area - 1) + 1, s = 1.25 * e;
+    const half = 1.65 * k * s / 2 * U;
     this.addBoom(x, y, [[0.03, half, this.dmg], [0.06, half * 2, this.dmg * 0.5]]);
     this.bolt(x, y, 'D');
     // Explosion58_AnimationA: цвет (1, 1, 0.85), сетка 0.03 с с пустыми кадрами

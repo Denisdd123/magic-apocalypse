@@ -105,7 +105,7 @@ class Eshock extends DataSpell {
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 2) * this.cdGlobal); }
   /** AttackNum: эффект 423 в данных не используется → 1 */
   private readonly attackNum = 1;
-  /** ElectricEnforceRan (Z+0xf28): источник бонуса (артефакт/класс) ещё не перенесён → 0 */
+  /** ElectricEnforceRan (Z+0xf28): пишет только эффект 434 (AbilityStatApply case 0x1b2), его нет ни в одной таблице → в оригинале всегда 0 */
   private readonly enforceRan = 0;
   private get kind(): number {
     if (this.hasCombo(22)) return 10022;
