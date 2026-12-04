@@ -144,7 +144,6 @@ export function applyEff(s: Stats, id: number, v: number) {
 //     золото (109 ApplyRewardGoldIncRatio) — награда вне забега, у нас её нет.
 // 120: красного экрана при низком HP у нас нет вообще — отключать нечего (остаётся +50 % HP).
 const TODO_ART: Record<number, string> = {
-  179: 'эффект очарования ×2 (SpellBook.enchant; s.artFx[729] = 2)',
 };
 
 const TODO_SYN: Record<number, string> = {

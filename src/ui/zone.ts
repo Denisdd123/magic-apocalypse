@@ -1,5 +1,6 @@
 import { ALL_SPELLS } from '../game/spells/registry';
 import { SPELLS as SPELL_DATA } from '../data/spells_data';
+import { enchantMods } from '../game/spells/DataSpell';
 import { RARITY, SYNERGIES, synergiesOf, type ArtifactDef } from '../game/Artifacts';
 import { W } from '../game/World';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
@@ -101,7 +102,7 @@ export function showEnhance(onPick: (oid: number) => void) {
       sel = d.id; take.disabled = false;
       grid.querySelectorAll('.ecard').forEach((x) => x.classList.remove('sel'));
       c.classList.add('sel');
-      info.innerHTML = `<div class="aname">${esc(def.name)}</div><div class="atext">${d.enchant!.mods.map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>`;
+      info.innerHTML = `<div class="aname">${esc(def.name)}</div><div class="atext">${enchantMods(d).map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>`;
     });
   });
   // все уже очарованы — выйти без выбора

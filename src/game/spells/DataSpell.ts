@@ -51,7 +51,7 @@ export abstract class DataSpell extends Spell {
     if (this.data.id === 3 || this.data.id === 4) out.push({ stat: 'dmg', op: 'pct', v: 20, text: '' });
     for (const l of this.data.levels) if (l.level <= this.level) out.push(...l.mods);
     for (const lvl of this.data.propLevels) for (const p of this.data.props[lvl] ?? []) if (this.attrs.has(String(p.id))) out.push(...p.mods); // статы свойств — AbilityStatApply, «Сверхразум» их не гасит
-    if (this.data.enchant) for (let i = 0; i < this.enchants; i++) out.push(...this.data.enchant.mods);
+    if (this.data.enchant) for (let i = 0; i < this.enchants; i++) out.push(...enchantMods(this.data));
     if (this.fusion) out.push(...this.fusion.mods);
     out.push(...(runClass.mods[this.data.key] ?? [])); // класс забега (Dictionary_Class, мастерство 1–3)
     return (this.modCache = out);
@@ -142,6 +142,17 @@ export abstract class DataSpell extends Spell {
   protected readyData(dt: number) { return this.ready(dt, this.cdSec); }
 
   canEnchant() { return !!this.data.enchant && this.enchants < ENCHANT_MAX; }
+}
+
+/**
+ * Моды очарования (эффекты ID_08/ID_09 строки заклинания). 179 «Фея»: оригинал при пересчёте
+ * (V_Artifact_Manager.c:19627, цикл по списку 8000+ID) берёт значения ×2, если в списке артефактов есть 179
+ * (List.Contains(0xb3); поле эффекта 729 игра не читает). Текст окна очарования удваивается так же (V_Ability_Manager.c:6048).
+ */
+export function enchantMods(d: SpellData): Mod[] {
+  const m = d.enchant?.mods ?? [];
+  if (!W.artifacts?.hasNum(179)) return m;
+  return m.map((x) => ({ ...x, v: x.v * 2, text: x.text.replace(String(Math.abs(x.v)), String(Math.abs(x.v) * 2)) }));
 }
 
 /** SpellDef из данных: тексты уровней, свойства — всё из таблиц оригинала */
