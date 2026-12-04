@@ -517,14 +517,24 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .cinfo b { font-weight: 500; font-size: 20px; color: #ff8aaa; }
 .cinfo em { font-style: normal; color: #eb96ff; margin-bottom: 6px; }
 /* Canvas_MagicCom (ui.md §4): фон чёрный α1, заголовок (0,510) size 45 (1,.333,.529), крестик (300,575) 65x65 */
-.modal.levelup.combos { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; }
-.combos h1 { top: calc(50% - var(--u) * 560); height: calc(var(--u) * 100); line-height: calc(var(--u) * 100); font-size: calc(var(--u) * 45); color: #ff5587; }
-.combos .cards { position: relative; inset: auto; display: flex; justify-content: center; width: 100%; height: calc(var(--u) * 218.25); }
-.combos .card { position: relative; left: auto; top: auto; margin: 0; max-width: 100%; }
-.combos .learn { width: calc(var(--u) * 300); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); padding: 0; }
-.mclose { position: absolute; left: calc(50% + var(--u) * 267.5); top: calc(50% - var(--u) * 607.5); width: calc(var(--u) * 65); height: calc(var(--u) * 65); padding: 0; background: none; border: none; font-size: calc(var(--u) * 45); color: var(--muted); }
-.mnav { display: flex; align-items: center; gap: 18px; margin-top: 2vh; color: var(--gold); }
-.mnav button { padding: 8px 16px; }
+.modal.combos { display: block; padding: 0; background: #000; --v: calc(var(--app-h, 100lvh) / 1280); }
+.combos > * { position: absolute; left: calc(50% + var(--u) * var(--x, 0)); top: calc(50% - var(--v) * var(--y)); transform: translate(-50%, -50%); margin: 0; text-align: center; }
+.combos > button:active { transform: translate(-50%, -50%) scale(0.97); }
+.combos > [hidden] { display: none; }
+.combos h1 { --y: 490; width: calc(var(--u) * 720); font-family: var(--head); font-weight: 500; font-size: calc(var(--u) * 45); color: #ff5587; white-space: nowrap; }
+.mc-close, .mc-list, .mc-l, .mc-r { padding: 0; background: none; border: none; color: var(--muted); }
+.mc-close { --x: 300; --y: 575; width: calc(var(--u) * 80); height: calc(var(--u) * 80); font-size: calc(var(--u) * 50); }
+.mc-list { --x: -300; --y: 575; width: calc(var(--u) * 80); height: calc(var(--u) * 80); background: url("/art/ui/magiccom_a.webp") center / 100% 100% no-repeat; }
+.mc-pic { --y: 145; width: min(calc(var(--u) * 512), calc(var(--v) * 512)); height: min(calc(var(--u) * 512), calc(var(--v) * 512)); object-fit: contain; }
+.mc-name { --y: -158; width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 42); color: #fffaeb; }
+.mc-pair { --y: -206; width: calc(var(--u) * 420); font-family: var(--font); font-size: calc(var(--u) * 23); color: #968787; line-height: 1.2; }
+.mc-num { --y: -250; font-size: calc(var(--u) * 20); color: var(--muted); }
+.mc-l, .mc-r { --y: -195; width: calc(var(--u) * 96); height: calc(var(--u) * 96); font-size: calc(var(--u) * 44); color: var(--gold); }
+.mc-l { --x: -295; }
+.mc-r { --x: 295; }
+.combos > .mc-eff { top: calc(50% + var(--v) * 270); transform: translateX(-50%); width: calc(var(--u) * 670); max-height: calc(var(--v) * 232); overflow-y: auto; scrollbar-width: none; font-family: var(--font); font-size: calc(var(--u) * 24); line-height: 1.4; color: #f5f5e1; }
+.mc-eff b { font-weight: normal; color: #ffeb9b; }
+.combos > .mc-learn { --y: -540; width: calc(var(--u) * 300); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); padding: 0; }
 .refund:disabled { opacity: 0.5; }
 
 /* 3.0, партия 4: сундук и торговец */

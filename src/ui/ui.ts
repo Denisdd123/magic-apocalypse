@@ -408,36 +408,40 @@ function comboPart(s: ComboData['base']) {
   return `<span class="cd-part">${comboMini(s)}<span>${esc(sp?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}${W.book.learn.includes(s.prop) ? ' ✓' : ''}</small></span></span>`;
 }
 
-/** Canvas_MagicCom: одно слияние за раз, стрелки листают весь список, «Изучить» (ui.md §3) */
+/** Canvas_MagicCom (ui.md §3): одно слияние за раз — крупная картинка, имя, «А + Б», описание; стрелки листают список.
+ *  Координаты — от центра холста 720×1280. Слева сверху (место «!» оригинала) — кнопка списка комбинаций (Ж16). */
 function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: () => void) {
-  const m = el('div', 'modal levelup combos');
+  const m = el('div', 'modal combos');
   m.appendChild(el('h1', '', 'Комбинация заклинаний'));
-  const close = el('button', 'mclose', '✕');
+  const close = el('button', 'mc-close', '✕');
+  close.setAttribute('aria-label', 'Закрыть');
   close.addEventListener('click', () => { m.remove(); onBack(); });
-  m.appendChild(close);
-  const cards = el('div', 'cards');
+  const all = el('button', 'mc-list');
+  all.setAttribute('aria-label', 'Список комбинаций');
+  all.addEventListener('click', () => { m.remove(); showComboList(() => root().appendChild(m)); });
+  const pic = el('img', 'mc-pic') as HTMLImageElement;
+  const name = el('div', 'mc-name'), pair = el('div', 'mc-pair'), eff = el('div', 'mc-eff'), num = el('div', 'mc-num');
+  const L = el('button', 'mc-l', '◀'), R = el('button', 'mc-r', '▶');
   let idx = 0;
-  const nav = el('div', 'mnav');
-  const L = el('button', '', '◀'), R = el('button', '', '▶'), N = el('span', '', '');
   const draw = () => {
-    const c = W.book.comboChoice(list[idx]);
-    cards.innerHTML = '';
-    const card = el('div', 'card k-combo' + (c.lines.join(' ').length > 150 ? ' long' : '') + (c.combo && !c.combo.base.spell ? ' nobase' : ''));
-    card.innerHTML = cardHtml(c);
-    cards.appendChild(card);
-    N.textContent = `${idx + 1} / ${list.length}`;
-    L.toggleAttribute('disabled', idx === 0); R.toggleAttribute('disabled', idx >= list.length - 1);
+    const c = list[idx], lines = W.book.comboChoice(c).lines, src = icon(comboIconKey(c));
+    pic.hidden = !src;
+    if (src) pic.src = src;
+    name.textContent = c.name;
+    pair.textContent = c.base.spell ? lines[0] : '';
+    eff.innerHTML = lines.slice(c.base.spell ? 1 : 0).map((l) => `<div>${numHl(l)}</div>`).join('');
+    eff.scrollTop = 0;
+    num.textContent = list.length > 1 ? `${idx + 1} / ${list.length}` : '';
+    L.hidden = idx === 0; R.hidden = idx >= list.length - 1;
   };
   L.addEventListener('click', () => { if (idx > 0) { idx--; draw(); } });
   R.addEventListener('click', () => { if (idx < list.length - 1) { idx++; draw(); } });
-  nav.append(L, N, R);
-  const learn = el('button', 'learn', 'Изучить');
+  const learn = el('button', 'learn mc-learn', 'Изучить');
   learn.addEventListener('click', () => { m.remove(); onLearn(list[idx]); });
-  m.append(cards, nav, learn);
+  m.append(close, all, pic, name, pair, num, L, R, eff, learn);
   draw();
   root().appendChild(m);
 }
-
 // ---------------- Выбор свойства (преображения) ----------------
 /** Ключ иконки слияния: 'combo_17_lightning_bolts' */
 export const comboIconKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
