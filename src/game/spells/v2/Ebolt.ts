@@ -23,9 +23,10 @@ type Mode = 'a' | 'back' | 'spark' | 'flare' | 'c3' | 'c9' | 'c29';
 const O = 'vfx/ebolt/orig/';
 const seq = (pre: string, n: number, k = 'eb_') => Array.from({ length: n }, (_, i) => `${k}${pre}_${String(i + 1).padStart(2, '0')}`);
 const ORB = seq('Incinerate2', 3), BACK = seq('Incinerate17', 3), SPARK = seq('Incinerate7', 4), FLARE = seq('Incinerate6', 3), BOOM = seq('Explosion33', 9);
+const BOOM28 = seq('Explosion28', 7), BOOM89 = seq('Explosion89', 9);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const EBOLT_LOAD: [string, string][] = [
-  ...[ORB, BACK, SPARK, FLARE, BOOM].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
+  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
 ];
 /** кадры пули по режиму (спрайт Sprite_Bullet01..03 / 01..04) */
 const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: ORB, c9: ORB, c29: FLARE };
@@ -44,6 +45,8 @@ const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare
 class Ebolt extends DataSpell {
   private co: Co | null = null;
   private bullets = new OrigBullets();
+  /** взрывы 89: коллайдер держится 0.195 с, каждому врагу — 1 раз */
+  private booms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number> }[] = [];
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.3) * this.cdGlobal); }
@@ -68,6 +71,12 @@ class Ebolt extends DataSpell {
       this.co!.update(dt);
     }
     this.bullets.update(dt);
+    for (let i = this.booms.length - 1; i >= 0; i--) {
+      const e = this.booms[i];
+      e.t += dt;
+      if (e.t < 0.195) boxDamage(e.x, e.y, 0, e.half, e.half, e.dmg, this.def.id, e.hits);
+      else this.booms.splice(i, 1);
+    }
   }
 
   // ———— корутины ————
@@ -159,7 +168,7 @@ class Ebolt extends DataSpell {
       data: { acc: 0, n: 0, fn: 0, ratio: 1, up: 0.05, phase: 0, m: 0, half, turnT: 0, speed, val, time, wait, boomT: 0, boomN: 0, area },
       step: (b) => this.move(b, mode, fadeN, fadeA),
       onEnd: (b) => {
-        if (mode === 'flare' || mode === 'c29') this.explode(b.x, b.y, b.dmg * 2, b.data.area);
+        if (mode === 'flare' || mode === 'c29') this.explode(mode === 'c29' ? 89 : 33, b.x, b.y, b.dmg * 2, b.data.area);
         if (split) for (const s of [40, -40]) this.fire(mode, b.ang + s * DEG, { x: b.x, y: b.y, size: size * 0.8, speed: speed * 0.8 });
       },
     });
@@ -219,16 +228,22 @@ class Ebolt extends DataSpell {
       // 9 Противодействие (MovingE): взрыв каждые 0.5 с, урон ×(1 + 0.2n)
       if (mode === 'c9' && d.phase === 0) {
         d.boomT += TK;
-        if (d.boomT >= 0.5) { d.boomT -= 0.5; this.explode(b.x, b.y, b.dmg * (1 + 0.2 * d.boomN), d.area); d.boomN++; }
+        if (d.boomT >= 0.5) { d.boomT -= 0.5; d.boomN++; this.explode(28, b.x, b.y, b.dmg * (1 + 0.2 * d.boomN), d.area, 0.15 * d.boomN); }
       }
     }
   }
 
-  /** взрыв ID 33 / 89 / 28: квадрат 1.35·Area ед., урон в 1-й кадр; Explosion33_01..09 по 0.06 с, localScale = Area (холст 300 px) */
-  private explode(x: number, y: number, dmg: number, area: number) {
-    const half = (1.35 * area / 2) * U;
-    boxDamage(x, y, 0, half, half, dmg, this.def.id);
-    W.fx.anim(x, y, BOOM, 0.06, 0.06, area * PX);
+  /** взрывы по ExplosionAttack (коллайдер стоит на объекте спрайта → растёт вместе с ним); Area ×(1 + общий размер).
+   *  33: масштаб A, коробка 1.35, 9 кадров по 0.06 с. 89: масштаб 0.4 + 0.2·A, коробка 4, 9 кадров (0.03 + 0.033), урон 0.195 с.
+   *  28: масштаб 0.3 + SV02 + 0.4·A (SV02 = 0.15·n), коробка 3.5, 7 кадров по 0.03 с. Урон 33 и 28 — в 1-й кадр. */
+  private explode(id: 33 | 89 | 28, x: number, y: number, dmg: number, area: number, sv02 = 0) {
+    const a = area * Math.max(0, 1 + W.stats.size);
+    const sc = id === 33 ? a : id === 89 ? 0.4 + 0.2 * a : 0.3 + sv02 + 0.4 * a;
+    const half = ((id === 33 ? 1.35 : id === 89 ? 4 : 3.5) * sc / 2) * U;
+    if (id === 89) this.booms.push({ x, y, t: 0, half, dmg, hits: new Set() });
+    else boxDamage(x, y, 0, half, half, dmg, this.def.id);
+    const [keys, dt0, dt] = id === 33 ? [BOOM, 0.06, 0.06] : id === 89 ? [BOOM89, 0.03, 0.033] : [BOOM28, 0.03, 0.03];
+    W.fx.anim(x, y, keys as string[], dt0 as number, dt as number, sc * PX);
   }
 }
 
