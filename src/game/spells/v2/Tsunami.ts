@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { DEPTH } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
@@ -57,6 +58,10 @@ class Tsunami extends DataSpell {
   private sumDmg = 1;
   private sumCool = 1;
   private sumN = 0;
+  /** взрывы ID 102 (Феникс): t < 0 — ждут UnitApply_SpecialVar01 × 0.2 (Explosion102_Animation, case 0) */
+  private booms: { x: number; y: number; t: number; shown: boolean; hits: Set<number>; dmg: number }[] = [];
+  /** Obj_EffectGround_Tsunami (сцена: z 70.01, scale 2 — на весь экран, белый спрайт, красится кодом) */
+  private ground: Phaser.GameObjects.Rectangle | null = null;
 
   /** TsunamiSize = (100 + AreaU)% */
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
@@ -69,12 +74,39 @@ class Tsunami extends DataSpell {
     if (!this.co) this.co = new Co(this.loop());
   }
 
-  destroy() { this.bullets.destroy(); this.co = null; this.frzRes.clear(); }
+  destroy() { this.bullets.destroy(); this.co = null; this.frzRes.clear(); this.booms = []; this.ground?.destroy(); this.ground = null; }
 
   update(dt: number) {
     if (!this.co) this.onChange();
     this.co!.update(dt);
     this.bullets.update(dt);
+    if (this.ground?.visible) {
+      const v = W.scene.cameras.main.worldView;
+      this.ground.setPosition(v.x, v.y).setSize(v.width, v.height);
+    }
+    // Explosion102_Animation: кадр 1 — 0.03, кадр 2 — 0.03, далее Delay_ExplosionAni 0.04; коллайдер ON на 4-м кадре (0.10 с), OFF на 6-м (0.18 с)
+    for (let i = this.booms.length - 1; i >= 0; i--) {
+      const b = this.booms[i];
+      b.t += dt;
+      if (b.t < 0) continue;
+      if (!b.shown) {
+        b.shown = true;
+        W.fx.anim(b.x, b.y, EXPL, 0.06, 0.04, 0.7 * PX, 0.7 * PX, {
+          hook: (img, t) => img.setTexture(EXPL[Math.min(EXPL.length - 1, t < 0.03 ? 0 : t < 0.06 ? 1 : 2 + Math.floor((t - 0.06) / 0.04))]),
+        });
+      }
+      const half = 2.5 * 0.7 / 2 * U;
+      if (b.t >= 0.10 && b.t < 0.18) boxDamage(b.x, b.y, 0, half, half, b.dmg, this.def.id, b.hits);
+      else if (b.t >= 0.18) { this.booms[i] = this.booms[this.booms.length - 1]; this.booms.pop(); }
+    }
+  }
+
+  /** подложка 48 (Play_Tsunami, BulletID 0x66): цвет (0.5, 0, 0), альфа α; null — выключить */
+  private setGround(a: number | null) {
+    if (!this.ground) this.ground = W.scene.add.rectangle(0, 0, 1, 1, 0x800000).setOrigin(0).setDepth(DEPTH.zone).setVisible(false);
+    if (a === null) { this.ground.setVisible(false); return; }
+    const v = W.scene.cameras.main.worldView;
+    this.ground.setVisible(true).setPosition(v.x, v.y).setSize(v.width, v.height).setFillStyle(0x800000, a);
   }
 
   /** джойстик (экран, y вниз): текущее направление или последнее */
@@ -101,6 +133,8 @@ class Tsunami extends DataSpell {
         const ang = this.joy();
         for (let x = 0; x < n; x++) { for (const ly of FLOOD_Y) this.flood(bx, by, ang, ly); yield 0.2; }
       } else if (this.hasCombo(48)) {
+        // подложка: проявление 6 × 0.05 с (α 0.05·i, i = 0..5) до волн, затухание 11 × 0.05 с (0.25 − 0.025·i) после — C_Battle_AllyUnit.c:29129, 29953
+        for (let i = 0; i < 6; i++) { this.setGround(0.05 * i); yield 0.05; }
         const ang = this.joy();
         for (let x = 0; x < n; x++) {
           if (!this.fan.length) this.fan = PHOENIX_FAN.slice();
@@ -108,6 +142,8 @@ class Tsunami extends DataSpell {
           this.phoenix(bx, by, ang - a * DEG);
           yield 0.18;
         }
+        for (let i = 0; i <= 10; i++) { this.setGround(0.25 - 0.025 * i); yield 0.05; }
+        this.setGround(null);
       } else if (this.hasProp(434)) {
         for (let x = 0; x < n; x++) {
           const [dx, dy] = POLE_D[(Math.random() * 7) | 0], r = rnd(0.5, 1.5);
@@ -228,16 +264,16 @@ class Tsunami extends DataSpell {
       step: (bb) => {
         const d = bb.data as WaveData;
         if (bb.t >= 35 * TICK) bb.sp = 0;
-        // Tsunami102_Animation: кадры 2/3/4 по 0.05 с → 1, 1, 2 взрыва ID 102
+        // Tsunami102_Animation (C_Battle_AllyBullet.c:16387): кадры 2/3/4 по 0.05 с → 1, 1, 2 взрыва ID 102;
+        // SpecialVar01 = 1/2/3 → взрыв ждёт 0.2/0.4/0.6 с; радиус по x и y — разные Random(1, R); ApplyExplosionArea = 1
         while (bb.t >= d.nextT && d.i < 3) {
           d.i++; d.nextT += 0.05;
           bb.img.setTexture(texKey('phoenix', d.i));
           const k = d.i === 3 ? 2 : 1, rr = [3.3, 3.6, 3.9][d.i - 1];
           for (let j = 0; j < k; j++) {
-            const a = Math.random() * Math.PI * 2, r = rnd(1, rr);
-            const ex = bb.x + Math.cos(a) * r * U, ey = bb.y + Math.sin(a) * r * U, half = 2.5 * 0.7 / 2 * U;
-            boxDamage(ex, ey, 0, half, half, this.dmg * 0.25, this.def.id);
-            W.fx.anim(ex, ey, EXPL, 0.03, 0.04, 0.7 * PX);
+            const a = Math.random() * Math.PI * 2;
+            const ex = bb.x + Math.cos(a) * rnd(1, rr) * U, ey = bb.y + Math.sin(a) * rnd(1, rr) * U;
+            this.booms.push({ x: ex, y: ey, t: -0.2 * d.i, shown: false, hits: new Set(), dmg: this.dmg * 0.25 });
           }
         }
       },
