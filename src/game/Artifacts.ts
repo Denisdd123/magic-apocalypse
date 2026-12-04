@@ -179,7 +179,8 @@ const TICK: Record<number, () => void> = {
   50: () => { W.artifacts.desperadoT = 8; },                                                 // Десперадо
   72: () => {                                                                               // Сфера тяжести
     const P = W.player, R = W.artifacts.synNum(29) ? 260 : 150;
-    W.enemies.grid.query(P.x, P.y, R, (e) => W.enemies.slow(e, 0.5, 3));
+    // спецэффект 10 (боссы 41–46, Атлас 26, Серафим 33) — замедление сферы не действует (Unit_Damage, источник 100182)
+    W.enemies.grid.query(P.x, P.y, R, (e) => { if (!e.type.stat.abilities.includes(10)) W.enemies.slow(e, 0.5, 3); });
     W.fx.burst(P.x, P.y, R, 0x9b7bff, 0.5, 'ring');
   },
   // Лист мирового древа: Play_Worldtree @0x108c7d8 — раз в ApplyWorldtreeCooldown, если OnlyBossON + ApplyObeliskON == 0,

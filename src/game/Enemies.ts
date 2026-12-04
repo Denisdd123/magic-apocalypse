@@ -80,6 +80,8 @@ export class Enemy {
   stunT = 0; flashT = 0;
   flashCrit = false;
   freezeT = 0; slowT = 0; slowK = 0;
+  /** Unit_MoveDistance (боссы 45/46): Move_MinDistance (ед.; 0 — обычный Unit_Move) */
+  minD = 0;
   /** радиус расталкивания */
   frame = 0; frames = 3;
   /** масштаб юнита UnitApply_UnitSize */
@@ -129,6 +131,8 @@ function spawnRule(id: number, i: number): [m: number, pause: number] {
   }
 }
 
+/** Unit_MoveDistance: Move_SlowDistance 9 ед., Move_MinSpeedMultiplier 0.2 (Start_Unit 45/46) */
+const MOVE_DIST = { slow: 9, minMul: 0.2 };
 /** Камикадзе: кольцо смерти (DeathMotion 21) — вид пока 2.2 */
 const KAMI = { ring: 1.81 * 0.75 * U, life: 0.18, tint: 0x8a1a1a };
 /** SpriteHitFlash: FlashAmount 0.6, HitwaitTime 0.125 с; крит — (1, 0, 0) */
@@ -259,6 +263,9 @@ export class Enemies {
     const [step, delay] = moveStep(v);
     e.stepLen = step * U; e.stepDelay = delay; e.stepT = Math.random() * delay;
     e.speed = (step / delay) * U;
+    // Start_Unit, case 0x2d/0x2e (45 Наблюдатель, 46 Ревенант): Move_MinDistance = Random(0.5, 1.25) × 6,
+    // Move_SlowDistance 9, Move_MinSpeedMultiplier 0.2 (пара из .rodata 0x6365d0) → корутина Unit_MoveDistance
+    e.minD = type.uid === 45 || type.uid === 46 ? (0.5 + Math.random() * 0.75) * 6 : 0;
     // размер: Math.Round(유닛크기 × (100 + SizeU + BossWave_Size)%) × 0.01
     const S = Math.round(st.size * kSize * (100 + Wv.sizeU * kSizeU + Wv.bossSize) * 0.01) * 0.01;
     e.unitSize = S;
@@ -464,7 +471,10 @@ export class Enemies {
         if (e.stepT <= 0) {
           e.stepT += e.stepDelay;
           if (e.stepT < 0) e.stepT = 0;
-          const sp = e.stepLen * (e.slowT > 0 ? 1 - e.slowK : 1);
+          let sp = e.stepLen * (e.slowT > 0 ? 1 - e.slowK : 1);
+          // Unit_MoveDistance (0x10ca948): шаг × (0.2 + 0.8 × clamp((d − Min) / (9 − Min), 0, 1)), d — до мага в ед.
+          // (3D, но z мага 10 и моба 10.1 — разница 0.1, не учитываем). Не останавливается: у мага ползёт на 20 %.
+          if (e.minD > 0) sp *= MOVE_DIST.minMul + (1 - MOVE_DIST.minMul) * Math.min(1, Math.max(0, (d / U - e.minD) / (MOVE_DIST.slow - e.minD)));
           e.x += (dx / d) * sp; e.y += (dy / d) * sp;
           e.frame = (e.frame + 1) % e.frames;
           const tex = mobTex(e.type.uid, e.frame);
