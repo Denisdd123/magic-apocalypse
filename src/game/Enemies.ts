@@ -45,6 +45,17 @@ const U = ORIG_U;
 const SPD_U_K: Record<number, number> = { 24: 0.5, 29: 0.5, 31: 0.5, 33: 0.5, 39: 0.5, 41: 0.65, 42: 0.65, 43: 0.65, 44: 0.65, 45: 0.65, 46: 0.65 };
 /** UnitApply_MoveSpeed_Bonus по UnitID (Start_Unit case 8 / 0x1f → 0.025, 0x27 → 0.02) — прибавка к шагу */
 const STEP_BONUS: Record<number, number> = { 8: 0.025, 31: 0.025, 39: 0.02 };
+/**
+ * Появление (Start_Unit → ApplyCreateEffectID / ApplyUnitCreateDelay, C_Battle_EnemyUnit.c:7341–8646, запуск :9514).
+ * [эффект, верх Random(0.03, X)]: 3 — Play_CreateEffect03 (шаг альфы 0.06 с), 4 — Play_CreateEffect04 (шаг 0.03 с).
+ * Элитки (tag 99, :8957) — эффект 1 (белая заливка hitFlash 0.125 с). Прочие — 0: коллайдер сразу.
+ */
+const BORN: Record<number, [number, number]> = {
+  8: [4, 0.08], 31: [4, 0.08],
+  17: [3, 0.5], 18: [3, 0.5], 19: [3, 0.5], 24: [3, 0.5], 29: [3, 0.5], 33: [3, 0.5], 34: [3, 0.5],
+  35: [3, 0.3], 36: [3, 0.3], 37: [3, 0.3], 38: [3, 0.3], 39: [3, 0.3], 40: [3, 0.3],
+  41: [3, 0.5], 42: [3, 0.5], 43: [3, 0.5], 44: [3, 0.5], 45: [3, 0.5], 46: [3, 0.5],
+};
 export function moveStep(v: number, bonus = 0): [step: number, delay: number] {
   const step = Math.min(0.18, Math.max(1e-7, v * 0.00135 + 0.018 + bonus));
   return [step, Math.max(0.033, 0.095 - 0.225 * step)];
@@ -87,6 +98,8 @@ export class Enemy {
   atkT = 0;
   kx = 0; ky = 0;          // отбрасывание
   stunT = 0; flashT = 0;
+  /** появление: коллайдер выключен bornT с (не толкается, не бьёт мага, не получает урон); bornFx — эффект 0/1/3/4 */
+  bornT = 0; bornFx = 0; bornDelay = 0; bornStep = 0; bornAge = 0;
   flashCrit = false;
   freezeT = 0; slowT = 0; slowK = 0;
   /** Unit_MoveDistance (боссы 45/46): Move_MinDistance (ед.; 0 — обычный Unit_Move) */
@@ -301,6 +314,16 @@ export class Enemies {
     e.img.setTexture(mobTex(type.uid, e.frame)).setVisible(true).setPosition(x, y).setAlpha(1).setRotation(0).setFlipX(false)
       .setScale(sc).setTint(ucolor(type.uid, Wv.zone));
     e.fl.setTexture(mobTex(type.uid, e.frame)).setScale(sc).setVisible(false);
+    // появление: коллайдер выключен до конца корутины Play_CreateEffect0N
+    const born = elite ? [1, 0] : BORN[type.uid];
+    e.bornFx = born ? born[0] : 0; e.bornAge = 0;
+    if (e.bornFx === 1) { e.bornT = 0.125; e.fl.setVisible(true).setPosition(x, y).setTintFill(0xffffff).setAlpha(1); }
+    else if (e.bornFx) {
+      e.bornDelay = 0.03 + Math.random() * (born![1] - 0.03);
+      e.bornStep = e.bornFx === 3 ? 0.06 : 0.03;
+      e.bornT = e.bornDelay + 3 * e.bornStep;   // альфа 0 → 0.25 → 0.5 → 0.75 → 1 + коллайдер
+      e.img.setAlpha(0);
+    } else e.bornT = 0;
     if (elite) {
       // оригинал (Start_Unit): позади — тот же кадр ×1.072, залитый LineColor (шейдер GUItext)
       if (!e.back) e.back = this.scene.add.image(0, 0, '__DEFAULT').setDepth(DEPTH.enemy - 0.01);
@@ -451,7 +474,7 @@ export class Enemies {
     const P = W.player;
     const g = this.grid;
     g.clear();
-    for (const e of this.list) if (e.alive) g.insert(e);
+    for (const e of this.list) if (e.alive && e.bornT <= 0) g.insert(e);
     if (this.dets.length) this.detonate();
     if (this.epicBlasts.length) this.epicBlast(dt);
     const nb = this.nb;
@@ -476,6 +499,8 @@ export class Enemies {
         dx = P.x - e.x; dy = P.y - e.y;
       }
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
+
+      if (e.bornT > 0) this.updateBorn(e, dt);
 
       // Unit_Move: шаг → кадр → пауза
       if (e.freezeT > 0) { e.freezeT -= dt; if (e.freezeT <= 0 && e.flashT <= 0) e.fl.setVisible(false); }
@@ -515,7 +540,7 @@ export class Enemies {
     for (const e of this.list) {
       if (!e.alive) continue;
       if (e.atkT > 0) e.atkT -= dt;
-      if (P.ghost || e.atkT > 0) continue;
+      if (P.ghost || e.atkT > 0 || e.bornT > 0) continue;
       const dx = P.x - e.x, dy = P.y - e.y - e.oy;
       if ((dx < 0 ? -dx : dx) >= BODY.hitX + e.hx + BODY.contact || (dy < 0 ? -dy : dy) >= BODY.hitY + e.hy + BODY.contact) continue;
       e.atkT = ATTACK_DELAY;
@@ -535,7 +560,7 @@ export class Enemies {
       if (!e.alive) continue;
       // тело 1000 — обычный Rigidbody (масса 1, заморожен только поворот): моб и маг расталкивают друг друга
       // по оси меньшего проникновения (босс/элитка тяжелее). Толчок мага копится в pushX/Y и гасится в Player.move.
-      if (!P.ghost) {
+      if (!P.ghost && e.bornT <= 0) {
         const dx = P.x - e.x, dy = P.y - e.y - e.oy;
         const ox = BODY.hitX + e.hx - (dx < 0 ? -dx : dx), oy = BODY.hitY + e.hy - (dy < 0 ? -dy : dy);
         if (ox > 0 && oy > 0) {
@@ -565,10 +590,10 @@ export class Enemies {
   private separate() {
     const g = this.grid, nb = this.nb;
     g.clear();
-    for (const e of this.list) if (e.alive) g.insert(e);
+    for (const e of this.list) if (e.alive && e.bornT <= 0) g.insert(e);
     for (let it = 0; it < SOLVER_ITERATIONS; it++) {
       for (const e of this.list) {
-        if (!e.alive) continue;
+        if (!e.alive || e.bornT > 0) continue;
         const n = g.near(e.x, e.y, (e.hx + e.hy) * 2, nb, 32);
         for (let i = 0; i < n; i++) {
           const o = nb[i];
@@ -587,7 +612,7 @@ export class Enemies {
 
   /** Нанести урон врагу. Возвращает true, если враг погиб. */
   damage(e: Enemy, amount: number, kx = 0, ky = 0, src = ''): boolean {
-    if (!e.alive) return false;
+    if (!e.alive || e.bornT > 0) return false;   // коллайдер ещё выключен (появление)
     const s = W.stats, A = W.artifacts;
     // крит: Random.Range(1, 101) ≤ CriRan (C_Battle_EnemyUnit.Unit_Damage @0x109a40c)
     const crit = Math.round(s.crit * 100) >= 1 + Math.floor(Math.random() * 100);
@@ -724,12 +749,21 @@ export class Enemies {
   }
 
   freeze(e: Enemy, sec: number) {
-    if (!e.alive || e.elite || e.type.id === 'boss') return;
+    if (!e.alive || e.bornT > 0 || e.elite || e.type.id === 'boss') return;
     e.freezeT = Math.max(e.freezeT, sec);
     if (e.flashT <= 0) this.baseFlash(e);
   }
 
   /** Без вспышки: оверлей скрыт; заморозка — синяя подсветка (вид — партия 5) */
+  /** Play_CreateEffect01/03/04: альфа ступенями, по окончании — коллайдер (bornT = 0) */
+  private updateBorn(e: Enemy, dt: number) {
+    e.bornAge += dt; e.bornT -= dt;
+    if (e.bornFx === 1) { if (e.bornT <= 0) { e.bornT = 0; this.baseFlash(e); } return; }
+    if (e.bornT <= 0) { e.bornT = 0; e.img.setAlpha(1); return; }
+    const k = e.bornAge < e.bornDelay ? 0 : Math.min(3, 1 + Math.floor((e.bornAge - e.bornDelay) / e.bornStep));
+    e.img.setAlpha(k * 0.25);
+  }
+
   private baseFlash(e: Enemy) {
     if (e.freezeT > 0) e.fl.setVisible(true).setPosition(e.x, e.y).setTintFill(FLASH.freeze).setAlpha(FLASH.amount);
     else e.fl.setVisible(false);
@@ -739,14 +773,14 @@ export class Enemies {
 
   visible(pad = 0): Enemy[] {
     const v = this.scene.cameras.main.worldView, out: Enemy[] = [];
-    for (const e of this.list) if (e.alive && e.x > v.x - pad && e.x < v.right + pad && e.y > v.y - pad && e.y < v.bottom + pad) out.push(e);
+    for (const e of this.list) if (e.alive && e.bornT <= 0 && e.x > v.x - pad && e.x < v.right + pad && e.y > v.y - pad && e.y < v.bottom + pad) out.push(e);
     return out;
   }
 
   nearestN(x: number, y: number, n: number, maxR = 9999): Enemy[] {
     const c: [number, Enemy][] = [];
     const r2 = maxR * maxR;
-    for (const e of this.list) { if (!e.alive) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d <= r2) c.push([d, e]); }
+    for (const e of this.list) { if (!e.alive || e.bornT > 0) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d <= r2) c.push([d, e]); }
     c.sort((a, b) => a[0] - b[0]);
     return c.slice(0, n).map((p) => p[1]);
   }
@@ -754,7 +788,7 @@ export class Enemies {
   nearest(x: number, y: number, maxR = 9999, skip?: Set<Enemy>): Enemy | null {
     let best: Enemy | null = null, bd = maxR * maxR;
     for (const e of this.list) {
-      if (!e.alive || (skip && skip.has(e))) continue;
+      if (!e.alive || e.bornT > 0 || (skip && skip.has(e))) continue;
       const dx = e.x - x, dy = e.y - y, d = dx * dx + dy * dy;
       if (d < bd) { bd = d; best = e; }
     }
@@ -764,7 +798,7 @@ export class Enemies {
   randomVisible(): Enemy | null {
     const v = this.scene.cameras.main.worldView;
     const cand: Enemy[] = [];
-    for (const e of this.list) if (e.alive && v.contains(e.x, e.y)) cand.push(e);
+    for (const e of this.list) if (e.alive && e.bornT <= 0 && v.contains(e.x, e.y)) cand.push(e);
     return cand.length ? cand[(Math.random() * cand.length) | 0] : null;
   }
 }
