@@ -2901,7 +2901,7 @@ export const SPELLS: SpellData[] = [
      "en": "Rapture",
      "mods": [
       {
-       "stat": "cd",
+       "stat": "other",
        "op": "pct",
        "v": 0.1,
        "text": "Доля восстановления здоровья в сек. +0,1%"
@@ -7262,7 +7262,7 @@ export const COMBOS: ComboData[] = [
     "text": "Размер области электротока +99%"
    },
    {
-    "stat": "cd",
+    "stat": "other",
     "op": "pct",
     "v": -0.1,
     "text": "Доля восстановления здоровья в сек. -0,1%"

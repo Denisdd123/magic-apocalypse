@@ -596,6 +596,9 @@ export class SpellBook {
       if (!e) continue;
       if (e[0] === 35) W.stats.artFx[35] = (W.stats.artFx[35] ?? 0) + e[1]; // квота слияний
       if (e[0] === 106) W.stats.levelMaxPlus += e[1]; // макс. уровень
+      // AbilityStatApply ≥ 10001 кладёт ID_01..10 слияния в общий switch эффектов: 16 → приумножение (37 +25 %),
+      // 24 → AllyUnitVar_HpRegenRateNum (+0xa4c; 57: −10 = −0,1 %/с). Остальные ID — свойства заклинаний (моды основы).
+      if (e[0] === 16 || e[0] === 24) applyEff(W.stats, e[0], e[1]);
     }
     this.globT = 0;
     this.syncOvermind();
