@@ -64,7 +64,7 @@ export const ENEMY_TYPES: Record<string, EnemyType> = {
 export class Enemy {
   x = 0; y = 0; r = 10; alive = false;
   /** полуширина/полувысота BoxCollider моба (px): касание мага — прямоугольники, как в оригинале */
-  hx = 8; hy = 10;
+  hx = 8; hy = 10; oy = 0; // oy — смещение центра коробки вниз от позиции
   hp = 1; maxHp = 1; dmg = 5; xp = 1;
   /** ед./с (для заклинаний, которые читают скорость) */
   speed = 30;
@@ -275,6 +275,8 @@ export class Enemies {
     const box = UNIT_BOX[type.uid] ?? (elite ? [1.66, 1.66] : [0.44, 0.55]);
     e.hx = box[0] * 0.5 * S * U;
     e.hy = box[1] * 0.5 * S * U;
+    // center коробки (y Unity вверх): 35–38 −0.1 (case 0x23–0x26), элитка UP любого вида −0.2 (SpecialVarA 2, :L8887)
+    e.oy = (cat === 2 ? 0.2 : type.uid >= 35 && type.uid <= 38 ? 0.1 : 0) * S * U;
     e.r = Math.max(e.hx, e.hy);
     e.mass = boss ? 50 : elite ? 4 : 1;
     e.xp = st.mana;
@@ -501,7 +503,7 @@ export class Enemies {
       if (!e.alive) continue;
       if (e.atkT > 0) e.atkT -= dt;
       if (P.ghost || e.atkT > 0) continue;
-      const dx = P.x - e.x, dy = P.y - e.y;
+      const dx = P.x - e.x, dy = P.y - e.y - e.oy;
       if ((dx < 0 ? -dx : dx) >= BODY.hitX + e.hx + BODY.contact || (dy < 0 ? -dy : dy) >= BODY.hitY + e.hy + BODY.contact) continue;
       e.atkT = ATTACK_DELAY;
       P.hitBy = e; // Щит: кто коснулся (Unit_AttackShield)
@@ -521,7 +523,7 @@ export class Enemies {
       // тело 1000 — обычный Rigidbody (масса 1, заморожен только поворот): моб и маг расталкивают друг друга
       // по оси меньшего проникновения (босс/элитка тяжелее). Толчок мага копится в pushX/Y и гасится в Player.move.
       if (!P.ghost) {
-        const dx = P.x - e.x, dy = P.y - e.y;
+        const dx = P.x - e.x, dy = P.y - e.y - e.oy;
         const ox = BODY.hitX + e.hx - (dx < 0 ? -dx : dx), oy = BODY.hitY + e.hy - (dy < 0 ? -dy : dy);
         if (ox > 0 && oy > 0) {
           const wp = e.cat >= 3 ? 1 : e.elite ? 0.8 : 0.5;
@@ -558,7 +560,7 @@ export class Enemies {
         for (let i = 0; i < n; i++) {
           const o = nb[i];
           if (o === e) continue;
-          let dx = e.x - o.x; const dy = e.y - o.y;
+          let dx = e.x - o.x; const dy = e.y + e.oy - o.y - o.oy;
           if (dx === 0 && dy === 0) dx = e.id > o.id ? 0.01 : -0.01;
           const px = (e.hx + o.hx) * PACK - Math.abs(dx), py = (e.hy + o.hy) * PACK - Math.abs(dy);
           if (px <= 0 || py <= 0) continue;
