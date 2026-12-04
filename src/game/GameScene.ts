@@ -12,6 +12,7 @@ import { SpellBook, SPELLS } from './SpellBook';
 import { ART } from '../data/art';
 import { ICON_ORIG } from '../data/icons_orig';
 import { BOLT_LOAD } from './spells/v2/Bolt';
+import { ENEMY_BULLET_LOAD } from './EnemyBullets';
 import { MOB_LOAD } from './mobLook';
 import { SPIRIT_LOAD } from './spells/v2/Spirit';
 import { MCIRCLE_LOAD } from './spells/v2/Mcircle';
@@ -89,6 +90,7 @@ export class GameScene extends Phaser.Scene {
     for (const k of ['Bullet52_01', 'BulletSmoke52_01', 'BulletSmoke52_02', 'BulletSmoke52_03', 'Bullet75_01', 'Bullet75_02', 'Bullet75_03',
       'BulletSmoke75_01', 'BulletSmoke75_02', 'BulletSmoke75_03']) this.load.image(k + '_s', `${o}${k}_s.webp`);
     // Магическая пуля: кадры оригинала (vfx/bolt/orig, мелкие сглажены ×4 — _s)
+    for (const [k, p] of ENEMY_BULLET_LOAD) this.load.image(k, p);   // пули врагов (Ж9): Bullet2Hit_01..06
     for (const [k, p] of BOLT_LOAD) this.load.image(k, `vfx/bolt/orig/${p.split('/').pop()}`);
     for (const k of EX24) this.load.image(k, `vfx/class/${k}.webp`);   // Тёмный маг: взрыв 24 (DetonateDead)
     for (const [k, p] of MAGE_LOAD) this.load.image(k, p);    // Маг AUnit1 + тень (art/mage)

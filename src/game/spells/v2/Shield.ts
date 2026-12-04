@@ -126,13 +126,14 @@ class Shield extends DataSpell {
   /** касание врага: Unit_AttackShield → Shield_Damage */
   private absorb(): boolean {
     const P = W.player, e = P.hitBy;
-    if (!e || this.charges <= 0) return false;
+    // касание врага или пуля врага (C_Battle_EnemyBullet.Unit_AttackShield → Shield_Damage, враг не гибнет)
+    if ((!e && !P.bulletHit) || this.charges <= 0) return false;
     // Shield_Damage: IsShieldDamageDelay + Unit_ShieldDivine — 0.2 с неуязвимости, маг вспыхивает белым
     P.invulnT = Math.max(P.invulnT, DIVINE);
     P.hurtT = DIVINE;
     if (this.hasProp(409)) this.field();
     this.charges--;
-    if (!SURVIVE.has(e.type.uid)) {
+    if (e && !SURVIVE.has(e.type.uid)) {
       if (e.elite) W.pickups.eliteKilled(e.x, e.y); // Play_Unit_Death при IsDestroy тоже считает тег «99»
       W.enemies.remove(e);
     }

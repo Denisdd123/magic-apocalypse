@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, LOOT, MAX_ENEMIES, ORIG_U } from '../config';
 import { MANA_BALL_KILLS, UNIT_STAT, type UnitStat } from '../data/orig';
+import { EnemyBullets, type Gun } from './EnemyBullets';
 import { Grid } from './Grid';
 import { RUNE_BY_ID } from './Pickups';
 import { ensureMobTextures, mobDeath, mobFrames, mobTex, mobTexScale, mobVisible, ucolor } from './mobLook';
@@ -71,6 +72,8 @@ export class Enemy {
   stepLen = 0; stepDelay = 0.08; stepT = 0;
   /** UnitApply_HitDamageRatio — множитель получаемого урона */
   hitRatio = 1;
+  /** пули (Unit_BulletAttack): боссы 42–46, Трупер с AreaChangeNum ≥ 5, элитки со способностью 25 */
+  gun: Gun | null = null;
   /** откат удара по магу (Unit_AttackDelay 0.15 с) */
   atkT = 0;
   kx = 0; ky = 0;          // отбрасывание
@@ -189,7 +192,11 @@ export class Enemies {
   /** занято объектов пула элиток */
   specialUsed = 0;
 
+  /** пули врагов (Ж9) */
+  readonly bullets: EnemyBullets;
+
   constructor(private scene: Phaser.Scene) {
+    this.bullets = new EnemyBullets(scene);
     if (!scene.textures.exists('kami_ring')) {
       const g = scene.make.graphics({ x: 0, y: 0 }, false), c = 64, R0 = 54;
       for (let i = 0; i < 46; i++) {
@@ -245,6 +252,7 @@ export class Enemies {
     e.maxHp = e.hp = fixedHp ? fixedHp * (1 - s.enemyHpRed)
       : Math.round(baseHp * Wv.hpBonus * ((Wv.hpU + 100) * 0.01) * (1 - s.enemyHpRed)) + bonus;
     e.dmg = Math.round(st.attack * (Wv.atkU + 100) * 0.01);
+    e.gun = this.bullets.gunFor(e, Wv.atkU, Wv.areaChangeNum);
     e.hitRatio = Wv.bossHit * Math.max(0, (100 - Wv.hitD) * 0.01);
     // шаговая ходьба
     const v = Math.round(baseMs * (Wv.spdU * kSpd + 100 + Wv.bossSpeed) * 0.01 * (1 - s.enemySlow));
@@ -469,6 +477,10 @@ export class Enemies {
         if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0;
       }
     }
+
+    // пули врагов (Ж9): залпы живых стрелков и полёт пуль
+    for (const e of this.list) if (e.alive && e.gun) e.gun.co.update(dt);
+    this.bullets.update(dt);
 
     // Касание мага (Г8). Мобов касается только тело «1000» (BoxCollider 0.21×0.5, z 5…15): мобы стоят на z 10.1–10.2
     // (Create_UnitEnemy), а «1001»/«1002»/«1005» — дети мага на мировом z 20.5/19.5 (там же сундуки, z 19.5) — они для

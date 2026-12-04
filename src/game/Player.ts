@@ -51,6 +51,8 @@ export class Player {
   onBeforeHurt: (() => boolean) | null = null;
   /** враг, чьё касание сейчас обрабатывает hurt() (null — урон не от касания) */
   hitBy: import('./Enemies').Enemy | null = null;
+  /** удар идёт от пули врага (щит её поглощает: Unit_AttackShield) */
+  bulletHit = false;
 
   img: Phaser.GameObjects.Image;
   private hpBg: Phaser.GameObjects.Rectangle;
