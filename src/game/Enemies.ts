@@ -36,8 +36,12 @@ export const ORIG_UNIT = ORIG_U;
 const U = ORIG_U;
 
 /** Шаг и пауза ходьбы (Start_Unit @0x1098cfc): v — целое после Math.Round */
-export function moveStep(v: number): [step: number, delay: number] {
-  const step = Math.min(0.18, Math.max(1e-7, v * 0.00135 + 0.018));
+/** ApplyMoveSpeedRatioUVar по UnitID (Start_Unit, по умолчанию 1) — доля роста скорости волн */
+const SPD_U_K: Record<number, number> = { 24: 0.5, 29: 0.5, 31: 0.5, 33: 0.5, 39: 0.5, 41: 0.65, 42: 0.65, 43: 0.65, 44: 0.65, 45: 0.65, 46: 0.65 };
+/** UnitApply_MoveSpeed_Bonus по UnitID (Start_Unit case 8 / 0x1f → 0.025, 0x27 → 0.02) — прибавка к шагу */
+const STEP_BONUS: Record<number, number> = { 8: 0.025, 31: 0.025, 39: 0.02 };
+export function moveStep(v: number, bonus = 0): [step: number, delay: number] {
+  const step = Math.min(0.18, Math.max(1e-7, v * 0.00135 + 0.018 + bonus));
   return [step, Math.max(0.033, 0.095 - 0.225 * step)];
 }
 /** Скорость моба в наших ед./с при множителях 1 (для заклинаний и отладки) */
@@ -242,7 +246,9 @@ export class Enemies {
     // элитки (Start_Unit, tag "99", spawn.md §3): красная — скорость базы ×0.85, рост ×0.65, размер ×1.25;
     // UP — ×0.7, ×0.65, ×1.5; с эффектом 30: красная размер ×1.05, UP скорость ×0.95, рост ×0.95, размер ×1.1
     const has30 = st.abilities.includes(30);
-    let baseMs = st.moveSpeed, kSpd = 1, kSize = 1, kSizeU = 1;
+    // ApplyMoveSpeedRatioUVar (+0x3e8) по UnitID (Start_Unit): 24/29/31/33/39 — 0.5 (C_Battle_EnemyUnit.c:7770…8314),
+    // боссы 41–46 — 0.65 (:8383…8639); элитки ниже перезаписывают
+    let baseMs = st.moveSpeed, kSpd = SPD_U_K[type.uid] ?? 1, kSize = 1, kSizeU = 1;
     if (cat === 1) { if (has30) kSize = 1.05; else { baseMs *= 0.85; kSpd = 0.65; kSize = 1.25; } }
     if (cat === 2) { if (has30) { baseMs *= 0.95; kSpd = 0.95; kSize = 1.1; } else { baseMs *= 0.7; kSpd = 0.65; kSize = 1.5; } }
     if (elite) kSizeU = 0.5;                      // ApplyUnitSizeRatioU × 0.5
@@ -260,7 +266,7 @@ export class Enemies {
     e.hitRatio = Wv.bossHit * Math.max(0, (100 - Wv.hitD) * 0.01);
     // шаговая ходьба
     const v = Math.round(baseMs * (Wv.spdU * kSpd + 100 + Wv.bossSpeed) * 0.01 * (1 - s.enemySlow));
-    const [step, delay] = moveStep(v);
+    const [step, delay] = moveStep(v, STEP_BONUS[type.uid] ?? 0);
     e.stepLen = step * U; e.stepDelay = delay; e.stepT = Math.random() * delay;
     e.speed = (step / delay) * U;
     // Start_Unit, case 0x2d/0x2e (45 Наблюдатель, 46 Ревенант): Move_MinDistance = Random(0.5, 1.25) × 6,
