@@ -60,7 +60,7 @@ export const SPECIALS: PassiveDef[] = [
   { id: 's313', name: 'Проклятие', icon: 'spas_313', max: 1, text: ['Макс. здоровье всех врагов -6%'], apply: (s) => { s.enemyHpRed += 0.06; } },
   { id: 's314', name: 'Чакра', icon: 'spas_314', max: 1, text: ['Урон всех заклинаний +20%'], apply: (s) => { s.magicDmg += 0.2; } },
   { id: 's315', name: 'Завод маны', icon: 'spas_315', max: 1, text: ['Сферы маны появляются на 20% чаще'], apply: (s) => { s.orbRate += 0.2; } },
-  { id: 's316', name: 'Доктор', icon: 'spas_316', max: 1, text: ['Макс. уровень заклинаний-пассивок +3 (рост)'], apply: (s) => { s.atkPct += 0.05; } },
+  { id: 's316', name: 'Доктор', icon: 'spas_316', max: 1, text: ['Максимальный уровень +3'], apply: (s) => { s.levelMaxPlus += 3; } },
   { id: 's317', name: 'Магия крови', icon: 'spas_317', max: 1, text: ['Приумножение атаки +10%', 'Восстановление здоровья -0,25%/с'], apply: (s) => { s.amp += 0.1; s.regen -= 0.0025; } },
   { id: 's318', name: 'Адреналин', icon: 'spas_318', max: 1, text: ['Сила, шанс крита и скорость +5%'], apply: (s) => { s.atkPct += 0.05; s.crit += 0.05; s.speed += 0.05; } },
   { id: 's319', name: 'Джаггернаут', icon: 'spas_319', max: 1, text: ['Сила +10%', 'Получаемый урон -15%'], apply: (s) => { s.atkPct += 0.1; s.addArmor(0.15); } },
