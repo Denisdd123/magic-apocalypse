@@ -1,4 +1,5 @@
-import { DataSpell } from '../game/spells/DataSpell';
+import { ALL_SPELLS } from '../game/spells/registry';
+import { SPELLS as SPELL_DATA } from '../data/spells_data';
 import { RARITY, SYNERGIES, synergiesOf, type ArtifactDef } from '../game/Artifacts';
 import { W } from '../game/World';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
@@ -75,7 +76,7 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
 }
 
 /** Усиление заклинания: выбрать любое своё заклинание → урон +50%, перезарядка −5% */
-export function showEnhance(onPick: (id: string) => void) {
+export function showEnhance(onPick: (oid: number) => void) {
   clearModals();
   const m = div('modal enhance', `
     <img class="enpic" src="${icon('enchant')}" alt="">
@@ -87,20 +88,22 @@ export function showEnhance(onPick: (id: string) => void) {
   const grid = m.querySelector('.egrid')!;
   const info = m.querySelector('.einfo')!;
   const take = m.querySelector('.take') as HTMLButtonElement;
-  let sel = '';
-  for (const sp of W.book.spells.values()) {
-    if (!(sp instanceof DataSpell) || !sp.data.enchant) continue;
-    const n = sp.enchants;
-    const c = div('ecard', `<img src="${icon(sp.def.icon)}">${n ? `<b>+${n}</b>` : ''}`);
+  let sel = 0;
+  // Play_MagicUpgradeEffect_Start (type 1, decomp V_Artifact_Manager.c:991): показаны все 17 атакующих заклинаний,
+  // изучено ли — не проверяется; серый только слот с меткой 8000+ID (уже очарован)
+  SPELL_DATA.forEach((d, i) => {
+    if (!d.enchant) return;
+    const def = ALL_SPELLS[i];
+    const c = div('ecard', `<img src="${icon(def.icon)}">`);
     grid.appendChild(c);
-    if (!sp.canEnchant()) { c.classList.add('used'); continue; }
+    if (W.book.enchanted.has(d.id)) { c.classList.add('used'); return; }
     c.addEventListener('click', () => {
-      sel = sp.def.id; take.disabled = false;
+      sel = d.id; take.disabled = false;
       grid.querySelectorAll('.ecard').forEach((x) => x.classList.remove('sel'));
       c.classList.add('sel');
-      info.innerHTML = `<div class="aname">${esc(sp.def.name)}</div><div class="atext">${(sp.data.enchant?.mods ?? []).map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>`;
+      info.innerHTML = `<div class="aname">${esc(def.name)}</div><div class="atext">${d.enchant!.mods.map((x) => `<div>${esc(x.text)}</div>`).join('')}</div>`;
     });
-  }
+  });
   // все уже очарованы — выйти без выбора
   const none = !grid.querySelector('.ecard:not(.used)');
   if (none) { take.disabled = false; take.textContent = 'Закрыть'; }

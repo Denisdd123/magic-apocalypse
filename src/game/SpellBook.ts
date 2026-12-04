@@ -125,6 +125,8 @@ export class SpellBook {
   /** изученные слияния и заклинания-доноры, ушедшие в слияние (больше не предлагаются) */
   fusions = new Set<number>();
   consumed = new Set<string>();
+  /** очарованные заклинания (ID оригинала 1–21): метка 8000+ID в List_AllyAbilityLearn — ставится и на неизученные */
+  enchanted = new Set<number>();
 
   // ---- состояние оригинала (Z_Database) ----
   /** List_AllyAbilityLearn: заклинания, пассивки, свойства (361+), особые (301+), слияния (10000+j) */
@@ -197,6 +199,7 @@ export class SpellBook {
   add(def: SpellDef) {
     const sp = def.create();
     this.spells.set(def.id, sp);
+    if (sp instanceof DataSpell && this.enchanted.has(sp.data.id)) sp.enchants = 1;
     sp.onChange();
     this.syncOvermind();
     return sp;
@@ -598,9 +601,12 @@ export class SpellBook {
     this.syncOvermind();
   }
 
-  /** Очарование выбранного заклинания */
-  enchant(id: string) {
-    const sp = this.spells.get(id);
+  /** Очарование: Button_MagicUpgrade_Decision @0x112fbe0 кладёт 8000+ID — заклинание может быть ещё не изучено,
+   *  тогда усиление включится при изучении (add) */
+  enchant(oid: number) {
+    if (!oid || this.enchanted.has(oid)) return;
+    this.enchanted.add(oid);
+    const sp = this.spells.get(ALL_SPELLS[oid - 1]?.id ?? '');
     if (sp instanceof DataSpell && sp.canEnchant()) { sp.enchants++; sp.onChange(); }
   }
 
