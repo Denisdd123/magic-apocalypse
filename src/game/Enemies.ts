@@ -695,10 +695,11 @@ export class Enemies {
     }
   }
 
-  kill(e: Enemy, destroyed = false) {
+  /** simple — IsDestroySimple («Колокол смерти»): всё как при обычной смерти, но без взрыва трупа */
+  kill(e: Enemy, destroyed = false, simple = false) {
     if (!e.alive) return;
     e.alive = false;
-    this.tryDetonate(e);
+    if (!simple) this.tryDetonate(e);
     this.release(e);
     W.kills++;
     W.waves.onKill();
@@ -732,7 +733,8 @@ export class Enemies {
   private orbCount(e: Enemy) {
     if (++this.orbKills >= Math.round(orbKillsNeed() * Math.max(0, 1 - W.stats.orbRate))) {
       this.orbKills = 0;
-      W.orbs.drop(e.x, e.y, Math.random() < LOOT.smallOrbChance ? 's' : 'm');
+      const t = Math.random() < LOOT.smallOrbChance ? 's' : 'm';
+      W.orbs.drop(e.x, e.y, W.artifacts.genieBall() ? 'l' : t);
     }
   }
 

@@ -114,7 +114,7 @@ class Cloak extends DataSpell {
     P.speedBuff = on ? 0.15 : 0;
     this.ground?.setVisible(on && !this.hasCombo(40));
     const harvest = on && this.hasProp(454);
-    if (harvest !== this.manaOn) { W.stats.xpGain += harvest ? 0.33 : -0.33; this.manaOn = harvest; }
+    if (harvest !== this.manaOn) { W.stats.ghostMana += harvest ? 0.33 : -0.33; this.manaOn = harvest; }
     this.killsAt = W.kills;
   }
 

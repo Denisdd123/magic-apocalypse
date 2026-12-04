@@ -277,7 +277,7 @@ type CountedSpell = { count?: number; level: number; def: { id: string; kind: st
 const HIT_ARTS = [60, 70, 74, 98, 102, 113, 123, 144, 147, 154, 158, 193, 196, 197, 210];
 const HIT_SYNS = [32, 38];
 const KILL_ARTS = [101, 172, 193, 211];
-const KILL_SYNS = [2, 9, 36, 45];
+const KILL_SYNS = [2, 9, 36];
 const ORB_ARTS = [87, 100, 106, 160];
 const HURT_ARTS = [54, 94, 106];
 const SCAN_ARTS = [80, 88, 154, 187];
@@ -550,7 +550,6 @@ export class ArtifactSet {
     const n = this.nums, y = this.synNums, boss = e.type.id === 'boss';
     if (n.has(193) && this.underCharges === 0 && ++this.underKills >= 100) { this.underKills = 0; this.underCharges = 50; } // Загробный мир
     if (this.killedByUnder === e) { this.killedByUnder = null; if (y.has(36) && n.has(87)) this.bell(1); } // Реквием
-    if (y.has(45) && !e.elite && !boss && Math.random() < 0.01) W.orbs.drop(e.x, e.y, 'l', 1);   // Джинн
     if (this.boomDepth >= 2) return;
     // взрывы при убийстве: урон — доля макс. HP убитого
     let pct = 0, r = 0;
@@ -612,12 +611,23 @@ export class ArtifactSet {
     this.bellN += k;
     if (this.bellN < 444) return;
     this.bellN = 0;
-    const P = W.player;
-    W.enemies.grid.query(P.x, P.y, 320, (e) => {
-      if (e.type.id === 'boss') return;
-      if (e.elite || e.type.id === 'big') W.enemies.damage(e, e.maxHp * 0.3); else W.enemies.kill(e);
+    const P = W.player, hw = 3.6 * ORIG_U, hh = 6.4 * ORIG_U;
+    // Obj_EnemyDeathBellGround_Destroy: коробка 7.2 × 12.8 ед.; Unit_Destroy_DeathBell — элитки и боссы (эффект 6) не задеваются
+    this.boomDepth += 2;                                     // IsDestroySimple: без взрывов при смерти
+    W.enemies.grid.query(P.x, P.y, Math.hypot(hw, hh), (e) => {
+      if (e.elite || e.cat >= 3 || e.type.id === 'boss') return;
+      if (Math.abs(e.x - P.x) <= hw && Math.abs(e.y - P.y) <= hh) W.enemies.kill(e, false, true);
     });
-    W.fx.burst(P.x, P.y, 320, 0xcfc6ff, 0.6, 'ring');
+    this.boomDepth -= 2;
+    W.fx.burst(P.x, P.y, hw, 0xcfc6ff, 0.6, 'ring');
+  }
+
+  private genieN = 0;
+  /** «Джинн» (синергия 45): каждая 16-я сфера по счётчику убийств — большая (Synergy45_VarA, Play_Unit_Death) */
+  genieBall(): boolean {
+    if (!this.synNums.has(45) || ++this.genieN < 16) return false;
+    this.genieN = 0;
+    return true;
   }
 
   /** Pickups: подобран сундук (Мимик: взрыв, уничтожающий врагов, и 10 предметов рядом) */

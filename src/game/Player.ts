@@ -219,7 +219,7 @@ export class Player {
   /** Мана за убийство (Play_Unit_Death @0x10c6210): 마나량 моба × (1 + получение маны) × (1 + EnemyManaObtainRatio %, эффект 44 —
    *  «Экзорцизм» 172), потолок ManaObtainLimit = 0.0035 × ManaCost (0x6366b0). Time_EnemyManaObtainRatio всегда 0 (пишет только автосейв). */
   killMana(m: number) {
-    const v = m * (1 + W.stats.xpGain) * (1 + (W.stats.artFx[44] ?? 0) / 100);
+    const v = m * (1 + W.stats.xpGain + W.stats.ghostMana) * (1 + (W.stats.artFx[44] ?? 0) / 100);
     this.manaGain(Math.max(0, Math.min(v, 0.0035 * this.xpNeed)));
   }
 
