@@ -440,12 +440,13 @@ class Eshock extends DataSpell {
   private explode124(x: number, y: number, dmg: number) {
     const half = 2.5 * 1.25 / 2 * U;
     const hits = new Set<number>();
+    // ExplosionAttack case 0x7c: корень взрыва (и квадрат коллайдера) повёрнут на Random(0, 361)°
+    const rot = ((Math.random() * 361) | 0) * DEG;
     this.run((function* (self: Eshock) {
-      boxDamage(x, y, 0, half, half, dmg, self.def.id, hits);
+      boxDamage(x, y, rot, half, half, dmg, self.def.id, hits);
       yield 0.015;
-      boxDamage(x, y, 0, half, half, dmg, self.def.id, hits);
+      boxDamage(x, y, rot, half, half, dmg, self.def.id, hits);
     })(this));
-    const rot = Math.random() * 361 * DEG;
     W.fx.anim(x, y, EX124, 0.03, 0.045, 1.25 * PX, 1.25 * PX, { hook: (img) => { img.setRotation(rot); } });
   }
 
