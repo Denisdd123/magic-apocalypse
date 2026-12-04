@@ -105,7 +105,18 @@ export abstract class DataSpell extends Spell {
   /** Σ процентов стата s (для формул оригинала «(100 + U)%») */
   pctOf(s: Stat): number { let p = 0; for (const m of this.mods()) if (m.stat === s && m.op === 'pct') p += m.v; return p; }
   get cdSec(): number { return this.stat('cd', this.data.base.cd ?? 1); }
-  get count(): number { return Math.max(1, Math.round(this.stat('count', this.data.base.count ?? 1) + W.stats.sc(this.def.id))); }
+  /** UnitApply_*Num (StartInformation_B): floor((база + +N) × (100 + U)% × clamp((100 − D)%)) — вниз (fcvtms) */
+  get count(): number {
+    let add = 0, up = 0, down = 0, mul = 1;
+    for (const m of this.mods()) {
+      if (m.stat !== 'count') continue;
+      if (m.op === 'add' || m.op === 'sec') add += m.v;
+      else if (m.op === 'pct') { if (m.v >= 0) up += m.v; else down -= m.v; }
+      else if (m.op === 'mul') mul *= m.v;
+    }
+    const n = ((this.data.base.count ?? 1) + add + W.stats.sc(this.def.id)) * (1 + up / 100) * Math.max(0, 1 - down / 100);
+    return Math.max(1, Math.floor(n + 1e-6) * mul);
+  }
   /** множитель размера (свой × общий) */
   get sizeMul(): number { return this.stat('size', 1) * W.stats.sizeMul; }
   get durSec(): number { return this.stat('duration', this.data.base.duration ?? 1) * W.stats.durMul; }
