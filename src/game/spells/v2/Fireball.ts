@@ -95,7 +95,7 @@ class Fireball extends DataSpell {
   private bullets = new OrigBullets();
   private co: Co | null = null;
   private booms: Boom[] = [];
-  private bdCell = 0;
+  private bdList: number[] = []; private bdLast = -1;
 
   // ———— числа (StartInformation_B) ————
   /** Size = (100 + AreaU + MSizeU)% */
@@ -310,7 +310,10 @@ class Fireball extends DataSpell {
   private *blackDeath(): Generator<number, void, unknown> {
     const n = Math.floor(this.num * (1 + 0.5 * this.pierce));
     for (let i = 0; i < n; i++) {
-      const cell = this.bdCell++ % 12;
+      // List_ApplyLocation: меньше 5 — заново 0..11 без последней выбранной; ячейка — случайная из списка (и убирается)
+      if (this.bdList.length < 5) { this.bdList = [...Array(12).keys()].filter((c) => c !== this.bdLast); }
+      const cell = this.bdList.splice((Math.random() * this.bdList.length) | 0, 1)[0];
+      this.bdLast = cell;
       const ox = (BD_X[cell % 3] + (Math.random() * 0.4 - 0.2)) * U;
       const oy = -(BD_Y[(cell / 3) | 0] + (Math.random() * 0.4 - 0.2)) * U;
       this.boom100(W.player.x + ox, W.player.y + oy, ox, oy);
