@@ -91,6 +91,8 @@ class Cloak extends DataSpell {
     const r = T / 2;
     const n = Math.floor(r * 1.25) + 7;
     const sx = P.x, sy = P.y;
+    // C_Battle_AllyUnit.c:11824: камера на ObjTeleportMid (точка старта) на все прыжки, в конце — снова на мага (:11847)
+    P.camAt = { x: sx, y: sy };
     let bag: number[] = [], loc = -1;
     for (let i = 1; i <= n; i++) {
       if (bag.length < 2) { bag = HOPS.map((_, k) => k).filter((k) => k !== loc); }
@@ -106,6 +108,7 @@ class Cloak extends DataSpell {
       this.active = (n - i) * 0.12 + 0.01;
       yield 0.12;
     }
+    P.camAt = null;
   }
 
   private setGhost(on: boolean) {

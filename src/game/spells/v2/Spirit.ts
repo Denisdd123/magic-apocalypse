@@ -186,7 +186,7 @@ class Spirit extends DataSpell {
       u.shotT += dt;
       // кадр D (выстрел) держится SpiritMotionFirstDelay, затем Play_SpiritNN_Motion: A → B → C по 0.2 с (дальше по кругу)
       const fr = UNITS[this.unitSet];
-      const dly = this.familiar ? FIRST_DELAY.familiar : this.blade ? FIRST_DELAY.blade : this.missile ? FIRST_DELAY.missile : FIRST_DELAY.base;
+      const dly = this.familiar ? FIRST_DELAY.familiar : this.hasCombo(43) ? 0.5 /* SpiritMotionFirstDelay ветки 10043 */ : this.blade ? FIRST_DELAY.blade : this.missile ? FIRST_DELAY.missile : FIRST_DELAY.base;
       const key = u.shotT < dly ? fr[3] : fr[Math.floor((u.shotT - dly) / 0.2) % 3];
       if (u.img.texture.key !== key) u.img.setTexture(key);
     }
@@ -284,7 +284,7 @@ class Spirit extends DataSpell {
     if (this.blade) { this.bladeAt(o, tx, ty); return; }
     const ang = aimAngle(o.x, o.y, tx, ty, 10);
     const S = this.bSize, cs = Math.cos(ang), sn = Math.sin(ang);
-    if (this.missile && this.hasCombo(43)) { this.spear(o.x, o.y, Math.atan2(ty - o.y, tx - o.x)); return; }
+    if (this.missile && this.hasCombo(43)) { this.spear(o.x, o.y, ang); return; } // кейс 99 идёт общей веткой с Aim 10
     if (this.missile) {
       // кейс 31: ×1.35, старт +0.66 ед., 17 тиков, alpha 4 − 0.235·i, шаг BulletSpeed·0.02 (12 ед/с)
       this.bullets.fire({

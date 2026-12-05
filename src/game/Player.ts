@@ -43,6 +43,8 @@ export class Player {
   faceX = 0; faceY = -1;  // направление последнего движения
   /** Точка, за которой следит камера (без покачивания — иначе мир «дёргается») */
   follow = { x: 0, y: 0 };
+  /** камера держится в точке (слияние 40: Play_GhostEffect_Com01 переводит Obj_MainCamera на Transform_ObjTeleportMid) */
+  camAt: { x: number; y: number } | null = null;
   /** V_JoyStickController: MotionDelayNum, UnitMotionNumA (prev = поле 0x64), UnitMotionUpDown, UnitMotionProgress */
   private motDelay = 0; private motPrev = 0; private motUpDown = 1; private motProgress = 0;
   moving = false;
@@ -169,7 +171,7 @@ export class Player {
     this.animT += dt * 10;
     this.img.setPosition(this.x, this.y - SPRITE_DY);
     this.shadow.setPosition(this.x, this.y + SHADOW_DY);
-    this.follow.x = this.x; this.follow.y = this.y;
+    this.follow.x = this.camAt?.x ?? this.x; this.follow.y = this.camAt?.y ?? this.y;
     // руна неуязвимости: маг становится белым (как в оригинале); иначе мигание при неуязвимости
     const white = W.pickups?.active.has('invuln');
     this.img.setAlpha(this.ghost ? 0.3 : this.invulnT > 0 && !white ? 0.45 + 0.25 * Math.sin(this.animT * 8) : 1);

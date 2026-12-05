@@ -284,11 +284,13 @@ class Meteor extends DataSpell {
     const k = A >= 1.99 ? 3 : A >= 1.66 ? 2 : A >= 1.33 ? 1 : 0;
     const rays = 5 + k, dmg = this.dmg * (10 + 5 * k) / 10;   // данные ×10
     const n = this.count, step = 360 / rays;
+    // Play_Meteor_Com03: centerX/centerY берутся один раз в начале каста (центр не едет за магом)
+    const cx = W.player.x, cy = W.player.y - 0.5 * U;
     for (let row = 1; row <= n; row++) {
-      const cx = W.player.x, cy = W.player.y - 0.5 * U;
       for (let j = 0; j < rays; j++) {
         const a = (90 - step * j) * DEG;
-        const x = cx + 1.84 * row * Math.cos(a) * U, y = cy - 1.84 * row * Math.sin(a) * U;
+        // Bullet_Create 97 (C_Battle_AllyUnit.c:41253): разброс Random(−0.2, 0.2) ед. по обеим осям
+        const x = cx + (1.84 * row * Math.cos(a) + rnd(-0.2, 0.2)) * U, y = cy - (1.84 * row * Math.sin(a) + rnd(-0.2, 0.2)) * U;
         this.explode(x, y, A, dmg, EX97);
         this.scorch(x, y, A * 0.9, T.land6, 0xffffff, 0xffffff);   // MeteorLand 7 — без урона
       }
