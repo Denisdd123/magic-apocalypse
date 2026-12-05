@@ -16,6 +16,8 @@ export class Stats {
   /** (UnitBase_CriMultiplier 200 + CriMultiplierRatio) · 0.01 */
   critMult = 2;
   hpPct = 0;
+  /** HpMaxRatioD — множитель снижения макс. HP (перемножается), StartInformation_B @0x11c16cc */
+  hpMulD = 1;
   regen = 0;         // доля макс. HP в секунду
   dmgTaken = 0;      // снижение получаемого урона
   evasion = 0;       // шанс уклониться от удара
@@ -75,7 +77,7 @@ export class Stats {
 
   /** UnitApply_Attack = round((100 + AttackNum) × (AttackRatioU + 100)% × …) — balance.md §5 */
   get atk() { return Math.round(BASE_ATK * Math.max(0.01, 1 + this.atkPct)); }
-  get maxHp() { return PLAYER.hp * (1 + this.hpPct); }
+  get maxHp() { return PLAYER.hp * (1 + this.hpPct) * this.hpMulD; }
   get sizeMul() { return 1 + this.size; }
   get durMul() { return 1 + this.duration; }
   get cdMul() { return (1 - this.cdr) * (1 - this.cdSpeedBonus) * (1 - this.deusCd); }

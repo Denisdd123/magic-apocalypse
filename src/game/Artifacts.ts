@@ -111,7 +111,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 16: s.amp += v / 100; break;
     case 17: s.magicDmg += v / 100; break;
     case 20: s.hpPct += v / 100; break;
-    case 21: s.hpPct -= v / 100; break;        // Нежить: здоровье −25%
+    case 21: s.hpMulD *= (100 - v) * 0.01; break; // HpMaxRatioD *= (100−v)% (AbilityStatApply @0x1109cf0) — Нежить −25%
     case 23: s.addArmor(v / 100); break;
     case 24: s.regen += v / 10000; break;      // 30 → 0,3%/с
     case 25: s.evasion += v / 100; break;
@@ -123,13 +123,13 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 38: s.xpGain += v / 100; break;
     case 40: s.pickup += v / 100; break;
     case 49: s.revives += v; break;
-    case 54: s.enemyHpRed += -v / 100; break;
+    case 54: s.enemyHpRed = 1 - (1 - s.enemyHpRed) * (100 + v) * 0.01; break; // EnemyHpRatio ×(100+v)% — перемножается
     case 55: s.enemySlow += -v / 100; break;
     case 58: s.extraCardChance += v; break;
     case 76: s.amp += v / 100; break;          // Сердце дракона «×1,3» — как +30% приумножения
     case 90: s.comboDmg += v / 100; break;
     case 93: s.highHpBonus += v / 100; break;
-    case 110: s.artifactCdr += -v / 100; break;
+    case 110: s.artifactCdr = 1 - (1 - s.artifactCdr) * (100 + v) * 0.01; break; // ArtifactCooltimeRatio *= (100+v)% (@0x110ab10)
     case 135: s.runeDur += v / 100; break;
     case 106: s.levelMaxPlus += v; break;     // макс. уровень (AllyUnitVar_LevelMaxNum): 117 +5, 168 +1
     case 143: s.eliteHpU += v; break;
