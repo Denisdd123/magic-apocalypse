@@ -88,7 +88,7 @@ class Ray extends DataSpell {
         yield this.pSpeed * this.fifth();
         continue;
       }
-      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2); yield this.aSpeed; } yield this.pSpeed * this.fifth(); continue; }
+      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2); if (i < 4) yield this.aSpeed; } yield this.pSpeed * this.fifth(); continue; }
       if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield (this.pSpeed + 0.1) * this.fifth(); continue; }
       if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2 * this.fifth(); continue; }
       if (this.hasCombo(16)) {

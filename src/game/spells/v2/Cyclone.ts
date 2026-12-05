@@ -202,7 +202,8 @@ class Cyclone extends DataSpell {
     yield 0.5;
     const kind: Kind = this.hasCombo(50) ? 'hole' : this.hasCombo(39) ? 'super' : this.hasCombo(10) ? 'orbit'
       : this.hasCombo(14) ? 'neutron' : this.hasCombo(25) ? 'typhoon' : this.hasProp(463) ? 'b' : this.hasProp(462) ? 'c' : 'a';
-    for (let i = 0; i < this.num; i++) {
+    const n = kind === 'hole' || kind === 'super' || kind === 'neutron' ? 1 : this.num;   // 14/39/50 ставят TornadoNum = 1
+    for (let i = 0; i < n; i++) {
       const side = 1 + ((Math.random() * 4) | 0), band = rnd(1.2, 2.625) * (side % 2 ? -1 : 1), free = rnd(-2.625, 2.625);
       const ox = side <= 2 ? band : free, oy = side <= 2 ? free : band;
       this.make(kind, Math.atan2(-oy, ox));
@@ -223,17 +224,14 @@ class Cyclone extends DataSpell {
   }
 
   /**
-   * 50 Чёрная дыра — Play_Tornado_Com05 (C_Battle_AllyUnit.c:28568): wait PSpeed + 1.0; серия Num дыр
-   * через TornadoDelay 0.35 с (ID 104, в точке мага); после последней — wait PSpeed + TornadoTime + 1.8
+   * 50 Чёрная дыра — Play_Tornado_Com05 (C_Battle_AllyUnit.c:28568): wait PSpeed + 1.0; одна дыра (ID 104, в точке мага):
+   * StartInformation_B @0x11deafc: урон ×(TornadoNum·3 + 8), затем TornadoNum = 1 (у нас «×8» из данных → ×(3·Num+8)/8); после последней — wait PSpeed + TornadoTime + 1.8
    * (допкаст AddCastRan у нас не реализован ни у кого — база 0). Расписание жёсткое, конца дыр не ждёт.
    */
   private *blackHole(): Generator<number, void, unknown> {
     yield this.pSpeed + 1.0;
     for (;;) {
-      for (let i = 0; i < this.num; i++) {
-        this.make('hole', 0);
-        if (i < this.num - 1) yield VOID_DELAY;
-      }
+      this.make('hole', 0); // вихри объединены: ветка 50 ставит TornadoNum = 1 (@0x11deb04)
       yield (this.pSpeed + this.durSec + 1.8) * this.fifth();
     }
   }
@@ -283,7 +281,7 @@ class Cyclone extends DataSpell {
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
-      dmg: this.dmg * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
+      dmg: this.dmg * pd * (kind === 'super' ? 4 : kind === 'hole' ? (3 * this.num + 8) / 8 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
     };
     this.winds.push(w);
     this.draw(w, 0.75);
