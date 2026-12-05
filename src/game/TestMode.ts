@@ -9,36 +9,38 @@ import { ARTIFACTS } from './Artifacts';
 import { applyClass } from './Classes';
 import { typeOf } from './Enemies';
 import { ORIG_U } from '../config';
-import { MOB_RU } from '../ui/bestiary';
+import { MOB_RU, testProps } from '../ui/bestiary';
 
 export const TEST_SEC = 30;
 
 /** Нужен ли классу маг с его стартовыми заклинаниями (для артефактов/синергий/врагов) */
 export const testNeedsClass = (key: string) => !key.startsWith('spell:') && !key.startsWith('combo:');
 
-/** Заклинание (или пассивка 30–39) до макс. уровня; prop — свойство, занимающее один из уровней */
-function give(oid: number, prop = 0) {
+/** Заклинание (или пассивка 30–39) до макс. уровня; props — свойства, каждое занимает один из уровней */
+function give(oid: number, props: number[] = []) {
   const a = ABILITY[oid];
   if (!a) return;
-  const n = Math.max(1, a.maxLevel - (prop ? 1 : 0));
-  W.book.learnClass([[oid, n]]);
-  if (!prop) return;
+  props = props.filter((p) => p > 0);
+  W.book.learnClass([[oid, Math.max(1, a.maxLevel - props.length)]]);
+  if (!props.length) return;
   const sp = W.book.spells.get(SPELL_BY_ID[oid]?.key ?? '');
-  W.book.learn.push(prop);
-  if (sp) { sp.attrs.add(String(prop)); sp.level = W.book.magicLevel(oid); sp.onChange(); }
+  for (const p of props) { W.book.learn.push(p); sp?.attrs.add(String(p)); }
+  if (sp) { sp.level = W.book.magicLevel(oid); sp.onChange(); }
 }
 
 /** Выдать пункт проверки (после startRun). Возвращает подпись для полоски. */
 export function applyTest(key: string): string {
   const [kind, s] = key.split(':'), id = Number(s);
   if (kind === 'spell') {
-    give(id);
-    return `Заклинание №${id}: ${SPELL_BY_ID[id]?.name ?? '?'}`;
+    const props = testProps(id);
+    give(id, props);
+    const pn = props.map((p) => ABILITY[p]?.name ?? p).join(', ');
+    return `Заклинание №${id}: ${SPELL_BY_ID[id]?.name ?? '?'}${pn ? ' + ' + pn : ''}`;
   }
   if (kind === 'combo') {
     const c = COMBOS.find((x) => x.id === id)!;
-    if (c.base.spell) give(c.base.spell, c.base.prop);
-    if (c.donor.spell) give(c.donor.spell, c.donor.prop);
+    if (c.base.spell) give(c.base.spell, [c.base.prop]);
+    if (c.donor.spell) give(c.donor.spell, [c.donor.prop]);
     W.book.learnMerge(c);
     return `Комбинация №${id}: ${c.name}`;
   }

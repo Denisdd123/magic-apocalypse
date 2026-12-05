@@ -17,6 +17,10 @@ const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', '�
 const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', art: 'Артефакт', syn: 'Синергия', mob: 'Враг' };
 const FLAGS: [Flag, string][] = [['ok', 'Всё хорошо'], ['look', 'Вид не так'], ['mech', 'Работает не так']];
 const LS = 'ma-bestiary-v1';
+/** выбранные свойства заклинаний для режима проверки: { id заклинания: [id свойств] } */
+const LS_PROPS = 'ma-test-props';
+export const testProps = (sid: number): number[] => { try { return JSON.parse(localStorage.getItem(LS_PROPS) || '{}')[sid] ?? []; } catch { return []; } };
+const setTestProps = (sid: number, ids: number[]) => { let o: Record<number, number[]> = {}; try { o = JSON.parse(localStorage.getItem(LS_PROPS) || '{}'); } catch { /* пусто */ } o[sid] = ids; localStorage.setItem(LS_PROPS, JSON.stringify(o)); };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 /** Как в игре (GameScene.preload): сначала портрет оригинала, иначе наша картинка */
@@ -36,9 +40,10 @@ export const MOB_RU: Record<number, string> = {
 function entries(): Entry[] {
   const out: Entry[] = [];
   for (const s of SPELLS) {
-    const props = Object.entries(s.props).map(([lv, ps]) => `<li>ур. ${lv}: ${ps.map((p) => esc(p.name)).join(' · ')}</li>`).join('');
+    // свойства — выбор для проверки в игре (по одному на уровень; «—» = без свойства)
+    const props = Object.entries(s.props).map(([lv, ps]) => `<div class="bst-prow" data-lv="${lv}"><span class="bst-mut">ур. ${lv}</span><button data-p="0">—</button>${ps.map((p) => `<button data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`).join('');
     out.push({ key: 'spell:' + s.id, tab: 'spell', num: String(s.id), name: s.name, img: artUrl('spell_' + s.key), sub: `макс. ур. ${s.maxLevel}`,
-      body: `<p>${esc(s.desc)}</p><p class="bst-mut">${esc(s.base.note)}</p>${props ? `<h4>Свойства</h4><ul>${props}</ul>` : ''}` });
+      body: `<p>${esc(s.desc)}</p><p class="bst-mut">${esc(s.base.note)}</p>${props ? `<h4>Свойства для проверки</h4><div class="bst-props" data-sid="${s.id}">${props}</div>` : ''}` });
   }
   for (const c of COMBOS) {
     const side = (x: ComboData['base']) => `${esc(SPELL_BY_ID[x.spell]?.name ?? '?')} — «${esc(x.propName)}»`;
@@ -113,6 +118,10 @@ const CSS = `
 .bst-det textarea{width:100%;box-sizing:border-box;min-height:110px;background:#0f0d0f;color:#ebe7df;border:1px solid #3a3438;border-radius:8px;padding:8px;font:inherit;font-size:16px}
 .bst-nav{display:flex;justify-content:space-between;margin-top:12px}
 .bst-rep textarea{min-height:55vh;font-size:13px}
+.bst-prow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}
+.bst-prow .bst-mut{width:42px}
+.bst-det .bst-prow button{white-space:normal;font-size:13px;padding:6px 8px}
+.bst-prow button.on{background:#3a2a14;border-color:#d8b46a;color:#f3efe7}
 .bst-det .tst-go{display:block;width:100%;white-space:normal;margin:12px 0 0;background:#3a2a14;border-color:#d8b46a;color:#f3efe7;font-size:15px;padding:10px}
 `;
 
@@ -178,6 +187,21 @@ export function showBestiary(onClose?: () => void, only?: string) {
       commit();
     }));
     d.querySelector('textarea')!.addEventListener('input', commit);
+    const pb = d.querySelector<HTMLElement>('.bst-props');
+    if (pb) {
+      const sid = Number(pb.dataset.sid);
+      const paint = () => { const sel = testProps(sid); pb.querySelectorAll<HTMLElement>('.bst-prow').forEach((r) => {
+        const has = [...r.querySelectorAll<HTMLButtonElement>('button')].some((b) => sel.includes(Number(b.dataset.p)));
+        r.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.p === '0' ? !has : sel.includes(Number(b.dataset.p))));
+      }); };
+      pb.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+        const row = [...b.parentElement!.querySelectorAll<HTMLButtonElement>('button')].map((x) => Number(x.dataset.p));
+        const sel = testProps(sid).filter((p) => !row.includes(p));
+        if (b.dataset.p !== '0') sel.push(Number(b.dataset.p));
+        setTestProps(sid, sel); paint();
+      }));
+      paint();
+    }
     const go = (j: number) => { commit(); d.remove(); detail(vis[j].key); };
     d.querySelector('.prev')!.addEventListener('click', () => go(i - 1));
     d.querySelector('.next')!.addEventListener('click', () => go(i + 1));
