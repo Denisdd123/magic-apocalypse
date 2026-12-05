@@ -2,6 +2,7 @@
 // Денис листает, ставит пометку «хорошо / вид не так / работает не так» и пишет замечание.
 // Пометки живут в localStorage; кнопка «Отчёт» собирает их в текст, который можно скопировать или отправить.
 import { ART } from '../data/art';
+import { ICON_ORIG } from '../data/icons_orig';
 import { SPELLS, COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data';
 import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
 import { UNIT_STAT } from '../data/orig';
@@ -18,7 +19,8 @@ const FLAGS: [Flag, string][] = [['ok', 'Всё хорошо'], ['look', 'Вид
 const LS = 'ma-bestiary-v1';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-const artUrl = (k: string) => (ART[k] ? ART[k] : '');
+/** Как в игре (GameScene.preload): сначала портрет оригинала, иначе наша картинка */
+const artUrl = (k: string) => ICON_ORIG[k] ?? ART[k] ?? '';
 const comboKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const GRADE = ['', 'обычный', 'необычный', 'редкий', 'эпический', 'легендарный'];
 const GRADE_C = ['#aaa', '#cfcfcf', '#8fe08a', '#8cc4ff', '#c98cff', '#ffcf5a'];
