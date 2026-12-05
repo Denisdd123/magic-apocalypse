@@ -17,7 +17,8 @@ function artifactsHtml() {
 
 const root = () => document.getElementById('ui')!;
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
-const pct = (v: number, sign = true) => `${sign && v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
+/** проценты; доли процента — с одним знаком (0,3%) */
+const pct = (v: number, sign = true) => `${sign && v > 0 ? '+' : ''}${(Math.round(v * 1000) / 10 + 0).toLocaleString('ru-RU')}%`; // + 0: без «-0»
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 function div(cls: string, html = '') {
@@ -85,6 +86,9 @@ function statsHtml() {
     ['MagicDuration', 'Длительность заклинаний', pct(s.duration)],
     ['MagicCooldown', 'Перезарядка заклинаний', pct(-s.cdr)],
     ['EnemyHP', 'Макс. HP врагов', pct(-s.enemyHpRed)],
+    ['EnemyHP', 'Макс. HP элитных', pct(s.eliteHpRatio - 1)],
+    ['EnemyHP', 'Макс. HP боссов', pct(s.largeHpU / 100)],
+    ['MoveSpeed', 'Скорость врагов', pct(-s.enemySlow)],
     ['ManaObtain', 'Получение маны', pct(s.xpGain)],
     ['ItemObtainArea', 'Радиус сбора', pct(s.pickup)],
   ];

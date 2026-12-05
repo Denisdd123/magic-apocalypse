@@ -40,7 +40,8 @@ import { W } from './World';
 import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu } from '../ui/ui';
 import { showClassSelect } from '../ui/classes';
 import { showDeath, showPause, showRevive } from '../ui/screens';
-import { showBond, showChest, toast } from '../ui/chest';
+import { showChest, toast } from '../ui/chest';
+import { ALL_SPELLS } from './spells/registry';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
 import { applyClass } from './Classes';
@@ -49,7 +50,7 @@ import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves } from './Waves';
 import type { ChestType } from './ArtifactDeck';
 import { ORIG_U } from '../config';
-import { startTestItem, testBar, testTick, TEST_SEC, type TestBar } from './TestMode';
+import { startTestItem, testBar, testCrowd, testTick, TEST_SEC, type TestBar } from './TestMode';
 import { setTestHook, showBestiary } from '../ui/bestiary';
 
 export class GameScene extends Phaser.Scene {
@@ -235,6 +236,7 @@ export class GameScene extends Phaser.Scene {
         showBestiary(() => { this.inModal = false; this.paused = false; }, key);
       },
       exit: () => this.exitTest(),
+      crowd: () => testCrowd(),
     });
     this.tbar.set(this.testT);
   }
@@ -254,10 +256,12 @@ export class GameScene extends Phaser.Scene {
   private openLevelUp() {
     const P = W.player;
     this.inModal = true; this.paused = true; this.joy?.release();
-    // очередь AbilityStatApply: сначала уровни, потом экран особых пассивок
-    const special = P.pendingLevels <= 0;
-    const scr = special ? W.book.buildSpecialScreen() : W.book.buildScreen();
-    if (special) P.pendingSpecial--;
+    // очередь V_Ability_Manager (levelup.md §6a): уровни → «Выбор заклинания» (эффект 103) → особые пассивки
+    const random = P.pendingLevels <= 0 && P.pendingRandom > 0;
+    const special = P.pendingLevels <= 0; // и «случайное», и особое: уровень при выборе не растёт
+    const scr = random ? W.book.buildRandomScreen() : special ? W.book.buildSpecialScreen() : W.book.buildScreen();
+    if (random) P.pendingRandom--; else if (special) P.pendingSpecial--;
+    if (!scr.choices.length) { this.afterChoice(true); return; }
     showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
       const attr = W.book.pick(c, special);
       const done = () => this.afterChoice(special);
@@ -265,13 +269,13 @@ export class GameScene extends Phaser.Scene {
       if (attr && attr.options.length) {
         showAttrPick(attr.spell, attr.options, (a) => { W.book.chooseAttr(attr.spell, a); done(); });
       } else done();
-    }, () => { W.book.refund(scr); this.afterChoice(special); },
+    }, () => { if (!random) W.book.refund(scr); this.afterChoice(special); },
     (combo) => { W.book.learnMerge(combo); this.afterChoice(); });
   }
 
   private afterChoice(special = false) {
     if (!special) W.player.pendingLevels--;
-    if (W.player.pendingLevels > 0 || W.player.pendingSpecial > 0) this.openLevelUp();
+    if (W.player.pendingLevels > 0 || W.player.pendingRandom > 0 || W.player.pendingSpecial > 0) this.openLevelUp();
     else { this.inModal = false; this.paused = false; }
   }
 
@@ -280,7 +284,7 @@ export class GameScene extends Phaser.Scene {
     const close = () => { this.inModal = false; this.paused = false; };
     if (k === 'bond') {
       this.inModal = true; this.paused = true; this.joy?.release();
-      showBond(W.artifacts.bondChoices().map((sp) => ({ id: sp.def.id, name: sp.def.name, icon: sp.def.icon })), (id) => { W.artifacts.applyBond(id); close(); });
+      showEnhance((oid) => { W.artifacts.applyBond(ALL_SPELLS[oid - 1].id); close(); }, true); // как «Очарование» (MagicUpgradeEffect_Start(2))
     } else if (k === 'shop') {
       const items: ShopItem[] = W.artifacts.merchantGoods().map((g) => ({ ...g, sold: false }));
       if (!items.length) return;
@@ -374,6 +378,9 @@ export class GameScene extends Phaser.Scene {
     W.player.move(mv.x, mv.y, dt);
     W.player.update(dt);
     if (W.test) {
+      // уровни растут без экранов выбора (артефакты «за уровень» работают)
+      if (W.player.pendingLevels > 0) { W.player.level += W.player.pendingLevels; W.player.pendingLevels = 0; }
+      W.player.pendingSpecial = 0;
       testTick(W.test, dt);
       this.testT -= dt;
       this.tbar?.set(this.testT);
@@ -405,6 +412,11 @@ export class GameScene extends Phaser.Scene {
         const act = typeof sp.active === 'number' ? sp.active > 0 : !!sp.active && k !== 'shield';
         this.hud!.cd(k, 'spell_' + k, act ? 1 : (sp.cdLeft ?? 0) / Math.max(0.01, sp.cdTotal ?? 1));
       }
+      // откаты артефактов-таймеров (просьба Дениса, отзыв №6): Часовой механизм, Ковчег Завета — рядом с откатами заклинаний
+      for (const n of [85, 176]) {
+        const c = W.artifacts.cdFrac(n);
+        if (c) this.hud!.cd('art' + n, c.icon, c.frac); else this.hud!.clearCd('art' + n);
+      }
       // значки справа сверху (Display_StateBar); руны атаки и притяжения — там же, неуязвимость — слева (откат Divine)
       const states = W.artifacts.stateIcons();
       for (const r of Object.keys(RUNES) as (keyof typeof RUNES)[]) {
@@ -417,7 +429,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (W.player.dead) return;
-    if ((W.player.pendingLevels > 0 || W.player.pendingSpecial > 0) && !this.inModal) this.openLevelUp();
+    if ((W.player.pendingLevels > 0 || W.player.pendingRandom > 0 || W.player.pendingSpecial > 0) && !this.inModal) this.openLevelUp();
     // «Золотая рулетка»: очередь экранов (AbilityStatApply @0x1110628) сразу открывает окно артефакта
     else if (W.artifacts.deck.roulette && !this.inModal) this.openChest(5);
     else if (this.chestQ.length && !this.inModal) this.openChest(this.chestQ.shift()!);

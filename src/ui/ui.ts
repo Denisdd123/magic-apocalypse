@@ -329,7 +329,7 @@ export function showLevelUp(level: number | string, scr: LevelScreen, onPick: (c
   const [ys, refundY] = (big ? BIG : LAYOUT)[Math.min(4, Math.max(1, scr.choices.length))] ?? LAYOUT[3];
   if (big) m.classList.add('big');
   else m.appendChild(el('div', 'sub', 'Текущий уровень : ' + level));
-  m.appendChild(el('h1', '', 'Choose One'));
+  m.appendChild(el('h1', '', scr.random ? '<span style="color:#5EFFE4">Выбор заклинания</span>' : 'Choose One'));
   let locked = true;
   setTimeout(() => (locked = false), 250); // защита от случайного тапа
   // Button_MagicCom_IN (280, 400): мигает, когда есть слияние (List_ApplyMagicComPossible)
@@ -357,7 +357,7 @@ export function showLevelUp(level: number | string, scr: LevelScreen, onPick: (c
     cards.appendChild(card);
   });
   m.appendChild(cards);
-  const rb = el('button', 'refund', scr.refundOn ? `Вернуть ${scr.refundPct}% маны` : '<span style="color:#C84B1E">Больше нельзя вернуть ману</span>') as HTMLButtonElement;
+  const rb = el('button', 'refund', scr.random ? 'Не изучать' : scr.refundOn ? `Вернуть ${scr.refundPct}% маны` : '<span style="color:#C84B1E">Больше нельзя вернуть ману</span>') as HTMLButtonElement;
   rb.disabled = !scr.refundOn;
   rb.style.setProperty('--ry', String(refundY));
   rb.addEventListener('click', () => { if (locked || !scr.refundOn) return; m.remove(); onRefund(); });

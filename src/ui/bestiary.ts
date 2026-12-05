@@ -5,7 +5,7 @@ import { ART } from '../data/art';
 import { ICON_ORIG } from '../data/icons_orig';
 import { SPELLS, COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data';
 import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
-import { UNIT_STAT } from '../data/orig';
+import { UNIT_STAT, ABILITY } from '../data/orig';
 import { MOB_METRIC, MOB_SPRITE, mobFile, ucolor } from '../game/mobLook';
 
 type Flag = 'ok' | 'look' | 'mech';
@@ -46,12 +46,14 @@ function entries(): Entry[] {
       body: `<p>${esc(s.desc)}</p><p class="bst-mut">${esc(s.base.note)}</p>${props ? `<h4>Свойства для проверки</h4><div class="bst-props" data-sid="${s.id}">${props}</div>` : ''}` });
   }
   for (const c of COMBOS) {
-    const side = (x: ComboData['base']) => `${esc(SPELL_BY_ID[x.spell]?.name ?? '?')} — «${esc(x.propName)}»`;
+    const nm = (id: number) => SPELL_BY_ID[id]?.name ?? ABILITY[id]?.name ?? '?';
+    const side = (x: ComboData['base']) => `${esc(nm(x.spell))}${x.prop && x.prop !== x.spell ? ` — «${esc(x.propName)}»` : ''}`;
+    const glob = !c.base.spell && !c.donor.spell;
     const mods = c.mods.map((m) => `<li>${esc(m.text)}</li>`).join('');
     const mech = c.mechanics.map((m) => `<li>${esc(m)}</li>`).join('');
     out.push({ key: 'combo:' + c.id, tab: 'combo', num: String(c.id), name: c.name, img: artUrl(comboKey(c)), big: true,
-      sub: `${esc(SPELL_BY_ID[c.base.spell]?.name ?? '')} + ${esc(SPELL_BY_ID[c.donor.spell]?.name ?? '')}`,
-      body: `<p><b>Основа:</b> ${side(c.base)}<br><b>Донор:</b> ${side(c.donor)}</p>${mods ? `<h4>Изменения</h4><ul>${mods}</ul>` : ''}${mech ? `<h4>Механика</h4><ul>${mech}</ul>` : ''}${c.ultimate ? `<p class="bst-mut">Ультимейт (${esc(c.ultimate.className)}): ${esc(c.ultimate.name)}</p>` : ''}` });
+      sub: glob ? 'Сверхразум (26) + ровно 2 слияния' : `${esc(nm(c.base.spell))} + ${esc(nm(c.donor.spell))}`,
+      body: `${glob ? '<p><b>Условие:</b> изучено слияние 26 «Сверхразум» и всего ровно 2 слияния (Button_MagicCom_Decision). Своих основы и донора нет.</p>' : `<p><b>Основа:</b> ${side(c.base)}<br><b>Донор:</b> ${side(c.donor)}</p>`}${mods ? `<h4>Изменения</h4><ul>${mods}</ul>` : ''}${mech ? `<h4>Механика</h4><ul>${mech}</ul>` : ''}${c.ultimate ? `<p class="bst-mut">Ультимейт (${esc(c.ultimate.className)}): ${esc(c.ultimate.name)}</p>` : ''}` });
   }
   for (const a of ART_DATA) {
     out.push({ key: 'art:' + a.num, tab: 'art', num: String(a.num), name: a.name, img: artUrl(a.icon), sub: `<span style="color:${GRADE_C[a.grade] ?? '#aaa'}">${GRADE[a.grade] ?? ''}</span>`,

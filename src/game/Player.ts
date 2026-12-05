@@ -35,6 +35,8 @@ export class Player {
   pendingLevels = 0;
   /** ApplySpecialMagicNum: очередь экранов особых пассивок («Единорог») */
   pendingSpecial = 0;
+  /** ApplyRandomMagicNum (эффект 103: «Карты таро», «Магия ИИ»): экраны «Выбор заклинания» по одной карточке */
+  pendingRandom = 0;
   hurtT = 0;
   invulnT = 0;            // неуязвимость (Фаза, руны)
   speedBuff = 0;
@@ -186,7 +188,7 @@ export class Player {
 
   hurt(amount: number) {
     // общей неуязвимости после удара в оригинале нет (C_Battle_AllyUnit.Unit_Damage): откат 0.15 с — у каждого моба свой
-    if (W.test || this.dead || this.ghost || this.invulnT > 0) return;
+    if (this.dead || this.ghost || this.invulnT > 0) return;
     if (this.onBeforeHurt && this.onBeforeHurt()) return;
     if (Math.random() < W.stats.evasion) return;
     let d = amount * (1 - W.stats.dmgTaken);
@@ -197,7 +199,9 @@ export class Player {
     this.hurtT = 0.08; // белая вспышка мага: C_Battle_AllyUnit.Unit_HitEffect — шейдер GUI/Text на 0.08 с
     if (this.hp <= 0) {
       this.hp = 0;
-      if (!(A.hurtFx && A.saveFromDeath())) this.dead = true; // Гомункул
+      if (A.hurtFx && A.saveFromDeath()) return; // Гомункул
+      if (W.test) { this.hp = W.stats.maxHp; return; } // режим проверки: урон идёт (щиты, барьеры), но смерти нет
+      this.dead = true;
     }
   }
 
@@ -208,7 +212,7 @@ export class Player {
    * лечение LevelHpNum % (эффект 60), экран левел-апа. Один вызов — не больше одного экрана; уровень растёт при выборе карточки.
    */
   manaGain(v: number) {
-    if (W.test || this.dead || (this.level >= this.levelMax && this.levelAdd >= this.levelAddMax)) return;
+    if (this.dead || (this.level >= this.levelMax && this.levelAdd >= this.levelAddMax)) return;
     this.xp += v;
     if (this.xp >= this.xpNeed && this.pendingLevels === 0) {
       this.xp -= this.xpNeed;

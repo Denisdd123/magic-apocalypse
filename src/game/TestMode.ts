@@ -1,10 +1,10 @@
 // Режим проверки «30 с на заклинание» (Отзыв №5, П2). Запускается из бестиария: игра с нуля, маг бессмертен,
-// уровней нет; дано ровно одно: заклинание на макс. уровне, слияние (обе стороны со своими свойствами), артефакт,
+// уровни растут без экранов, урон идёт, но смерти нет; дано ровно одно: заклинание на макс. уровне, слияние (обе стороны со своими свойствами), артефакт,
 // синергия (все её артефакты) или враг (кучкой вокруг мага). Через 30 с — следующий пункт той же вкладки.
 import { W } from './World';
 import { ABILITY } from '../data/orig';
 import { COMBOS, SPELL_BY_ID } from '../data/spells_data';
-import { SYN_DATA } from '../data/artifacts_data';
+import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
 import { ARTIFACTS } from './Artifacts';
 import { applyClass } from './Classes';
 import { typeOf } from './Enemies';
@@ -20,12 +20,23 @@ export const testNeedsClass = (key: string) => !key.startsWith('spell:') && !key
 function give(oid: number, props: number[] = []) {
   const a = ABILITY[oid];
   if (!a) return;
-  props = props.filter((p) => p > 0);
+  props = props.filter((p) => p > 0 && p !== oid); // у пассивки «свойство» слияния — она сама (28: Интеллект 31) — все уровни
   W.book.learnClass([[oid, Math.max(1, a.maxLevel - props.length)]]);
   if (!props.length) return;
   const sp = W.book.spells.get(SPELL_BY_ID[oid]?.key ?? '');
   for (const p of props) { W.book.learn.push(p); sp?.attrs.add(String(p)); }
   if (sp) { sp.level = W.book.magicLevel(oid); sp.onChange(); }
+}
+
+/** Заклинания, упомянутые в тексте артефакта (проверка «Метеор +1» без метеора ничего не покажет) */
+const SPELL_WORDS: [RegExp, number][] = [
+  [/магическ\S{0,3} пул/, 1], [/огненн\S{0,3} шар/, 2], [/дух/, 3], [/спутник/, 4], [/ледян\S{0,4} игл/, 5], [/молни/, 7],
+  [/област\S{0,3} электрот|электрозон/, 8], [/цунами/, 9], [/метеор/, 10], [/маскировк/, 11], [/вихр/, 12], [/электрическ\S{0,4} удар/, 13],
+  [/армагеддон/, 14], [/испепелен/, 15], [/энергетическ\S{0,4} пул/, 16], [/метел/, 17], [/луч/, 18], [/магическ\S{0,4} круг/, 19], [/лав/, 20], [/вспышк/, 21],
+];
+function giveMentioned(nums: number[]) {
+  const text = nums.map((n) => ART_DATA.find((a) => a.num === n)?.text.join(' ') ?? '').join(' ').toLowerCase();
+  for (const [re, id] of SPELL_WORDS) if (re.test(text) && !W.book.spells.has(SPELL_BY_ID[id]?.key ?? '')) give(id);
 }
 
 /** Выдать пункт проверки (после startRun). Возвращает подпись для полоски. */
@@ -39,6 +50,9 @@ export function applyTest(key: string): string {
   }
   if (kind === 'combo') {
     const c = COMBOS.find((x) => x.id === id)!;
+    if (id === 60) { // условие 60: «Сверхразум» (26) + ещё одно слияние
+      for (const j of [26, 8]) { const p = COMBOS.find((x) => x.id === j)!; give(p.base.spell, [p.base.prop]); give(p.donor.spell, [p.donor.prop]); W.book.learnMerge(p); }
+    }
     if (c.base.spell) give(c.base.spell, [c.base.prop]);
     if (c.donor.spell) give(c.donor.spell, [c.donor.prop]);
     W.book.learnMerge(c);
@@ -46,11 +60,13 @@ export function applyTest(key: string): string {
   }
   if (kind === 'art') {
     const a = ARTIFACTS.find((x) => x.num === id);
+    giveMentioned([id]);
     if (a) W.artifacts.add(a.id);
     return `Артефакт №${id}: ${a?.name ?? '?'}`;
   }
   if (kind === 'syn') {
     const sy = SYN_DATA.find((x) => x.num === id)!;
+    giveMentioned(sy.parts);
     for (const n of sy.parts) { const a = ARTIFACTS.find((x) => x.num === n); if (a) W.artifacts.add(a.id); }
     return `Синергия №${id}: ${sy.name}`;
   }
@@ -73,6 +89,15 @@ export function testTick(key: string, dt: number) {
 }
 export function testReset() { mobT = 0; }
 
+/** Кнопка «враги к магу»: 12 обычных врагов кольцом в 2.5–3.5 ед. */
+export function testCrowd() {
+  const P = W.player, t = typeOf(7);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2, r = (2.5 + Math.random()) * ORIG_U;
+    W.enemies.spawn(t, P.x + Math.cos(a) * r, P.y + Math.sin(a) * r);
+  }
+}
+
 /** Сначала стартовый класс (если нужен), потом пункт */
 export function startTestItem(key: string) {
   testReset();
@@ -84,6 +109,7 @@ export function startTestItem(key: string) {
 const CSS = `
 .tst{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-top) + 64px);z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;
   background:rgba(7,6,7,.86);border:1px solid #d8b46a;border-radius:10px;padding:6px 8px;color:#ebe7df;font-family:var(--font);font-size:13px;width:max-content;max-width:calc(100vw - 16px)}
+body:has(#ui .modal) .tst{display:none}
 .tst .nm{flex:1 1 100%;text-align:center;font-size:14px;color:#f3efe7}
 .tst .bst-mut{color:#8c867d}
 .tst .sec{color:#d8b46a;font-variant-numeric:tabular-nums;min-width:28px;text-align:right}
@@ -92,16 +118,17 @@ const CSS = `
 
 export interface TestBar { set(sec: number): void; destroy(): void }
 
-export function testBar(name: string, pos: string, h: { again(): void; next(): void; note(): void; exit(): void }): TestBar {
+export function testBar(name: string, pos: string, h: { again(): void; next(): void; note(): void; exit(): void; crowd(): void }): TestBar {
   if (!document.getElementById('tst-css')) { const st = document.createElement('style'); st.id = 'tst-css'; st.textContent = CSS; document.head.appendChild(st); }
   const d = document.createElement('div');
   d.className = 'tst';
   d.innerHTML = `<span class="nm"></span><span class="bst-mut">${pos}</span><span class="sec"></span>
-    <button class="ag" title="Ещё раз">↺</button><button class="nt" title="Пометка">✎</button><button class="nx">Дальше ›</button><button class="ex">✕</button>`;
+    <button class="ag" title="Ещё раз">↺</button><button class="cr" title="Враги к магу">👾</button><button class="nt" title="Пометка">✎</button><button class="nx">Дальше ›</button><button class="ex">✕</button>`;
   d.querySelector('.nm')!.textContent = name;
   const stop = (f: () => void) => (ev: Event) => { ev.stopPropagation(); f(); };
   d.querySelector('.ag')!.addEventListener('click', stop(h.again));
   d.querySelector('.nt')!.addEventListener('click', stop(h.note));
+  d.querySelector('.cr')!.addEventListener('click', stop(h.crowd));
   d.querySelector('.nx')!.addEventListener('click', stop(h.next));
   d.querySelector('.ex')!.addEventListener('click', stop(h.exit));
   for (const ev of ['pointerdown', 'touchstart', 'mousedown']) d.addEventListener(ev, (e) => e.stopPropagation());

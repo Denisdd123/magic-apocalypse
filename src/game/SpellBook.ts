@@ -99,6 +99,8 @@ export interface LevelScreen {
   special?: boolean;
   /** класс 6 (Арканист): кнопки возврата нет (Create_Ability: hide(exitBtn)) */
   noRefund?: boolean;
+  /** IsRandomMagicUp: заголовок «Выбор заклинания», одна карточка, выход «Не изучать» (без возврата маны) */
+  random?: boolean;
 }
 
 const SPELL_IDS = new Set(Object.keys(KEY_BY_ID).map(Number));
@@ -402,6 +404,13 @@ export class SpellBook {
       merges,
       noRefund: arc,
     };
+  }
+
+  /** Create_Ability, IsRandomMagicUp (levelup.md §2): AbilityNum = 1 из Distinct(List_AllyAbilityPossible), без весов */
+  buildRandomScreen(): LevelScreen {
+    const pool = [...new Set(this.possible)];
+    const c = pool.length ? this.card(pool[randInt(0, pool.length)]) : null;
+    return { choices: c ? [c] : [], refundPct: 0, refundOn: true, merges: [], random: true };
   }
 
   /** Create_Ability, IsSpecialMagicUp (levelup.md §2): 3 (4) первых из List_SpecialPassivePlus_ID; кнопка возврата — обычная */

@@ -133,6 +133,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 135: s.runeDur += v / 100; break;
     case 106: s.levelMaxPlus += v; break;     // макс. уровень (AllyUnitVar_LevelMaxNum): 117 +5, 168 +1
     case 143: s.eliteHpU += v; break;
+    case 83: s.largeHpU += v; break;   // «Мутировавший ген»: HP крупных (особый эффект 11 — боссы)
     default:
       if (id >= 700 && id <= 724) return; // служебные: 704 предел, 706 перезарядка, 708 % взрыва, 717/724 подписи
       s.artFx[id] = (s.artFx[id] ?? 0) + v;
@@ -162,10 +163,6 @@ function around(minR: number, maxR: number) {
 /** урон в % ATK оригинала */
 const origDmg = (pct: number) => W.stats.spellDamage(pct);
 
-function learnRandomSpells(n: number) {
-  const pool = ALL_SPELLS.filter((d) => !W.book.spells.has(d.id) && !W.book.consumed.has(d.id));
-  for (let i = 0; i < n && pool.length; i++) W.book.add(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
-}
 /** ApplyLevelUpNum += n: n экранов подряд, уровень растёт при каждом выборе (levelup.md §6a) */
 function addLevels(n: number) { W.player.pendingLevels += n; }
 function spawnChests(n: number, id: 5 | -6 | 7 = 5) { for (let i = 0; i < n; i++) W.pickups.chestAt(id); }
@@ -216,8 +213,9 @@ const ON_GET: Record<number, () => void> = {
   66: () => { for (let i = 0; i < 50; i++) { const p = around(2 * ORIG_U, 10 * ORIG_U); W.orbs.drop(p.x, p.y, 'l'); } }, // Камень мудреца: CreateItem_Character(−3, 50)
   75: () => { spawnChests(3); spawnChests(1, 7); }, // Богатство: 3 сундука + Хранилище реликвий
   165: () => spawnChests(2, -6),           // Карта сокровищ
-  69: () => learnRandomSpells(3),          // Карты таро
-  182: () => learnRandomSpells(4),         // Магия ИИ
+  // эффект 103 → ApplyRandomMagicNum: экраны «Выбор заклинания» (Create_Ability, IsRandomMagicUp; levelup.md §2, §6a)
+  69: () => { W.player.pendingRandom += 3; },   // Карты таро
+  182: () => { W.player.pendingRandom += 4; },  // Магия ИИ
   117: () => addLevels(5),                 // Хроники Акаши (эффект 105: ApplyLevelUpNum += 5)
   122: () => W.book.freePassives(1),       // Кубики (эффект 113)
   217: () => addLevels(3),                 // Сова
@@ -293,6 +291,13 @@ export class ArtifactSet {
   merchantNum = 0;
   synergies = new Set<string>();
   private timers = new Map<string, number>();
+  /** откат периодического артефакта для значка слева сверху: доля оставшегося времени (null — нет артефакта) */
+  cdFrac(num: number): { icon: string; frac: number } | null {
+    const id = KEY_BY_NUM.get(num), t = id ? this.timers.get(id) : undefined;
+    if (!id || t === undefined) return null;
+    const def = artifactById(id);
+    return { icon: def.icon, frac: t / Math.max(0.01, (def.period ?? 30) * this.artCdMul()) };
+  }
   onSynergy: ((s: SynergyDef) => void) | null = null;
 
   /** быстрые флаги для хуков в Enemies.damage/kill, Player.hurt, Orbs, Pickups */
@@ -454,12 +459,8 @@ export class ArtifactSet {
     if (num === 40) this.potionCd = Math.max(0, this.potionCd - 20);              // Эликсир
   }
 
-  /** Связь: +240% урона одному атакующему заклинанию (todo: окно выбора; пока — с наибольшим уровнем) */
-  /** Button_Artifact_Select(202) → MagicUpgradeEffect_Start(2): игрок сам выбирает заклинание */
-  pickBond() {
-    this.bondPending = !this.bondChoices().length;
-    if (!this.bondPending) this.onBond?.();
-  }
+  /** Button_Artifact_Select(202) → MagicUpgradeEffect_Start(2): выбор из всех атакующих заклинаний (изучено или нет) */
+  pickBond() { this.onBond?.(); }
   bondChoices() { return [...W.book.spells.values()].filter((sp) => (sp as unknown as CountedSpell).def.kind === 'attack'); }
   applyBond(key: string) {
     this.bondKey = key;

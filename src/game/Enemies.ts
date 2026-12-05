@@ -280,6 +280,7 @@ export class Enemies {
     if (bossId) bonus = type.uid === 41 && Wv.areaChangeNum < 1 ? 300000 : BOSS_HP_BONUS[type.uid];
     e.maxHp = e.hp = fixedHp ? fixedHp * (1 - s.enemyHpRed)
       : Math.round(baseHp * Wv.hpBonus * ((Wv.hpU + 100) * 0.01) * (1 - s.enemyHpRed)) + bonus;
+    if (st.abilities.includes(11)) e.maxHp = e.hp = Math.round(e.maxHp * Math.max(0, 1 + s.largeHpU * 0.01));
     e.dmg = Math.round(st.attack * (Wv.atkU + 100) * 0.01);
     e.gun = this.bullets.gunFor(e, Wv.atkU, Wv.areaChangeNum);
     e.hitRatio = Wv.bossHit * Math.max(0, (100 - Wv.hitD) * 0.01);

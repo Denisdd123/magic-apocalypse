@@ -52,6 +52,8 @@ export class Stats {
   get eliteHpRatio() { return Math.max(0, (100 + this.eliteHpU) * 0.01); }
   /** ApplyEliteMonsterSizeRatio = (100 + Σ эффекта 79) × 0.01, не меньше 0.01 (StartInformation_B @0x11c53f8–0x11c5410) */
   get eliteSizeRatio() { return Math.max(0.01, (100 + (this.artFx[79] ?? 0)) * 0.01); }
+  /** Σ эффекта 83 (AllyUnitVar_LargeEnemyHpRatio): юниты с особым эффектом 11 (боссы) — HpMax ×(1 + Σ·0.01), Start_Unit @0x1098fa0 */
+  largeHpU = 0;
   enemySlow = 0;     // замедление всех врагов
   highHpBonus = 0;   // доп. урон по врагам с HP > 75%
 

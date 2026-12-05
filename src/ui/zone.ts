@@ -78,7 +78,9 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
 
 /** Canvas_MagicUpgrade (ui.md): 17 атакующих заклинаний рваными листами Sheet_AbilityCh, имя и эффект сверху,
  *  «Выбрать» внизу. Координаты — от центра холста 720×1280. */
-export function showEnhance(onPick: (oid: number) => void) {
+/** nexus — «Связь» (202): MagicUpgradeEffect_Start(2) (V_Artifact_Manager.c:17671) — тот же экран, все карточки активны
+ *  (c:927: interactable = 1 у всех), кнопки выхода нет; эффект — урон +240% */
+export function showEnhance(onPick: (oid: number) => void, nexus = false) {
   clearModals();
   const m = div('modal enhance', `<i class="en-bg"></i><h1>Выберите заклинание для усиления</h1><div class="en-name"></div><div class="en-eff"></div>`);
   const title = m.querySelector('h1')!, name = m.querySelector('.en-name')!, eff = m.querySelector('.en-eff')!;
@@ -100,14 +102,14 @@ export function showEnhance(onPick: (oid: number) => void) {
     c.style.setProperty('--y', String(y + 108));
     c.innerHTML = `<i></i><img src="${icon(def.icon)}" alt="">`;
     m.appendChild(c);
-    if (W.book.enchanted.has(d.id)) { c.classList.add('used'); c.disabled = true; return; }
+    if (!nexus && W.book.enchanted.has(d.id)) { c.classList.add('used'); c.disabled = true; return; }
     c.addEventListener('click', () => {
       sel = d.id; take.disabled = false;
       m.querySelectorAll('.ecard').forEach((e) => e.classList.remove('sel'));
       c.classList.add('sel');
       title.textContent = '';
       name.textContent = def.name;
-      eff.innerHTML = enchantMods(d).map((e) => `<div>${esc(e.text)}</div>`).join('');
+      eff.innerHTML = nexus ? `<div>Урон +${W.artifacts.synNum(31) ? 360 : 240}%</div>` : enchantMods(d).map((e) => `<div>${esc(e.text)}</div>`).join('');
     });
   });
   // все уже очарованы — выйти без выбора
