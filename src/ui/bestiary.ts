@@ -1,0 +1,216 @@
+// Бестиарий (Отзыв №5, П3): все заклинания, комбинации, артефакты, синергии и враги.
+// Денис листает, ставит пометку «хорошо / вид не так / работает не так» и пишет замечание.
+// Пометки живут в localStorage; кнопка «Отчёт» собирает их в текст, который можно скопировать или отправить.
+import { ART } from '../data/art';
+import { SPELLS, COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data';
+import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
+import { UNIT_STAT } from '../data/orig';
+import { MOB_METRIC, MOB_SPRITE, mobFile, ucolor } from '../game/mobLook';
+
+type Flag = 'ok' | 'look' | 'mech';
+interface Mark { f: Flag[]; note: string; t: number }
+interface Entry { key: string; tab: TabId; num: string; name: string; img: string; big?: boolean; tint?: string; sub: string; body: string }
+type TabId = 'spell' | 'combo' | 'art' | 'syn' | 'mob';
+
+const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', 'Комбинации'], ['art', 'Артефакты'], ['syn', 'Синергии'], ['mob', 'Враги']];
+const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', art: 'Артефакт', syn: 'Синергия', mob: 'Враг' };
+const FLAGS: [Flag, string][] = [['ok', 'Всё хорошо'], ['look', 'Вид не так'], ['mech', 'Работает не так']];
+const LS = 'ma-bestiary-v1';
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const artUrl = (k: string) => (ART[k] ? ART[k] : '');
+const comboKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const GRADE = ['', 'обычный', 'необычный', 'редкий', 'эпический', 'легендарный'];
+const GRADE_C = ['#aaa', '#cfcfcf', '#8fe08a', '#8cc4ff', '#c98cff', '#ffcf5a'];
+
+/** Русские имена юнитов (UnitStat.nameKr → перевод) */
+const MOB_RU: Record<number, string> = {
+  1: 'Рой (малый)', 6: 'Рой (средний)', 7: 'Миньон', 8: 'Жалящий', 11: 'Рой (большой)', 12: 'Дрон', 13: 'Перехватчик', 14: 'Каратель',
+  16: 'Улей', 17: 'Пыль', 18: 'Неистовый', 19: 'Горизонт', 21: 'Мина', 22: 'Вой', 23: 'Фантом', 24: 'Трупер', 26: 'Атлас', 27: 'Оверлорд',
+  28: 'Голиаф', 29: 'Страж', 31: 'Скарабей', 32: 'Порча', 33: 'Серафим', 34: 'Окулус', 35: 'Человек', 36: 'Фея', 37: 'Дух', 38: 'Демон',
+  39: 'Тыква', 40: 'Слуга', 41: 'Цитадель (босс)', 42: 'Немезида (босс)', 43: 'Апостол (босс)', 44: 'Амадей (босс)', 45: 'Наблюдатель (босс)', 46: 'Ревенант (босс)',
+};
+
+function entries(): Entry[] {
+  const out: Entry[] = [];
+  for (const s of SPELLS) {
+    const props = Object.entries(s.props).map(([lv, ps]) => `<li>ур. ${lv}: ${ps.map((p) => esc(p.name)).join(' · ')}</li>`).join('');
+    out.push({ key: 'spell:' + s.id, tab: 'spell', num: String(s.id), name: s.name, img: artUrl('spell_' + s.key), sub: `макс. ур. ${s.maxLevel}`,
+      body: `<p>${esc(s.desc)}</p><p class="bst-mut">${esc(s.base.note)}</p>${props ? `<h4>Свойства</h4><ul>${props}</ul>` : ''}` });
+  }
+  for (const c of COMBOS) {
+    const side = (x: ComboData['base']) => `${esc(SPELL_BY_ID[x.spell]?.name ?? '?')} — «${esc(x.propName)}»`;
+    const mods = c.mods.map((m) => `<li>${esc(m.text)}</li>`).join('');
+    const mech = c.mechanics.map((m) => `<li>${esc(m)}</li>`).join('');
+    out.push({ key: 'combo:' + c.id, tab: 'combo', num: String(c.id), name: c.name, img: artUrl(comboKey(c)), big: true,
+      sub: `${esc(SPELL_BY_ID[c.base.spell]?.name ?? '')} + ${esc(SPELL_BY_ID[c.donor.spell]?.name ?? '')}`,
+      body: `<p><b>Основа:</b> ${side(c.base)}<br><b>Донор:</b> ${side(c.donor)}</p>${mods ? `<h4>Изменения</h4><ul>${mods}</ul>` : ''}${mech ? `<h4>Механика</h4><ul>${mech}</ul>` : ''}${c.ultimate ? `<p class="bst-mut">Ультимейт (${esc(c.ultimate.className)}): ${esc(c.ultimate.name)}</p>` : ''}` });
+  }
+  for (const a of ART_DATA) {
+    out.push({ key: 'art:' + a.num, tab: 'art', num: String(a.num), name: a.name, img: artUrl(a.icon), sub: `<span style="color:${GRADE_C[a.grade] ?? '#aaa'}">${GRADE[a.grade] ?? ''}</span>`,
+      body: `<ul>${a.text.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` });
+  }
+  const artName = new Map(ART_DATA.map((a) => [a.num, a.name]));
+  for (const s of SYN_DATA) {
+    out.push({ key: 'syn:' + s.num, tab: 'syn', num: String(s.num), name: s.name, img: artUrl(s.icon), sub: `${s.parts.length} артефакта`,
+      body: `<ul>${s.text.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><h4>Состав</h4><p>${s.parts.map((p) => esc(artName.get(p) ?? '№' + p)).join(', ')}</p>` });
+  }
+  for (const u of Object.values(UNIT_STAT)) {
+    if (!u.hp) continue;
+    const sid = MOB_SPRITE[u.id] ?? u.id;
+    out.push({ key: 'mob:' + u.id, tab: 'mob', num: String(u.id), name: MOB_RU[u.id] ?? u.nameKr, img: MOB_METRIC[sid] ? mobFile(sid, MOB_METRIC[sid][2] >> 1) : '', big: u.id >= 41, tint: '#' + ucolor(u.id, 1).toString(16).padStart(6, '0'),
+      sub: `HP ${u.hp} · атака ${u.attack}`,
+      body: `<p>HP (база): <b>${u.hp}</b><br>Атака: <b>${u.attack}</b><br>Скорость: <b>${u.moveSpeed}</b><br>Размер: <b>${u.size}%</b><br>Мана за убийство: <b>${u.mana}</b>${u.debuffResist ? `<br>Сопротивление эффектам: <b>${u.debuffResist}%</b>` : ''}</p><p class="bst-mut">Код оригинала: ${esc(u.nameKr)}, способности ${u.abilities.join(', ') || '—'}</p>` });
+  }
+  return out;
+}
+
+/** Картинка; у врагов — белый спрайт × цвет зоны 1 (как setTint в игре) */
+const pic = (e: Entry, cls: string) => {
+  const img = `<img class="${cls}" src="${e.img}" loading="lazy" alt="">`;
+  return e.tint ? `<span class="bst-tint" style="--c:${e.tint}">${img}</span>` : img;
+};
+
+const load = (): Record<string, Mark> => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } };
+const save = (m: Record<string, Mark>) => localStorage.setItem(LS, JSON.stringify(m));
+const marked = (m?: Mark) => !!m && (m.f.length > 0 || m.note.trim() !== '');
+const flagDot = (m?: Mark) => !marked(m) ? '' : m!.f.includes('look') || m!.f.includes('mech') ? '<i class="bst-dot bad"></i>' : m!.f.includes('ok') ? '<i class="bst-dot ok"></i>' : '<i class="bst-dot note"></i>';
+
+const CSS = `
+.bst{position:fixed;inset:0;z-index:80;background:#070607;color:#ebe7df;font-family:var(--font);display:flex;flex-direction:column;padding:calc(var(--safe-top) + 8px) calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 10px);-webkit-user-select:text;user-select:text}
+.bst-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bst-top h2{flex:1;margin:0;font-family:var(--head);font-weight:500;font-size:22px;color:#f3efe7}
+.bst button,.bst-det button{width:auto;min-width:0;white-space:nowrap;flex:none;font-family:var(--font);background:#141214;color:#ebe7df;border:1px solid #3a3438;border-radius:6px;padding:7px 11px;font-size:14px}
+.bst-tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;flex:none}
+.bst-tabs button{white-space:nowrap;font-size:13px;padding:6px 9px}
+.bst-tabs button.on{background:#3a2a14;border-color:#d8b46a;color:#f3efe7}
+.bst-tabs b{color:#d0293d;font-weight:400}
+.bst-filter{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:13px;color:#8c867d}
+.bst-filter input[type=search]{flex:1;min-width:0;background:#0f0d0f;color:#ebe7df;border:1px solid #3a3438;border-radius:6px;padding:6px 8px;font-size:14px}
+.bst-grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;align-content:start;-webkit-overflow-scrolling:touch}
+.bst .bst-cell{white-space:normal;width:auto;flex:initial;overflow-wrap:anywhere;min-width:0;position:relative;background:#000;border:1px solid #262225;border-radius:8px;padding:6px 4px;text-align:center;font-size:12px;line-height:1.2}
+.bst-cell img{width:64px;height:64px;object-fit:contain;display:block;margin:0 auto 4px;image-rendering:auto}
+.bst-cell .n{color:#8c867d;font-size:10px}
+.bst-dot{position:absolute;right:5px;top:5px;width:10px;height:10px;border-radius:50%}
+.bst-dot.ok{background:#9fe08a}.bst-dot.bad{background:#d0293d}.bst-dot.note{background:#d8b46a}
+.bst-det{position:fixed;inset:0;z-index:81;background:#070607;overflow-y:auto;padding:calc(var(--safe-top) + 8px) calc(var(--safe-right) + 14px) calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 14px);color:#ebe7df;font-family:var(--font);font-size:15px;line-height:1.4}
+.bst-det .hd{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.bst-det .hd .bst-mut{white-space:nowrap}
+.bst-det .hd h3{flex:1;min-width:0;margin:0;font-family:var(--head);font-weight:500;font-size:21px;color:#f3efe7}
+.bst-det .pic{display:block;margin:4px auto 10px;width:min(70vw,320px);height:min(70vw,320px);object-fit:contain;background:radial-gradient(#1b171a,#070607 70%);border-radius:12px}
+.bst-det .pic.small{width:160px;height:160px}
+.bst-det h4{margin:12px 0 4px;color:#d8b46a;font-weight:500}
+.bst-det ul{margin:0;padding-left:18px}
+.bst-mut{color:#8c867d;font-size:13px}
+.bst-tint{position:relative;display:block;width:fit-content;margin:0 auto;background:#000;isolation:isolate}
+.bst-tint::after{content:'';position:absolute;inset:0;background:var(--c);mix-blend-mode:multiply;pointer-events:none}
+.bst-tint img{margin:0!important}
+.bst-flags{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 8px}
+.bst-flags button.on[data-f=ok]{background:#1f3a1a;border-color:#9fe08a}
+.bst-flags button.on[data-f=look],.bst-flags button.on[data-f=mech]{background:#3a1218;border-color:#d0293d}
+.bst-det textarea{width:100%;box-sizing:border-box;min-height:110px;background:#0f0d0f;color:#ebe7df;border:1px solid #3a3438;border-radius:8px;padding:8px;font:inherit;font-size:16px}
+.bst-nav{display:flex;justify-content:space-between;margin-top:12px}
+.bst-rep textarea{min-height:55vh;font-size:13px}
+`;
+
+/** Открыть бестиарий поверх всего (меню или пауза) */
+export function showBestiary(onClose?: () => void) {
+  if (!document.getElementById('bst-css')) { const st = document.createElement('style'); st.id = 'bst-css'; st.textContent = CSS; document.head.appendChild(st); }
+  const all = entries();
+  let marks = load();
+  let tab: TabId = 'combo';
+  let onlyMarked = false, query = '';
+  const m = document.createElement('div');
+  m.className = 'bst';
+  document.body.appendChild(m);
+
+  const list = () => all.filter((e) => e.tab === tab && (!onlyMarked || marked(marks[e.key])) && (!query || e.name.toLowerCase().includes(query) || e.num === query));
+  const render = () => {
+    const cnt = (t: TabId) => all.filter((e) => e.tab === t && marked(marks[e.key])).length;
+    m.innerHTML = `
+      <div class="bst-top"><h2>Бестиарий</h2><button class="rep">Отчёт</button><button class="x">✕</button></div>
+      <div class="bst-tabs">${TABS.map(([id, t]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${t} ${cnt(id) ? `<b>${cnt(id)}</b>` : ''}</button>`).join('')}</div>
+      <div class="bst-filter"><input type="search" placeholder="Поиск: имя или номер" value="${esc(query)}"><label><input type="checkbox" ${onlyMarked ? 'checked' : ''}> с пометками</label></div>
+      <div class="bst-grid">${list().map((e) => `<button class="bst-cell" data-k="${e.key}">${flagDot(marks[e.key])}${e.img ? pic(e, '') : '<div style="height:68px"></div>'}<div class="n">№${e.num}</div>${esc(e.name)}</button>`).join('')}</div>`;
+    m.querySelector('.x')!.addEventListener('click', () => { m.remove(); onClose?.(); });
+    m.querySelector('.rep')!.addEventListener('click', report);
+    m.querySelectorAll<HTMLButtonElement>('.bst-tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t as TabId; render(); }));
+    const q = m.querySelector<HTMLInputElement>('input[type=search]')!;
+    q.addEventListener('change', () => { query = q.value.trim().toLowerCase(); render(); });
+    m.querySelector<HTMLInputElement>('input[type=checkbox]')!.addEventListener('change', (ev) => { onlyMarked = (ev.target as HTMLInputElement).checked; render(); });
+    m.querySelectorAll<HTMLButtonElement>('.bst-cell').forEach((b) => b.addEventListener('click', () => detail(b.dataset.k!)));
+  };
+
+  const detail = (key: string) => {
+    const vis = list();
+    const i = vis.findIndex((e) => e.key === key);
+    const e = vis[i] ?? all.find((x) => x.key === key)!;
+    const mk: Mark = marks[key] ?? { f: [], note: '', t: 0 };
+    const d = document.createElement('div');
+    d.className = 'bst-det';
+    d.innerHTML = `
+      <div class="hd"><button class="back">‹ Назад</button><h3>${esc(e.name)}</h3><span class="bst-mut">${TAB_ONE[e.tab]} №${e.num}</span></div>
+      ${e.img ? pic(e, 'pic' + (e.big ? '' : ' small')) : ''}
+      <div class="bst-mut" style="text-align:center">${e.sub}</div>
+      ${e.body}
+      <div class="bst-flags">${FLAGS.map(([f, t]) => `<button data-f="${f}" class="${mk.f.includes(f) ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <textarea placeholder="Что не так? Например: цвет должен быть синим, шары должны кружить вокруг мага…">${esc(mk.note)}</textarea>
+      <div class="bst-nav"><button class="prev" ${i > 0 ? '' : 'disabled'}>‹ Пред.</button><button class="next" ${i >= 0 && i < vis.length - 1 ? '' : 'disabled'}>След. ›</button></div>`;
+    const commit = () => {
+      mk.note = d.querySelector('textarea')!.value;
+      mk.t = Date.now();
+      if (marked(mk)) marks[key] = mk; else delete marks[key];
+      save(marks);
+    };
+    d.querySelectorAll<HTMLButtonElement>('.bst-flags button').forEach((b) => b.addEventListener('click', () => {
+      const f = b.dataset.f as Flag;
+      if (mk.f.includes(f)) mk.f = mk.f.filter((x) => x !== f);
+      else mk.f = f === 'ok' ? ['ok'] : [...mk.f.filter((x) => x !== 'ok'), f];
+      d.querySelectorAll<HTMLButtonElement>('.bst-flags button').forEach((x) => x.classList.toggle('on', mk.f.includes(x.dataset.f as Flag)));
+      commit();
+    }));
+    d.querySelector('textarea')!.addEventListener('input', commit);
+    const go = (j: number) => { commit(); d.remove(); detail(vis[j].key); };
+    d.querySelector('.prev')!.addEventListener('click', () => go(i - 1));
+    d.querySelector('.next')!.addEventListener('click', () => go(i + 1));
+    d.querySelector('.back')!.addEventListener('click', () => { commit(); d.remove(); render(); });
+    document.body.appendChild(d);
+  };
+
+  const report = () => {
+    marks = load();
+    const lines: string[] = [`Бестиарий — замечания (${new Date().toLocaleDateString('ru-RU')})`];
+    for (const [id, title] of TABS) {
+      const es = all.filter((e) => e.tab === id && marked(marks[e.key]));
+      if (!es.length) continue;
+      lines.push('', `== ${title} ==`);
+      for (const e of es) {
+        const k = marks[e.key];
+        const fl = k.f.map((f) => FLAGS.find((x) => x[0] === f)![1].toLowerCase()).join(', ');
+        lines.push(`• №${e.num} ${e.name}${fl ? ` [${fl}]` : ''}${k.note.trim() ? ': ' + k.note.trim().replace(/\s*\n\s*/g, ' / ') : ''}`);
+      }
+    }
+    const text = lines.length > 1 ? lines.join('\n') : 'Пока нет ни одной пометки.';
+    const d = document.createElement('div');
+    d.className = 'bst-det bst-rep';
+    d.innerHTML = `<div class="hd"><button class="back">‹ Назад</button><h3>Отчёт</h3></div>
+      <p class="bst-mut">Скопируй и пришли в чат — я разберу по пунктам.</p>
+      <textarea readonly>${esc(text)}</textarea>
+      <div class="bst-flags"><button class="copy">Скопировать</button>${'share' in navigator ? '<button class="share">Отправить…</button>' : ''}<button class="clear">Стереть все пометки</button></div>`;
+    const ta = d.querySelector('textarea')!;
+    d.querySelector('.back')!.addEventListener('click', () => { d.remove(); render(); });
+    d.querySelector('.copy')!.addEventListener('click', async (ev) => {
+      const b = ev.target as HTMLButtonElement;
+      try { await navigator.clipboard.writeText(text); } catch { ta.select(); document.execCommand('copy'); }
+      b.textContent = 'Скопировано ✓';
+    });
+    d.querySelector('.share')?.addEventListener('click', () => { void navigator.share({ title: 'Бестиарий — замечания', text }).catch(() => {}); });
+    d.querySelector('.clear')!.addEventListener('click', (ev) => {
+      const b = ev.target as HTMLButtonElement;
+      if (b.dataset.sure) { marks = {}; save(marks); d.remove(); render(); } else { b.dataset.sure = '1'; b.textContent = 'Точно стереть?'; }
+    });
+    document.body.appendChild(d);
+  };
+
+  render();
+}

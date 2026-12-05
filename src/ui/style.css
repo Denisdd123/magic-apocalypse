@@ -240,6 +240,8 @@ button:disabled { opacity: 0.38; }
 /* Button_ClassIN: (-80,-350) 420x100, текст 60, влево */
 .mainmenu .play { position: absolute; left: calc(var(--u) * 70 + var(--safe-left, 0px)); top: calc(var(--app-h, 100lvh) * 0.773); transform: translateY(-50%); width: calc(var(--u) * 420); height: calc(var(--u) * 100); padding: 0; border: none; background: none; text-align: left; font-family: var(--font); font-weight: 500; font-size: calc(var(--u) * 60); color: #fff; }
 .mainmenu .play:active { opacity: 0.6; }
+.mainmenu .bestbtn { position: absolute; left: calc(var(--u) * 70 + var(--safe-left, 0px)); top: calc(var(--app-h, 100lvh) * 0.833); transform: translateY(-50%); padding: 0; border: none; background: none; font-family: var(--font); font-size: calc(var(--u) * 36); color: #b9b1a3; }
+.pause .bestbtn-p { position: absolute; left: calc(18px + var(--safe-left)); top: calc(var(--safe-top) + 44px); background: none; border: 1px solid #3a3438; border-radius: 6px; padding: 5px 9px; font-size: 13px; color: var(--gold); }
 /* на месте ряда значков оригинала (y = -500) — подсказка */
 .mainmenu .hint { position: absolute; left: calc(var(--u) * 70); right: calc(var(--u) * 40); top: calc(var(--app-h, 100lvh) * 0.89); transform: translateY(-50%); font-size: max(12px, calc(var(--u) * 24)); line-height: 1.5; color: #8fb9bd; }
 

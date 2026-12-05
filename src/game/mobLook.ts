@@ -71,7 +71,7 @@ export function ucolor(id: number, zone: number): number { return UCOLOR[UCOLOR_
 
 /** Кадры оригинала: sprite_unit/EUnit<N>Motion1..K (полный холст, PPU 100). EUnit1 (холст 64 px) — сглажен ×4 (`_s`, в игре масштаб /4) */
 const SMOOTH: Readonly<Record<number, number>> = { 1: 4 };
-const mobFile = (sid: number, f: number) => `art/mobs/EUnit${sid}Motion${f + 1}${SMOOTH[sid] ? '_s' : ''}.webp`;
+export const mobFile = (sid: number, f: number) => `art/mobs/EUnit${sid}Motion${f + 1}${SMOOTH[sid] ? '_s' : ''}.webp`;
 /** Смерть: DUnit<ID>DeathMotion1..K — число кадров по выгрузке (у DUnit1 холст 64 px — тоже `_s` ×4) */
 const DEATH_FRAMES: Readonly<Record<number, number>> = { 1: 3, 6: 3, 7: 5, 11: 3, 16: 3, 21: 4, 27: 5 };
 const deathFile = (id: number, f: number) => `art/mobs/DUnit${id}DeathMotion${f + 1}${SMOOTH[id] ? '_s' : ''}.webp`;

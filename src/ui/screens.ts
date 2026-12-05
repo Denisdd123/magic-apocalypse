@@ -1,5 +1,6 @@
 import { PASSIVES, SPELLS } from '../game/SpellBook';
 import { W } from '../game/World';
+import { showBestiary } from './bestiary';
 import { clearModals, fmtTime, icon } from './ui';
 import { RARITY, SYNERGIES, artifactById } from '../game/Artifacts';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
@@ -99,6 +100,7 @@ export function showPause(onResume: () => void, onQuit: () => void) {
   clearModals();
   const m = div('modal pause', `
     <button class="histbtn" aria-label="История боя"><span></span><span></span><span></span></button>
+    <button class="bestbtn-p">Бестиарий</button>
     <h1 class="ptitle">Пауза</h1>
     <div class="pinfo"><div class="g">Текущий уровень : ${W.player.level}</div><div class="o">Время жизни ${fmtTime(W.time)}</div><div class="o">Уничтожено врагов : ${W.kills}</div></div>
     ${statsHtml()}
@@ -110,6 +112,7 @@ export function showPause(onResume: () => void, onQuit: () => void) {
       <button class="rb quit" data-k="quit"><span>✕</span></button>
     </div>`);
   m.querySelector('.histbtn')!.addEventListener('click', showHistory);
+  m.querySelector('.bestbtn-p')!.addEventListener('click', () => showBestiary());
   m.querySelector('.resume')!.addEventListener('click', () => { clearModals(); onResume(); });
   m.querySelectorAll<HTMLButtonElement>('.rb').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.k;
