@@ -92,7 +92,8 @@ class Ray extends DataSpell {
       }
       if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2); if (i < 4) yield this.aSpeed; } yield this.pSpeed * this.fifth(); continue; }
       if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield (this.pSpeed + 0.1) * this.fifth(); continue; }
-      if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2 * this.fifth(); continue; }
+      // Play_ArcaneRay_Com05 (C_Battle_AllyUnit.c:1073): луч в случайную сторону, wait 0.2, затем wait PSpeed + 0.1 (с синергией)
+      if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2; yield (this.pSpeed + 0.1) * this.fifth(); continue; }
       if (this.hasCombo(16)) {
         // постоянные лучи по кругу: 7/6/5/4 по PSpeed; пересоздаём только если изменилось их число (StartInformation_B)
         const ps = this.pSpeed, m = ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4;
@@ -145,7 +146,8 @@ class Ray extends DataSpell {
       case 'c16': len = 10.5; thick = 0.3; life = 1e9; break;
       case 'c30': len = 10.5; thick = 0.08; break;
       case 'c38': len = 10.5; thick = 1.2; sy = 0.75; life = Math.max(0.3, life); break;
-      case 'c58': len = 10.5; thick = 2; sy = 0.5; break;
+      // ArcaneRayJ_Duration: 6 тиков по 0.03 с поворота, затем wait Time·0.2 + 0.24 и ApplyTimeON = false
+      case 'c58': len = 10.5; thick = 2; sy = 0.5; life = 6 * TICK + Math.max(0.1, this.durSec) * 0.2 + 0.24; break;
     }
     const rotating = mode === 'hyper' || mode === 'c16';
     const dot = this.dots.find((d) => !d.visible) ?? (() => { const d = W.scene.add.image(0, 0, R('Incinerate13_01')); this.dots.push(d); return d; })();
@@ -156,7 +158,7 @@ class Ray extends DataSpell {
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: life + 4 * TICK,
       tex: R('Incinerate36_03'), scaleX: 1, scaleY: sy, normal: true,
       hl, hw, cx: hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
-      data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy, flick: 0 },
+      data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy, flick: 0, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0 },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),
     });
@@ -167,6 +169,14 @@ class Ray extends DataSpell {
     const d = b.data, P = W.player;
     // 516/C16: луч — дочерний объект вращающейся группы: поворачиваем и картинку, а не только хитбокс
     if (rotating) { b.ang = d.base + this.rot; b.img.setRotation(b.ang); }
+    if (mode === 'c58') {
+      // ArcaneRayJ_Duration: Plus = ±0.33 (Way ±1); за тик RotZ += max(Plus + Way, −2.31)°, Plus += Way·0.33 — рывок с ускорением, 6 тиков
+      if (!d.k58) d.plus = 0.33 * d.way;
+      for (const n = Math.min(6, Math.floor(b.t / TICK)); d.k58 < n; d.k58++) {
+        d.rz += Math.max(d.plus + d.way, -2.31); d.plus += d.way * 0.33;
+      }
+      b.ang = d.base - d.rz * DEG; b.img.setRotation(b.ang);   // Unity против часовой → экран (y вниз) угол уменьшается
+    }
     const c = Math.cos(b.ang), s = Math.sin(b.ang);
     // луч начинается у кружка (0.35 ед. от мага): изображение с началом в левом крае
     const ox = P.x + c * RING_OFF * U, oy = P.y + s * RING_OFF * U;

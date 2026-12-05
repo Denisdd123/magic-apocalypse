@@ -66,7 +66,8 @@ class Tsunami extends DataSpell {
   /** TsunamiSize = (100 + AreaU)% */
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get flow(): number { return this.speedMul; }
-  private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 8.5) * this.cdGlobal); }
+  // 48 Феникс: StartInformation_B @0x11de8a8 — TsunamiPSpeed += −0.3 с (константа 0x635f70) поверх эффекта 259 (−30 %)
+  private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 8.5) * this.cdGlobal + (this.hasCombo(48) ? -0.3 : 0)); }
   private get freezeT(): number { return 1.0 * W.stats.durMul; }
 
   onChange() {
@@ -284,14 +285,16 @@ class Tsunami extends DataSpell {
   /** ID 123 (Глейсиум): scale (S·0.6 + 0.6, S·0.5 + 0.5), коллайдер (3, 2.8) центр (1.5, 0), MovingE 0.28, AnimationE */
   private glacium(bx: number, by: number, ang: number) {
     const S = this.size, sx = S * 0.6 + 0.6, sy = S * 0.5 + 0.5, wait0 = rnd(0.03, 0.09);
-    const hl = 1.5 * sx * U;
+    const hl = 1.5 * sx * U, sp0 = (0.28 * this.flow / TICK) * U;
     const b = this.bullets.fire({
-      x: bx, y: by, ang, sp: (0.28 * this.flow / TICK) * U, life: 99,
+      x: bx, y: by, ang, sp: sp0, life: 99,
       tex: texKey('glacium', 0), scaleX: sx, scaleY: sy,
       hl: 0, hw: 1.4 * sy * U, cx: 1.5 * sx * U, pierce: 999, dmg: this.dmg, src: this.def.id,
       data: { kind: 'glacium', fd: 0, i: 0, nextT: wait0, phase: 0, freeze: false } as WaveData,
       step: (bb) => {
         const d = bb.data as WaveData;
+        // Tsunami_MovingE (C_Battle_AllyBullet.c:18293): шаг FlowSpeed·0.28, со 2-го тика ×0.985 за тик (0x6363cc) — волна тормозит
+        bb.sp = sp0 * Math.pow(0.985, Math.floor(bb.t / TICK));
         while (bb.t >= d.nextT) {
           if (d.i >= 25) { this.bullets.end(bb); return; }
           d.i++;

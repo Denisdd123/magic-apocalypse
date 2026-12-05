@@ -245,6 +245,12 @@ class Cyclone extends DataSpell {
     return [2, kind === 'a' || kind === 'c' ? 1.75 : kind === 'super' ? 1.6 : 1.5];   // Com04: PowerVar (2.0, 1.6)
   }
 
+  /** 50: StartInformation_B @0x11dea90 — урон% = 100 + %урона + 3·(%длительности: MTimeU 0xdec + общий), × (TornadoNum·3 + 8) вместо ×8 из данных */
+  private holeDmg(): number {
+    const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
+    return this.dmgOf(this.data.base.dmgPct ?? 100, 3 * time) * (3 * this.num + 8) / 8;
+  }
+
   // ———— создание (TornadoAttack) ————
   private make(kind: Kind, ang: number) {
     const P = W.player;
@@ -281,7 +287,7 @@ class Cyclone extends DataSpell {
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
-      dmg: this.dmg * pd * (kind === 'super' ? 4 : kind === 'hole' ? (3 * this.num + 8) / 8 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
+      dmg: (kind === 'hole' ? this.holeDmg() : this.dmg) * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
     };
     this.winds.push(w);
     this.draw(w, 0.75);
