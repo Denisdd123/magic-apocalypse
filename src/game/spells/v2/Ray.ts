@@ -48,6 +48,8 @@ class Ray extends DataSpell {
   /** 516 / C16: поворот группы Transform_ObjArcaneRayMid (рад, экран) */
   private rot = 0;
   private rotAcc = 0;
+  /** 16: постоянные лучи (Start_ArcaneRay_Com01 создаёт их один раз, дальше они только вращаются) */
+  private c16: OBullet[] = [];
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100 * 0.5; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
@@ -78,7 +80,7 @@ class Ray extends DataSpell {
 
   // ———— корутины ————
   private *loop(): Generator<number, void, unknown> {
-    if (this.hasCombo(38)) yield this.pSpeed + 0.1; else yield this.pSpeed;
+    if (this.hasCombo(38)) yield this.pSpeed + 0.1; else if (!this.hasCombo(16)) yield this.pSpeed;
     for (;;) {
       const n = this.count;
       if (this.hasProp(517) || this.hasCombo(4)) {
@@ -92,10 +94,14 @@ class Ray extends DataSpell {
       if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield (this.pSpeed + 0.1) * this.fifth(); continue; }
       if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2 * this.fifth(); continue; }
       if (this.hasCombo(16)) {
-        // постоянные лучи по кругу: 7/6/5/4 по PSpeed
+        // постоянные лучи по кругу: 7/6/5/4 по PSpeed; пересоздаём только если изменилось их число (StartInformation_B)
         const ps = this.pSpeed, m = ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4;
-        for (let i = 0; i < m; i++) this.ray('c16', (i / m) * Math.PI * 2 - this.rot);
-        yield (this.durSec + 4 * TICK) * this.fifth();
+        if (this.c16.length !== m || this.c16.some((b) => !b.alive)) {
+          for (const b of this.c16) this.beams.end(b);
+          this.c16 = [];
+          for (let i = 0; i < m; i++) this.c16.push(this.ray('c16', (i / m) * Math.PI * 2 - this.rot));
+        }
+        yield 0.5;
         continue;
       }
       const P = W.player;
@@ -131,12 +137,12 @@ class Ray extends DataSpell {
   }
 
   /** Bullet_Create 4 / 51 / 67 / 40 / 23 / 10016 / 90 / 94 / 111 */
-  private ray(mode: Mode, ang: number) {
+  private ray(mode: Mode, ang: number): OBullet {
     const S = this.size;
     let len = 9.8, thick = 0.1, sy = S * 0.7, life = this.durSec;
     switch (mode) {
       case 'em': case 'c4': len = 10.5; thick = 0.25; sy = S * 0.5 + 0.35; break;
-      case 'c16': len = 10.5; thick = 0.3; break;
+      case 'c16': len = 10.5; thick = 0.3; life = 1e9; break;
       case 'c30': len = 10.5; thick = 0.08; break;
       case 'c38': len = 10.5; thick = 1.2; sy = 0.75; life = Math.max(0.3, life); break;
       case 'c58': len = 10.5; thick = 2; sy = 0.5; break;
@@ -146,7 +152,7 @@ class Ray extends DataSpell {
     const dotSc = ((S - 0.5) * 0.8 + 0.5) * 0.7;
     dot.setVisible(true).setDepth(DEPTH.projectile).setBlendMode(Phaser.BlendModes.NORMAL).setScale(PX * dotSc).setAlpha(1).clearTint().setTexture(R('Incinerate13_01'));
     const hl = (len / 2) * U, hw = (thick * sy / 2) * U;
-    this.beams.fire({
+    return this.beams.fire({
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: life + 4 * TICK,
       tex: R('Incinerate36_03'), scaleX: 1, scaleY: sy, normal: true,
       hl, hw, cx: hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
