@@ -11,7 +11,6 @@ export const VIEW_H = 14.5 * ORIG_U;
 export const MAX_DPR = 2;           // ограничение плотности пикселей (производительность)
 /** общий предел живых (пул обычных мобов оригинала 450 + элитки/боссы/проклятые) */
 export const MAX_ENEMIES = 560; // пулы 450 обычных + 80 элиток + 15 эпиков + 15 боссов
-export const MAX_ORBS = 350;
 export const GRID_CELL = 40;
 
 export const PLAYER = {

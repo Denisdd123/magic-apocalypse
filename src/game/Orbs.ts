@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, MAX_ORBS, VIEW_W, ORIG_U } from '../config';
+import { DEPTH, VIEW_W, ORIG_U } from '../config';
 
 /** Кадры оригинала sprite_ui/Item1/2/3/15 (тип предмета = номер спрайта) */
 export const ORBS_LOAD: [string, string][] = [
@@ -24,6 +24,8 @@ export interface Orb {
   alive: boolean; magnet: boolean; v: number;
   /** кристалл «плитки поля» (tile=true): исчезает, когда его плитка уходит из окна 3×3 вокруг мага */
   tile: boolean; tx: number; ty: number;
+  /** номер выпадения (проверка слота пула) и остаток жизни, с (0 — не истекает) */
+  serial: number; ttl: number;
   img: Phaser.GameObjects.Image;
 }
 
@@ -48,6 +50,13 @@ const FIELD = { tile: 20 * U, slots: 17, chance: 86 / 195, slots3: 3, chance3: 2
  * x = cos a · U(2.8, 11) ед., y = sin a · U(2.8, 11) ед. от мага; 80% малые, 20% средние.
  */
 const START = { num: 50, rMin: 2.8 * U, rMax: 11 * U, smallPct: 80 };
+/**
+ * Пулы выпавших предметов (C_Battle_Manager$$Start @0x10ab59c): List_Item_Drop — 300 объектов, List_ItemSpecial_Drop — 15.
+ * Пул круговой (CreateItem_Position: берётся самый старый, даже если лежит), поэтому сфера пропадает после 300 следующих выпадений.
+ * Сферы маны по времени не исчезают (Start_ItemType: тип 1 — ItemDuration 0), особые (сердце) живут 90 с.
+ * Предметы плиток поля в пулы не входят.
+ */
+const POOL = { mana: 300, life: 15, lifeTime: 90 };
 /** Половина размера на экране: полный холст × 0.8 × PX (коллайдер предмета BoxCollider 0.25 × 0.8 = 0.2 ед.) */
 const SIZE: Record<OrbKind, number> = { s: CANVAS.s * PXO / 2, m: CANVAS.m * PXO / 2, l: CANVAS.l * PXO / 2, life: CANVAS.life * PXO / 2 };
 
@@ -55,23 +64,29 @@ const SIZE: Record<OrbKind, number> = { s: CANVAS.s * PXO / 2, m: CANVAS.m * PXO
 export class Orbs {
   private list: Orb[] = [];
   private free: Orb[] = [];
-  private count = 0;
+  private ring = { mana: [] as { o: Orb; serial: number }[], life: [] as { o: Orb; serial: number }[] };
+  private head = { mana: 0, life: 0 };
+  private serial = 0;
   constructor(private scene: Phaser.Scene) {}
 
-  drop(x: number, y: number, kind: OrbKind, value = 1): Orb | null {
-    // слишком много сфер — добавляем ценность к случайной существующей (без потерь опыта)
-    if (this.count >= MAX_ORBS && kind !== 'life') {
-      const o = this.list[(Math.random() * this.list.length) | 0];
-      if (o && o.alive && o.kind === kind && !o.tile) { o.value += value; return null; }
+  drop(x: number, y: number, kind: OrbKind, value = 1, tile = false): Orb | null {
+    const pool = kind === 'life' ? 'life' : 'mana';
+    if (!tile) {
+      const old = this.ring[pool][this.head[pool]];
+      if (old && old.o.alive && old.o.serial === old.serial) this.remove(old.o);
     }
     let o = this.free.pop();
     if (!o) {
-      o = { x, y, kind, value, alive: true, magnet: false, v: 0, tile: false, tx: 0, ty: 0, img: this.scene.add.image(x, y, TEX[kind]).setDepth(DEPTH.orb) };
+      o = { x, y, kind, value, alive: true, magnet: false, v: 0, tile: false, tx: 0, ty: 0, serial: 0, ttl: 0, img: this.scene.add.image(x, y, TEX[kind]).setDepth(DEPTH.orb) };
       this.list.push(o);
     }
-    o.x = x; o.y = y; o.kind = kind; o.value = value; o.alive = true; o.magnet = false; o.v = 0; o.tile = false;
+    o.x = x; o.y = y; o.kind = kind; o.value = value; o.alive = true; o.magnet = false; o.v = 0; o.tile = tile;
+    o.serial = ++this.serial; o.ttl = !tile && kind === 'life' ? POOL.lifeTime : 0;
     o.img.setTexture(TEX[kind]).setPosition(x, y).setVisible(true).setDisplaySize(SIZE[kind] * 2, SIZE[kind] * 2);
-    this.count++;
+    if (!tile) {
+      this.ring[pool][this.head[pool]] = { o, serial: o.serial };
+      this.head[pool] = (this.head[pool] + 1) % POOL[pool];
+    }
     return o;
   }
 
@@ -120,8 +135,8 @@ export class Orbs {
       if (Math.random() >= ch) continue;
       const r = 1 + ((Math.random() * 188) | 0);
       const kind: OrbKind = r === 1 ? 'l' : r <= 18 ? 'm' : 's';
-      const o = this.drop(cx * T + (Math.random() * 2 - 1) * FIELD.spread, cy * T + (Math.random() * 2 - 1) * FIELD.spread, kind, 1);
-      if (o) { o.tile = true; o.tx = cx; o.ty = cy; }
+      const o = this.drop(cx * T + (Math.random() * 2 - 1) * FIELD.spread, cy * T + (Math.random() * 2 - 1) * FIELD.spread, kind, 1, true);
+      if (o) { o.tx = cx; o.ty = cy; }
     }
     // слот типа 3: Random(1, 3001) — клетки 21–23 (валюта вне забега, не переносим), руны 31–34, сердце 15
     const ch3 = FIELD.chance3 * (1 + W.stats.fieldItemRate);
@@ -133,7 +148,7 @@ export class Orbs {
       // после 50:00 всё, кроме сердца, остаётся лишь в 3 случаях из 10
       if (r < 1101 && W.time > 3000 && Math.random() < 0.7) continue;
       if (r < 1101) { W.pickups.rune(r < 851 ? 'fury' : r < 951 ? 'invuln' : r < 1001 ? 'greed' : 'cleanse', x, y, { x: cx, y: cy }); continue; }
-      if (r < 2601) { const o = this.drop(x, y, 'life', 0); if (o) { o.tile = true; o.tx = cx; o.ty = cy; } }
+      if (r < 2601) { const o = this.drop(x, y, 'life', 0, true); if (o) { o.tx = cx; o.ty = cy; } }
     }
   }
 
@@ -142,7 +157,6 @@ export class Orbs {
     o.alive = false;
     o.img.setVisible(false);
     this.free.push(o);
-    this.count--;
   }
 
   update(dt: number) {
@@ -151,6 +165,7 @@ export class Orbs {
     const pr = W.stats.pickupRadius;
     for (const o of this.list) {
       if (!o.alive) continue;
+      if (o.ttl > 0 && !o.magnet && (o.ttl -= dt) <= 0) { this.remove(o); continue; }
       const dx = P.x - o.x, dy = P.y - o.y;
       const d = Math.hypot(dx, dy);
       if (!o.magnet && d < pr) o.magnet = true;
@@ -168,7 +183,6 @@ export class Orbs {
     o.alive = false;
     o.img.setVisible(false);
     this.free.push(o);
-    this.count--;
     const A = W.artifacts, s = W.stats;
     if (o.kind === 'life') {
       // сердце (тип 15): HpMax × (100 + HpRecoveryU − D) × 15 × 0.0001 = 15 %
