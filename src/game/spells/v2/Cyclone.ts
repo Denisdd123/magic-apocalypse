@@ -270,7 +270,8 @@ class Cyclone extends DataSpell {
       // 76: Expand = −0.00125 (0xbaa3d70a в TornadoAttack @0x12bc8f0) — «сужение», AnimationD прибавляет раз в 5 шагов по 0.04 с
       case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC; break;
       // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
-      case 'neutron': sc = S * 0.12 + 0.3 + 0.25 * S * (this.num - 1); coll = 5; v = 2.5; grow = 0; expand = S * 0.05625; tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
+      // 14: StartInformation_B @0x11dabe4 — TornadoSize = база·(100 + бонусы + 25·(Num − 1))% → S + 0.25·(Num − 1), затем масштаб S·0.12 + 0.3
+      case 'neutron': { const Sn = S + 0.25 * (this.num - 1); sc = Sn * 0.12 + 0.3; coll = 5; v = 2.5; grow = 0; expand = Sn * 0.05625; } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
       // 25 (ID 88): Expand 0.01 (×0.998), скорость Speed·CulVar·0.06 за тик, CulVar ×0.99 (AnimationF); угасание 4 тика
       case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0; expand = 0.01; v = 3.0 * 0.06 / TC; fade = 4; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
       // 39 (ID 95): Expand 0.008; DurationG стартует на 13-м тике появления (AnimationG)

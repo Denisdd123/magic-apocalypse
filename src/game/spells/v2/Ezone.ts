@@ -9,7 +9,7 @@ import { Co, PX, U } from './_orig';
 const DEG = Math.PI / 180;
 
 // ——— кадры оригинала (холст 720×720, PPU 100) + заглушки слияний 20 / 36 ———
-const T = { zone: ['ez_1a', 'ez_1b', 'ez_1c'], zone3: ['ez_3a', 'ez_3b', 'ez_3c'] };
+const T = { zone: ['ez_1a', 'ez_1b', 'ez_1c'], zone3: ['ez_3a', 'ez_3b', 'ez_3c'], zone4: ['ez_4a', 'ez_4b', 'ez_4c'] };
 const FIRE = Array.from({ length: 14 }, (_, i) => `ez_fr${i + 1}`);
 const ZONE_PX = 720;
 /** 20: Incinerate27_01..08 (509×309 … 352×543), pivot (x, y от низа) — кадр сам «смотрит» в свою сторону, спрайт не вращается */
@@ -25,6 +25,7 @@ const D = 'vfx/ezone/orig/';
 export const EZONE_LOAD: [string, string][] = [
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone[i], `${D}ElectricZone1${l}.webp`]),
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone3[i], `${D}ElectricZone3${l}.webp`]),
+  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone4[i], `${D}ElectricZone4${l}.webp`]),   // 57: ApplyID_ElectricZone = 4
   ...FIRE.map((k, i): [string, string] => [k, `${D}FireRing${i + 1}.webp`]),
   ...INC.map((k): [string, string] => [k, `${D}${k}.webp`]),
   ...RING.map((k): [string, string] => [k, `${D}${k}.webp`]),
@@ -211,7 +212,7 @@ class Ezone extends DataSpell {
   private zoneFrame(c: Coll) {
     const cul = this.cul;
     const tint = this.hasProp(426) ? 0x00ffc7 : this.hasCombo(57) ? 0xadf7ff : 0xffffff;
-    this.placeZone(c, this.box * cul, (this.hasCombo(37) ? T.zone3 : T.zone)[this.aniF], ZONE_PX, cul, tint);
+    this.placeZone(c, this.box * cul, (this.hasCombo(37) ? T.zone3 : this.hasCombo(57) ? T.zone4 : T.zone)[this.aniF], ZONE_PX, cul, tint);
   }
 
   // ———— Play_ElectricZone_Com04_Active (57 Разрушитель): N·(2·3 кадра по 0.075 + 0.03) работы, затем 0.4 + 5 с ————
