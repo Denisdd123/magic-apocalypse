@@ -184,7 +184,7 @@ export class Player {
 
   hurt(amount: number) {
     // общей неуязвимости после удара в оригинале нет (C_Battle_AllyUnit.Unit_Damage): откат 0.15 с — у каждого моба свой
-    if (this.dead || this.ghost || this.invulnT > 0) return;
+    if (W.test || this.dead || this.ghost || this.invulnT > 0) return;
     if (this.onBeforeHurt && this.onBeforeHurt()) return;
     if (Math.random() < W.stats.evasion) return;
     let d = amount * (1 - W.stats.dmgTaken);
@@ -206,7 +206,7 @@ export class Player {
    * лечение LevelHpNum % (эффект 60), экран левел-апа. Один вызов — не больше одного экрана; уровень растёт при выборе карточки.
    */
   manaGain(v: number) {
-    if (this.dead || (this.level >= this.levelMax && this.levelAdd >= this.levelAddMax)) return;
+    if (W.test || this.dead || (this.level >= this.levelMax && this.levelAdd >= this.levelAddMax)) return;
     this.xp += v;
     if (this.xp >= this.xpNeed && this.pendingLevels === 0) {
       this.xp -= this.xpNeed;

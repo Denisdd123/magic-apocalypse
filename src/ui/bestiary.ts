@@ -26,7 +26,7 @@ const GRADE = ['', 'обычный', 'необычный', 'редкий', 'эп
 const GRADE_C = ['#aaa', '#cfcfcf', '#8fe08a', '#8cc4ff', '#c98cff', '#ffcf5a'];
 
 /** Русские имена юнитов (UnitStat.nameKr → перевод) */
-const MOB_RU: Record<number, string> = {
+export const MOB_RU: Record<number, string> = {
   1: 'Рой (малый)', 6: 'Рой (средний)', 7: 'Миньон', 8: 'Жалящий', 11: 'Рой (большой)', 12: 'Дрон', 13: 'Перехватчик', 14: 'Каратель',
   16: 'Улей', 17: 'Пыль', 18: 'Неистовый', 19: 'Горизонт', 21: 'Мина', 22: 'Вой', 23: 'Фантом', 24: 'Трупер', 26: 'Атлас', 27: 'Оверлорд',
   28: 'Голиаф', 29: 'Страж', 31: 'Скарабей', 32: 'Порча', 33: 'Серафим', 34: 'Окулус', 35: 'Человек', 36: 'Фея', 37: 'Дух', 38: 'Демон',
@@ -113,14 +113,19 @@ const CSS = `
 .bst-det textarea{width:100%;box-sizing:border-box;min-height:110px;background:#0f0d0f;color:#ebe7df;border:1px solid #3a3438;border-radius:8px;padding:8px;font:inherit;font-size:16px}
 .bst-nav{display:flex;justify-content:space-between;margin-top:12px}
 .bst-rep textarea{min-height:55vh;font-size:13px}
+.bst-det .tst-go{display:block;width:100%;white-space:normal;margin:12px 0 0;background:#3a2a14;border-color:#d8b46a;color:#f3efe7;font-size:15px;padding:10px}
 `;
 
-/** Открыть бестиарий поверх всего (меню или пауза) */
-export function showBestiary(onClose?: () => void) {
+/** Режим проверки «30 с» (П2): GameScene ставит запуск очереди ключей с позиции i */
+let testHook: ((keys: string[], i: number) => void) | null = null;
+export function setTestHook(f: (keys: string[], i: number) => void) { testHook = f; }
+
+/** Открыть бестиарий поверх всего (меню или пауза). only — сразу карточка этого пункта (пометка во время проверки). */
+export function showBestiary(onClose?: () => void, only?: string) {
   if (!document.getElementById('bst-css')) { const st = document.createElement('style'); st.id = 'bst-css'; st.textContent = CSS; document.head.appendChild(st); }
   const all = entries();
   let marks = load();
-  let tab: TabId = 'combo';
+  let tab: TabId = only ? only.split(':')[0] as TabId : 'combo';
   let onlyMarked = false, query = '';
   const m = document.createElement('div');
   m.className = 'bst';
@@ -155,6 +160,7 @@ export function showBestiary(onClose?: () => void) {
       ${e.img ? pic(e, 'pic' + (e.big ? '' : ' small')) : ''}
       <div class="bst-mut" style="text-align:center">${e.sub}</div>
       ${e.body}
+      ${!only && testHook ? '<button class="tst-go">▶ Проверить в игре — по 30 с, с этого и дальше</button>' : ''}
       <div class="bst-flags">${FLAGS.map(([f, t]) => `<button data-f="${f}" class="${mk.f.includes(f) ? 'on' : ''}">${t}</button>`).join('')}</div>
       <textarea placeholder="Что не так? Например: цвет должен быть синим, шары должны кружить вокруг мага…">${esc(mk.note)}</textarea>
       <div class="bst-nav"><button class="prev" ${i > 0 ? '' : 'disabled'}>‹ Пред.</button><button class="next" ${i >= 0 && i < vis.length - 1 ? '' : 'disabled'}>След. ›</button></div>`;
@@ -175,7 +181,12 @@ export function showBestiary(onClose?: () => void) {
     const go = (j: number) => { commit(); d.remove(); detail(vis[j].key); };
     d.querySelector('.prev')!.addEventListener('click', () => go(i - 1));
     d.querySelector('.next')!.addEventListener('click', () => go(i + 1));
-    d.querySelector('.back')!.addEventListener('click', () => { commit(); d.remove(); render(); });
+    d.querySelector('.back')!.addEventListener('click', () => { commit(); d.remove(); if (only) { m.remove(); onClose?.(); } else render(); });
+    d.querySelector('.tst-go')?.addEventListener('click', () => {
+      commit(); d.remove(); m.remove();
+      const q = vis.length ? vis : [e];
+      testHook!(q.map((x) => x.key), Math.max(0, q.findIndex((x) => x.key === e.key)));
+    });
     document.body.appendChild(d);
   };
 
@@ -214,5 +225,5 @@ export function showBestiary(onClose?: () => void) {
     document.body.appendChild(d);
   };
 
-  render();
+  if (only) detail(only); else render();
 }

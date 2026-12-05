@@ -1,0 +1,109 @@
+// Режим проверки «30 с на заклинание» (Отзыв №5, П2). Запускается из бестиария: игра с нуля, маг бессмертен,
+// уровней нет; дано ровно одно: заклинание на макс. уровне, слияние (обе стороны со своими свойствами), артефакт,
+// синергия (все её артефакты) или враг (кучкой вокруг мага). Через 30 с — следующий пункт той же вкладки.
+import { W } from './World';
+import { ABILITY } from '../data/orig';
+import { COMBOS, SPELL_BY_ID } from '../data/spells_data';
+import { SYN_DATA } from '../data/artifacts_data';
+import { ARTIFACTS } from './Artifacts';
+import { applyClass } from './Classes';
+import { typeOf } from './Enemies';
+import { ORIG_U } from '../config';
+import { MOB_RU } from '../ui/bestiary';
+
+export const TEST_SEC = 30;
+
+/** Нужен ли классу маг с его стартовыми заклинаниями (для артефактов/синергий/врагов) */
+export const testNeedsClass = (key: string) => !key.startsWith('spell:') && !key.startsWith('combo:');
+
+/** Заклинание (или пассивка 30–39) до макс. уровня; prop — свойство, занимающее один из уровней */
+function give(oid: number, prop = 0) {
+  const a = ABILITY[oid];
+  if (!a) return;
+  const n = Math.max(1, a.maxLevel - (prop ? 1 : 0));
+  W.book.learnClass([[oid, n]]);
+  if (!prop) return;
+  const sp = W.book.spells.get(SPELL_BY_ID[oid]?.key ?? '');
+  W.book.learn.push(prop);
+  if (sp) { sp.attrs.add(String(prop)); sp.level = W.book.magicLevel(oid); sp.onChange(); }
+}
+
+/** Выдать пункт проверки (после startRun). Возвращает подпись для полоски. */
+export function applyTest(key: string): string {
+  const [kind, s] = key.split(':'), id = Number(s);
+  if (kind === 'spell') {
+    give(id);
+    return `Заклинание №${id}: ${SPELL_BY_ID[id]?.name ?? '?'}`;
+  }
+  if (kind === 'combo') {
+    const c = COMBOS.find((x) => x.id === id)!;
+    if (c.base.spell) give(c.base.spell, c.base.prop);
+    if (c.donor.spell) give(c.donor.spell, c.donor.prop);
+    W.book.learnMerge(c);
+    return `Комбинация №${id}: ${c.name}`;
+  }
+  if (kind === 'art') {
+    const a = ARTIFACTS.find((x) => x.num === id);
+    if (a) W.artifacts.add(a.id);
+    return `Артефакт №${id}: ${a?.name ?? '?'}`;
+  }
+  if (kind === 'syn') {
+    const sy = SYN_DATA.find((x) => x.num === id)!;
+    for (const n of sy.parts) { const a = ARTIFACTS.find((x) => x.num === n); if (a) W.artifacts.add(a.id); }
+    return `Синергия №${id}: ${sy.name}`;
+  }
+  return `Враг №${id}: ${MOB_RU[id] ?? '?'}`;
+}
+
+/** Враг на проверке: кучка вокруг мага раз в 6 с (боссы — по одному) */
+let mobT = 0;
+export function testTick(key: string, dt: number) {
+  if (!key.startsWith('mob:')) return;
+  if ((mobT -= dt) > 0) return;
+  const id = Number(key.slice(4));
+  mobT = id >= 41 ? 15 : 6;
+  if (id >= 41) { W.zone.spawnBosses(id, 1); return; }
+  const P = W.player, t = typeOf(id);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + Math.random() * 0.5, r = (4 + Math.random() * 2) * ORIG_U;
+    W.enemies.spawn(t, P.x + Math.cos(a) * r, P.y + Math.sin(a) * r);
+  }
+}
+export function testReset() { mobT = 0; }
+
+/** Сначала стартовый класс (если нужен), потом пункт */
+export function startTestItem(key: string) {
+  testReset();
+  if (testNeedsClass(key)) applyClass(1);
+  return applyTest(key);
+}
+
+// ---------------- полоска сверху ----------------
+const CSS = `
+.tst{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-top) + 64px);z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;
+  background:rgba(7,6,7,.86);border:1px solid #d8b46a;border-radius:10px;padding:6px 8px;color:#ebe7df;font-family:var(--font);font-size:13px;width:max-content;max-width:calc(100vw - 16px)}
+.tst .nm{flex:1 1 100%;text-align:center;font-size:14px;color:#f3efe7}
+.tst .bst-mut{color:#8c867d}
+.tst .sec{color:#d8b46a;font-variant-numeric:tabular-nums;min-width:28px;text-align:right}
+.tst button{width:auto;min-width:0;flex:none;white-space:nowrap;font-family:var(--font);background:#141214;color:#ebe7df;border:1px solid #3a3438;border-radius:6px;padding:5px 8px;font-size:13px}
+`;
+
+export interface TestBar { set(sec: number): void; destroy(): void }
+
+export function testBar(name: string, pos: string, h: { again(): void; next(): void; note(): void; exit(): void }): TestBar {
+  if (!document.getElementById('tst-css')) { const st = document.createElement('style'); st.id = 'tst-css'; st.textContent = CSS; document.head.appendChild(st); }
+  const d = document.createElement('div');
+  d.className = 'tst';
+  d.innerHTML = `<span class="nm"></span><span class="bst-mut">${pos}</span><span class="sec"></span>
+    <button class="ag" title="Ещё раз">↺</button><button class="nt" title="Пометка">✎</button><button class="nx">Дальше ›</button><button class="ex">✕</button>`;
+  d.querySelector('.nm')!.textContent = name;
+  const stop = (f: () => void) => (ev: Event) => { ev.stopPropagation(); f(); };
+  d.querySelector('.ag')!.addEventListener('click', stop(h.again));
+  d.querySelector('.nt')!.addEventListener('click', stop(h.note));
+  d.querySelector('.nx')!.addEventListener('click', stop(h.next));
+  d.querySelector('.ex')!.addEventListener('click', stop(h.exit));
+  for (const ev of ['pointerdown', 'touchstart', 'mousedown']) d.addEventListener(ev, (e) => e.stopPropagation());
+  document.body.appendChild(d);
+  const sec = d.querySelector('.sec')!;
+  return { set: (s) => { sec.textContent = Math.max(0, Math.ceil(s)) + ' с'; }, destroy: () => d.remove() };
+}

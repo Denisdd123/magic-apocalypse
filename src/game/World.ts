@@ -30,6 +30,8 @@ export interface World {
   kills: number;
   mana: number;      // кошелёк маны (собранные кристаллы минус покупки у торговца)
   dmgBy: Map<string, number>; // урон по заклинаниям (история боя)
+  /** режим проверки «30 с» (бестиарий): ключ пункта, напр. «combo:12»; маг бессмертен, уровней нет */
+  test?: string | null;
 }
 
 export const W = {} as World;

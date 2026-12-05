@@ -49,6 +49,8 @@ import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves } from './Waves';
 import type { ChestType } from './ArtifactDeck';
 import { ORIG_U } from '../config';
+import { startTestItem, testBar, testTick, TEST_SEC, type TestBar } from './TestMode';
+import { setTestHook, showBestiary } from '../ui/bestiary';
 
 export class GameScene extends Phaser.Scene {
   private land!: Ground;
@@ -67,6 +69,11 @@ export class GameScene extends Phaser.Scene {
   // пол по оригиналу не перекрашивается в зоне 1 (stageTint убран: красный пол — только зона 2)
   /** зум камеры без зачистки (fitCamera) */
   private baseZoom = 1;
+  /** Режим проверки «30 с» (бестиарий): очередь ключей, текущий, остаток времени, полоска */
+  private testQ: string[] = [];
+  private testI = 0;
+  private testT = 0;
+  private tbar: TestBar | null = null;
 
   constructor() { super('game'); }
 
@@ -138,6 +145,7 @@ export class GameScene extends Phaser.Scene {
     this.fitCamera();
     this.menu();
     this.loadRest();
+    setTestHook((keys, i) => { this.testQ = keys; this.testI = i; this.runTest(); });
   }
 
   /**
@@ -154,8 +162,9 @@ export class GameScene extends Phaser.Scene {
     cam.setZoom(zoom / (1 + (W.waves?.camZoom ?? 0) / 100));
   }
 
-  private startRun() {
+  private startRun(test: string | null = null) {
     this.cleanupRun();
+    W.test = test;
     W.scene = this;
     W.time = 0; W.kills = 0; W.mana = 0; W.dmgBy = new Map();
     this.freeRevive = true;
@@ -169,7 +178,7 @@ export class GameScene extends Phaser.Scene {
     W.artifacts = new ArtifactSet();
     W.book = new SpellBook();
     W.pickups = new Pickups(this);
-    applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
+    if (!test) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
     // круг зачистки Obj_EnemyClearGround_Destroy: Box 7.2×12.8 ед. × масштаб шага (spawn.md §2 «Конец зачистки»)
     W.waves.onClearCircle = (s) => {
@@ -200,11 +209,40 @@ export class GameScene extends Phaser.Scene {
     if (!this.running) return;
     this.running = false;
     W.book?.destroy();
+    W.test = null;
+    this.tbar?.destroy(); this.tbar = null;
     this.hud?.destroy(); this.hud = null;
     this.joy?.destroy(); this.joy = null;
     clearModals();
     this.cameras.main.stopFollow();
     this.children.list.slice().forEach((o) => { if (!this.land.owns(o)) o.destroy(); });
+  }
+
+  /** Пункт проверки: забег с нуля + выдать пункт + полоска «имя · N/M · сек» */
+  private runTest() {
+    const key = this.testQ[this.testI];
+    if (!key) { this.exitTest(); return; }
+    clearModals(); // меню/пауза под игрой не остаются
+    this.startRun(key);
+    const name = startTestItem(key);
+    this.testT = TEST_SEC;
+    this.tbar = testBar(name, `${this.testI + 1}/${this.testQ.length}`, {
+      again: () => this.runTest(),
+      next: () => { this.testI++; this.runTest(); },
+      note: () => {
+        if (this.inModal) return;
+        this.inModal = true; this.paused = true; this.joy?.release();
+        showBestiary(() => { this.inModal = false; this.paused = false; }, key);
+      },
+      exit: () => this.exitTest(),
+    });
+    this.tbar.set(this.testT);
+  }
+
+  private exitTest() {
+    this.testQ = [];
+    this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu();
+    showBestiary();
   }
 
   private openPause() {
@@ -335,6 +373,12 @@ export class GameScene extends Phaser.Scene {
     const mv = this.joy!.vector;
     W.player.move(mv.x, mv.y, dt);
     W.player.update(dt);
+    if (W.test) {
+      testTick(W.test, dt);
+      this.testT -= dt;
+      this.tbar?.set(this.testT);
+      if (this.testT <= 0) { this.testI++; this.runTest(); return; }
+    }
     W.enemies.updateSpawner(dt);
     W.enemies.update(dt);
     W.book.update(dt);
