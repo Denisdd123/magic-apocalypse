@@ -179,10 +179,16 @@ const TICK: Record<number, () => void> = {
   // CreateItem_Character(17, 1): плод в R(2.5, 3.5) ед. от мага (spawn.md §плод)
   73: () => { if (W.zone.bossFight) return; const p = around(2.5 * ORIG_U, 3.5 * ORIG_U); W.pickups.tree(p.x, p.y); },
   83: () => W.artifacts.pandora(),                                                          // Ящик Пандоры
-  85: () => {                                                                               // Часовой механизм
-    const P = W.player;
-    W.enemies.grid.query(P.x, P.y, 150, (e) => W.enemies.stun(e, 2));
-    W.fx.burst(P.x, P.y, 150, 0xffe08a, 0.5, 'ring');
+  // Часовой механизм = Spring оригинала: Play_Spring @0x1182478 раз в ApplySpringCooldown с → Play_SpringEffect @0x11825f0:
+  // Obj_SpringGround_Stun (BoxCollider 7.2×12.8 × масштаб 40 — весь экран и далеко за ним) 0.88 с, кто в нём — C_AllStun_Spring:
+  // Status_Stun(2 с); Obj_SpringGround_Back (UI_WhiteGround × 40, z 70 — под юнитами) белый, альфа 0.6 − 0.06·i, 11 шагов по 0.08 с
+  85: () => {
+    const P = W.player, U = ORIG_U;
+    W.enemies.grid.query(P.x, P.y, 300 * U, (e) => { if (Math.abs(e.x - P.x) <= 144 * U && Math.abs(e.y - P.y) <= 256 * U) W.enemies.stun(e, 2); });
+    const cam = W.scene.cameras.main;
+    const r = W.scene.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0xffffff, 0.6).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.ground + 0.5);
+    let i = 0;
+    const ev = W.scene.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++i > 10) { r.destroy(); ev.remove(); } else r.setAlpha(0.6 - 0.06 * i); } });
   },
   176: () => { W.pickups.activate(P_RUNES[(Math.random() * P_RUNES.length) | 0]); },          // Ковчег Завета
   // Копьё Лонгина: Play_LonginusActive @0x1076xxx — без «Гадхэнд» (синергия 20) 3 удара через 0.5 с, с ней — 1 удар;
