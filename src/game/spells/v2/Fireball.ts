@@ -271,7 +271,12 @@ class Fireball extends DataSpell {
    * В конце — ExplosionAttack 27, урон FirstAttack·3. FireballDamage ветки = (Pierce·3 + 4)·урон (StartInformation_B
    * @0x11da604) — ×4 уже пришло модом слияния (881), поэтому ×(3P + 4)/4.
    */
-  private pandemonium(ang: number) {
+  private pandemonium(_target: number) {
+    // Bullet_Create кейс 27 (C_Battle_AllyUnit.c:38362): цель не берётся — θ = Random(0, 2π), E = (Random(1,2)·cosθ,
+    // Random(1,2)·sinθ), AccuracyAim 0 → курс = atan2(E). Пуля из пула Созвездия (0xd0) — дочерняя Obj_UnitConstellationMid
+    // мага, localPosition 0: петли идут вокруг мага и переезжают вместе с ним (как у Созвездия).
+    const th = Math.random() * Math.PI * 2;
+    const ang = Math.atan2((1 + Math.random()) * Math.sin(th), (1 + Math.random()) * Math.cos(th));
     const P = W.player, S = this.size;
     const dmg = this.dmg * (this.pierce * 3 + 4) / 4;
     const ct = Math.round(100 + this.pctOf('duration') + W.stats.duration * 100);
@@ -283,14 +288,16 @@ class Fireball extends DataSpell {
       // кадры Bullet27_01..03 по 0.06 с (счётчик кадров шагает раз в 2 тика)
       tex: B27[0], frames: B27, frameDt: 0.06, scaleX: sx, scaleY: sy, normal: true, src: this.def.id,
       hl: 0.675 * sx * U, hw: 0.525 * sy * U, pierce: 999, dmg,
-      data: { acc: 0 },
+      data: { acc: 0, ox: 0, oy: 0 },
       step: (b) => {
-        while (b.data.acc + TICK <= b.t) {
-          b.data.acc += TICK;
+        const d = b.data;
+        while (d.acc + TICK <= b.t) {
+          d.acc += TICK;
           b.ang -= rot;   // Unity rotation.z += (против часовой) = на экране (y вниз) угол уменьшается
           const v = 0.022 * MSPEED * this.speedMul * U;
-          b.x += Math.cos(b.ang) * v; b.y += Math.sin(b.ang) * v;
+          d.ox += Math.cos(b.ang) * v; d.oy += Math.sin(b.ang) * v;
         }
+        b.x = W.player.x + d.ox; b.y = W.player.y + d.oy;
         // Г9: в оригинале курс — это поворот самого объекта (Translate по своей оси), картинка смотрит по ходу
         b.img.setRotation(b.ang);
       },
