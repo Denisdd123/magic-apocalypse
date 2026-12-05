@@ -173,12 +173,8 @@ function coins(base: number) { W.mana += Math.round(base * VISIT_MUL[Math.min(W.
 const TICK: Record<number, () => void> = {
   47: () => { const p = around(20, 40); W.orbs.drop(p.x, p.y, 'life', 0); },                 // Мясо
   50: () => { W.artifacts.desperadoT = 8; },                                                 // Десперадо
-  72: () => {                                                                               // Сфера тяжести
-    const P = W.player, R = W.artifacts.synNum(29) ? 260 : 150;
-    // спецэффект 10 (боссы 41–46, Атлас 26, Серафим 33) — замедление сферы не действует (Unit_Damage, источник 100182)
-    W.enemies.grid.query(P.x, P.y, R, (e) => { if (!e.type.stat.abilities.includes(10)) W.enemies.slow(e, 0.5, 3); });
-    W.fx.burst(P.x, P.y, R, 0x9b7bff, 0.5, 'ring');
-  },
+  // Сфера тяжести: Play_GravityOrb @0x1172cec — ждёт ApplyGravityOrbCooldown, затем 4 взрыва 68 на маге через 0.35 с
+  72: () => { for (let i = 0; i < 4; i++) W.artifacts.gravityQ.push(i * 0.35); },
   // Лист мирового древа: Play_Worldtree @0x108c7d8 — раз в ApplyWorldtreeCooldown, если OnlyBossON + ApplyObeliskON == 0,
   // CreateItem_Character(17, 1): плод в R(2.5, 3.5) ед. от мага (spawn.md §плод)
   73: () => { if (W.zone.bossFight) return; const p = around(2.5 * ORIG_U, 3.5 * ORIG_U); W.pickups.tree(p.x, p.y); },
@@ -206,6 +202,37 @@ function longinusStrike(k = 1) {
   const H = Array.from({ length: 7 }, (_, i) => `ThunderH${i}`), EX = Array.from({ length: 10 }, (_, i) => `Explosion106_${String(i + 1).padStart(2, '0')}`);
   W.fx.anim(x, y - 7.2 * U, H, 0.07, 0.07, 1.1 * PXs, 1.4 * PXs);
   W.fx.anim(x, y, EX, 0.065, 0.065, sc * PXs, sc * PXs, { hook: (img, _t, n) => { const k = (sc + 0.02 * n) * PXs; img.setScale(k, k); } });
+}
+
+/** Одна волна Сферы тяжести (взрыв 68, GravityOrb_Animation @0x12b1524): кольцо Explosion68 (362 px, 100 px/ед.),
+ *  BoxCollider 3×3 × ScaleVar; ScaleVar от 0.25 растёт каждые 0.03 с на 0.065 − 0.001·i (i = 0..35),
+ *  с «Гравитацией» (синергия 29) — на 0.085 − 0.00085·i (i = 0..40). Цвет (0.2, 1, 0.6) / (0.3, 1, 0.7), альфа 3.5 − 0.1·i / 4.5 − 0.1·i.
+ *  Враг в коллайдере — Play_GravityOrbSlow (стаки 3→0 по 0.3 с); спецэффект 10 (боссы, Атлас, Серафим) — не действует */
+function gravityWave() {
+  const P = W.player, U = ORIG_U, syn = W.artifacts.synNum(29), N = syn ? 41 : 36;
+  const hit = new Set<Enemy>(), x = P.x, y = P.y;
+  let sc = 0.25, i = 0, acc = 0;
+  const img = W.scene.add.image(x, y, 'Explosion68').setDepth(DEPTH.fx).setTint(syn ? 0x4dffb3 : 0x33ff99);
+  const step = () => {
+    const h = 1.5 * sc * U;
+    W.enemies.grid.query(x, y, h * 1.5, (e) => {
+      if (hit.has(e) || Math.abs(e.x - x) > h + e.r || Math.abs(e.y - y) > h + e.r || e.type.stat.abilities.includes(10)) return;
+      hit.add(e); e.gravT = 0.9;
+    });
+  };
+  const tick = (dt: number) => {
+    acc += dt;
+    while (acc >= 0.03 && i < N) {
+      acc -= 0.03;
+      sc += syn ? 0.085 - 0.00085 * i : 0.065 - 0.001 * i;
+      img.setScale(sc * U / 100).setAlpha(Math.min(1, (syn ? 4.5 : 3.5) - 0.1 * i));
+      step(); i++;
+    }
+    if (i >= N) { img.destroy(); return false; }
+    return true;
+  };
+  img.setScale(sc * U / 100); step();
+  W.artifacts.gravityWaves.push(tick);
 }
 
 /** Разовые эффекты при получении */
@@ -316,6 +343,9 @@ export class ArtifactSet {
   extraHp = 0;
   /** задержки ударов Копья Лонгина, с */
   longinusQ: number[] = [];
+  /** Сфера тяжести: задержки волн, с, и живые волны (tick → false, когда волна кончилась) */
+  gravityQ: number[] = [];
+  gravityWaves: ((dt: number) => boolean)[] = [];
   private ffCd = 0;          // Силовое поле
   private potionCd = 0;      // Зелье здоровья
   private potionLeft = 0;    // сколько ещё вылечить
@@ -656,6 +686,11 @@ export class ArtifactSet {
       for (let i = 0; i < this.longinusQ.length; i++) this.longinusQ[i] -= dt;
       while (this.longinusQ.length && this.longinusQ[0] <= 0) { this.longinusQ.shift(); longinusStrike(this.synNums.has(20) ? 3 : 1); }
     }
+    if (this.gravityQ.length) {
+      for (let i = 0; i < this.gravityQ.length; i++) this.gravityQ[i] -= dt;
+      while (this.gravityQ.length && this.gravityQ[0] <= 0) { this.gravityQ.shift(); gravityWave(); }
+    }
+    if (this.gravityWaves.length) this.gravityWaves = this.gravityWaves.filter((f) => f(dt));
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i];
       g.sp.update(dt);

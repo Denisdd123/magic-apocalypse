@@ -124,6 +124,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, p] of CYCLONE_LOAD) this.load.image(k, p);   // Вихрь (vfx/cyclone/orig)
     for (const [k, p] of TSUNAMI_LOAD) this.load.image(k, p);   // Цунами (vfx/tsunami/orig)
     for (const [k, p] of ARMAGEDDON_LOAD) this.load.image(k, p); // Армагеддон (vfx/armageddon/orig)
+    this.load.image('Explosion68', 'vfx/Explosion68.webp');      // Сфера тяжести (артефакт 72)
     for (const [k, p] of LOCATION_LOAD) this.load.image(k, p);
   }
 

@@ -102,6 +102,8 @@ export class Enemy {
   bornT = 0; bornFx = 0; bornDelay = 0; bornStep = 0; bornAge = 0;
   flashCrit = false;
   freezeT = 0; slowT = 0; slowK = 0;
+  /** Сфера тяжести (Play_GravityOrbSlow): SlowStackNum 3→2→1→0 по 0.3 с, скорость ×(1 − 0.25·стак); осталось с */
+  gravT = 0;
   /** Unit_MoveDistance (боссы 45/46): Move_MinDistance (ед.; 0 — обычный Unit_Move) */
   minD = 0;
   /** радиус расталкивания */
@@ -306,7 +308,7 @@ export class Enemies {
     e.r = Math.max(e.hx, e.hy);
     e.mass = boss ? 50 : elite ? 4 : 1;
     e.xp = st.mana;
-    e.kx = e.ky = 0; e.flashT = 0; e.freezeT = 0; e.slowT = 0; e.slowK = 0; e.atkT = 0;
+    e.kx = e.ky = 0; e.flashT = 0; e.freezeT = 0; e.slowT = 0; e.slowK = 0; e.gravT = 0; e.atkT = 0;
     e.stunT = 0;
     // вид: кадры по мерке оригинала × UColor (тинт умножением, как SpriteRenderer.color)
     ensureMobTextures(this.scene, type.uid);
@@ -508,11 +510,13 @@ export class Enemies {
       else if (e.stunT > 0) e.stunT -= dt;
       else {
         if (e.slowT > 0) e.slowT -= dt;
+        if (e.gravT > 0) e.gravT -= dt;
         e.stepT -= dt;
         if (e.stepT <= 0) {
           e.stepT += e.stepDelay;
           if (e.stepT < 0) e.stepT = 0;
           let sp = e.stepLen * (e.slowT > 0 ? 1 - e.slowK : 1);
+          if (e.gravT > 0) sp *= 1 - 0.25 * Math.ceil(e.gravT / 0.3 - 1e-6);
           // Unit_MoveDistance (0x10ca948): шаг × (0.2 + 0.8 × clamp((d − Min) / (9 − Min), 0, 1)), d — до мага в ед.
           // (3D, но z мага 10 и моба 10.1 — разница 0.1, не учитываем). Не останавливается: у мага ползёт на 20 %.
           if (e.minD > 0) sp *= MOVE_DIST.minMul + (1 - MOVE_DIST.minMul) * Math.min(1, Math.max(0, (d / U - e.minD) / (MOVE_DIST.slow - e.minD)));
