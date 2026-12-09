@@ -183,11 +183,15 @@ class Cyclone extends DataSpell {
         continue;
       }
       const n = this.hasCombo(14) ? 1 : this.num;
+      const kind: Kind = this.hasCombo(14) ? 'neutron' : this.hasProp(462) ? 'c' : 'a';
+      // Play_Tornado (C_Battle_AllyUnit.c:27973): счётчик Опахала только на первом вихре каста (i == 0), Power общий на весь каст
+      let pw: [number, number] | undefined;
       for (let i = 0; i < n; i++) {
         const t = list[i];
         if (!t || t.d > RANGE) break;
         const a = Math.atan2(t.e.y - P.y, t.e.x - P.x);
-        this.make(this.hasCombo(14) ? 'neutron' : this.hasProp(462) ? 'c' : 'a', a);
+        pw ??= this.power(kind);
+        this.make(kind, a, pw);
       }
       if (this.once) return;
       yield this.pSpeed * this.fifth();
@@ -237,7 +241,7 @@ class Cyclone extends DataSpell {
     }
   }
 
-  /** 141 Опахало (эффект 410): каждый (N+1)-й вихрь — урон ×2 (PowerVar01), размер ×PowerVar02 (множит размер S до формул; Bullet_Create asm).
+  /** 141 Опахало (эффект 410): каждый (N+1)-й каст (Play_Tornado, Com03) / вихрь (Play_Void: b, orbit — по одному) — урон ×2 (PowerVar01), размер ×PowerVar02 (множит размер S до формул; Bullet_Create asm).
    *  PowerVar02: Play_Tornado (a/c/neutron 80) 1.75; Play_Void (b, orbit 76) 1.5; Com03 (typhoon 88) 1.65 (0x636ae0);
    *  Com04 (super 95) 1.6; Com05 (hole 104) 1.75 (asm 0x1086c08) */
   private power(kind: Kind): [number, number] {
