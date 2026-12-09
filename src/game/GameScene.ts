@@ -162,7 +162,7 @@ export class GameScene extends Phaser.Scene {
     const maxW = VIEW_W * (8.2 / 6.69);
     if (w / zoom > maxW) zoom = w / maxW;
     this.baseZoom = zoom;
-    cam.setZoom(zoom / (1 + (W.waves?.camZoom ?? 0) / 100));
+    cam.setZoom(zoom / ((100 + (W.waves?.camZoom ?? 0) + (W.waves?.camSet ? (W.stats?.artFx[34] ?? 0) : 0)) / 100));
   }
 
   private startRun(test: string | null = null) {
@@ -360,7 +360,10 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, 1 / 20);
     if (!W.zone.timeFrozen) W.time += dt;
     W.waves.update(dt);
-    if (W.waves.camZoom > 0 || this.cameras.main.zoom !== this.baseZoom) this.cameras.main.setZoom(this.baseZoom / (1 + W.waves.camZoom / 100));
+    // orthographicSize = база × (100 + VisionRatio + BossWave_VisionRatio) × 0.01 — ставят только Play_BossWave_Enforce / Play_BossWaveEffect_End
+    // (C_Battle_Manager.c:7659, 8249): «Ясновидение» (эффект 34) отдаляет камеру с первой волны боссов
+    { const vis = W.waves.camSet ? (W.stats.artFx[34] ?? 0) : 0, z = this.baseZoom / Math.max(0.01, (100 + vis + W.waves.camZoom) / 100);
+      if (this.cameras.main.zoom !== z) this.cameras.main.setZoom(z); }
     W.zone.update(dt);
 
     // смерть: сначала анимация (мир не останавливается), потом воскрешение или экран результата

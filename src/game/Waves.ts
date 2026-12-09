@@ -68,6 +68,8 @@ export class Waves {
   enforce = 0;
   /** C_Battle_Manager +0x1f8: зум камеры зачистки, 0…15 % */
   camZoom = 0;
+  /** камеру уже пересчитывала волна боссов (только тогда в размер входит VisionRatio — эффект 34, «Ясновидение») */
+  camSet = false;
   private clearPhase: 'none' | 'fill' | 'circle' = 'none';
 
   // элитки по таймеру (Create_UnitEnemySpecial): SuperEnemyCreateNum / _Con / UPCreateNum — до 15:02 нули
@@ -129,6 +131,7 @@ export class Waves {
   update(dt: number) {
     // зум камеры: Play_BossWaveEffect +0.5 / 0.03 с до 15, Play_BossWaveEffect_End −0.75 / 0.03 с
     const target = this.clearOn && this.clearPhase === 'fill' ? 15 : 0;
+    if (target > 0) this.camSet = true;
     if (this.camZoom < target) this.camZoom = Math.min(target, this.camZoom + (0.5 / 0.03) * dt);
     else if (this.camZoom > target) this.camZoom = Math.max(target, this.camZoom - (0.75 / 0.03) * dt);
 
