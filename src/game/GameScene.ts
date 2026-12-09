@@ -45,7 +45,7 @@ import { ALL_SPELLS } from './spells/registry';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
 import { applyClass } from './Classes';
-import { ArtifactSet } from './Artifacts';
+import { ArtifactSet, LONGINUS_LOAD } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves } from './Waves';
 import type { ChestType } from './ArtifactDeck';
@@ -100,6 +100,7 @@ export class GameScene extends Phaser.Scene {
     // Магическая пуля: кадры оригинала (vfx/bolt/orig, мелкие сглажены ×4 — _s)
     for (const [k, p] of ENEMY_BULLET_LOAD) this.load.image(k, p);   // пули врагов (Ж9): Bullet2Hit_01..06
     for (const [k, p] of BOLT_LOAD) this.load.image(k, `vfx/bolt/orig/${p.split('/').pop()}`);
+    for (const [k, p] of LONGINUS_LOAD) this.load.image(k, p);
     for (const k of EX24) this.load.image(k, `vfx/class/${k}.webp`);   // Тёмный маг: взрыв 24 (DetonateDead)
     for (const [k, p] of MAGE_LOAD) this.load.image(k, p);    // Маг AUnit1 + тень (art/mage)
     for (const [k, p] of ORBS_LOAD) this.load.image(k, p);    // Сферы маны и сердце (art/orbs)

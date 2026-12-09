@@ -79,7 +79,8 @@ class Ezone extends DataSpell {
     const A = this.area;
     if (this.hasCombo(20)) return (0.4 * A + 0.2) * 1.35;
     if (this.hasCombo(36)) return 0.5 * A + 0.5;
-    if (this.hasCombo(37)) return 0.55 * A + 0.55;
+    // 37 (StartInformation_B @0x11dd6f0–0x11dd758): localScale = текущий localScale (= Cul = 0.4·A + 0.2) · 0.55 + 0.55, а не Area
+    if (this.hasCombo(37)) return (0.4 * A + 0.2) * 0.55 + 0.55;
     if (this.hasCombo(57)) return 0.7 * A + 0.3;
     if (this.hasProp(427)) return (0.4 * A + 0.2) * 1.33;
     return 0.4 * A + 0.2;
@@ -193,6 +194,7 @@ class Ezone extends DataSpell {
     const P = W.player, x = this.park ? this.park.x : P.x, y = this.park ? this.park.y : P.y;
     c.x = x; c.y = y; c.a = 0; c.hl = c.hw = side / 2 * U;
     c.img?.setTexture(tex).setPosition(x, y).setVisible(this.zoneOn).setTint(tint)
+      .setBlendMode(this.hasCombo(37) ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
       .setDisplaySize(texPx * PX * scale, texPx * PX * scale);
   }
 
@@ -211,7 +213,8 @@ class Ezone extends DataSpell {
 
   private zoneFrame(c: Coll) {
     const cul = this.cul;
-    const tint = this.hasProp(426) ? 0x00ffc7 : this.hasCombo(57) ? 0xadf7ff : 0xffffff;
+    // 37 (@0x11dd6e8): SpriteRenderer.color = (1,1,1,1) перекрывает бирюзовый тинт 426; материал EffectSprite (обычная альфа), не ADD
+    const tint = this.hasCombo(37) ? 0xffffff : this.hasProp(426) ? 0x00ffc7 : this.hasCombo(57) ? 0xadf7ff : 0xffffff;
     this.placeZone(c, this.box * cul, (this.hasCombo(37) ? T.zone3 : this.hasCombo(57) ? T.zone4 : T.zone)[this.aniF], ZONE_PX, cul, tint);
   }
 

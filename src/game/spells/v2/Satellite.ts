@@ -9,13 +9,13 @@ import { ensureOrigTextures, OT, OT_PX, PX, TICK, U } from './_orig';
 /** колонки 02 Спутника (эффект 306 +20) действуют уже при изучении — как у Духа (долг партии 2) */
 const LEARN_BONUS: Mod = { stat: 'dmg', op: 'pct', v: 20, text: 'Урон спутников +20%' };
 
-/** Кадры оригинала (UnitSpirit{ApplyID}Motion A→B→C, Play_Satellite_Motion): public/vfx/satellite/orig. 4 и 6 сглажены ×4 (smooth_small.py) → scale /4 */
+/** Кадры оригинала (UnitSpirit{ApplyID}Motion A→B→C, Play_Satellite_Motion): public/vfx/satellite/orig. 4, 6 и 18 (клинок 62, 128 px) сглажены ×4 (smooth_small.py) → scale /4; остальные — без потерь (проверено по PNG спрайтов) */
 const D = 'vfx/satellite/orig/';
 const SAT_FR = (n: number) => ['A', 'B', 'C'].map((l) => `sat_${n}${l}`);
 export const SATELLITE_LOAD: [string, string][] = [
-  ...([4, 6] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
-  ...([5, 7, 10, 11, 14, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.webp`])),
-  ['sat_ai18', `${D}Afterimage_Spirit18.webp`],
+  ...([4, 6, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
+  ...([5, 7, 10, 11, 14] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.webp`])),
+  ['sat_ai18', `${D}Afterimage_Spirit18_s.webp`],
 ];
 /** вид по ApplyID: кадры, шаг Satellite_AniDelay (с), во сколько раз текстура крупнее холста оригинала */
 interface Look { fr: string[]; dt: number; k: number }
@@ -24,15 +24,19 @@ const LOOK: Record<number, Look> = {
   5: { fr: SAT_FR(5), dt: 0.1, k: 1 },
   6: { fr: SAT_FR(6), dt: 0.1, k: 4 },
   7: { fr: SAT_FR(7), dt: 0.08, k: 1 },
-  18: { fr: SAT_FR(18), dt: 0.1, k: 1 },
+  18: { fr: SAT_FR(18), dt: 0.1, k: 4 },
   /** слияние 45 «Магнитное поле»: ApplyID 14, обычный Play_Satellite_Motion */
   14: { fr: SAT_FR(14), dt: 0.1, k: 1 },
-  /** слияние 32 «Гиперион»: Play_SatelliteA/B_Motion_Com01 — кадры B → C → A по 0.08 с; [0] — 10, [1] — 11 */
-  10: { fr: ['B', 'C', 'A'].map((l) => `sat_10${l}`), dt: 0.08, k: 1 },
-  11: { fr: ['B', 'C', 'A'].map((l) => `sat_11${l}`), dt: 0.08, k: 1 },
+  /** слияние 32 «Гиперион»: Play_SatelliteA/B_Motion_Com01 (@0x118ec00 / 0x118f134) — списки Z_Database +0x570 → +0x578 → +0x580 = A → B → C по 0.08 с (как в базовом Play_Satellite_Motion); [0] — индекс 10, [1] — 11 */
+  10: { fr: SAT_FR(10), dt: 0.08, k: 1 },
+  11: { fr: SAT_FR(11), dt: 0.08, k: 1 },
 };
 /** след Соул Блейд: Play AfterImg01 — каждые 0.045 с, если в пуле ≥ 6 свободных; FadeGhost01 — альфа → 0 за 0.12 с */
-const AI_DT = 0.045, AI_FADE = 0.12, AI_FREE = 6, AI_POOL = 12;
+const AI_DT = 0.045, AI_FADE = 0.12, AI_FREE = 6;
+/** пул List_AfterImg_Satellite_Empty: C_Battle_Manager создаёт 100 копий Obj_AfterImg_Satellite (@C_Battle_Manager.c:24935) */
+const AI_POOL = 100;
+/** Слияние 45: Transform_ObjSatelliteMid.localScale = 1.295 (@0x11d93c0, const 0x7362b0) — масштабирует и радиус, и спутники, и коллайдер; UnitBase_SatelliteSize = 15 вместо 92 (@0x11d929c) */
+const MID45 = 1.295;
 
 const DEG = Math.PI / 180;
 /** SatelliteRotationVar: градусов за тик */
@@ -112,10 +116,11 @@ class Satellite extends DataSpell {
     for (const m of this.mods()) if (m.stat === s && m.op === 'pct') { if (m.v >= 0) u += m.v; else d -= m.v; }
     return [u, d];
   }
-  /** UnitApply_SatelliteSize = round(92·(100 + U + MSizeU)%·clamp((100 − D)%))·0.01 */
+  /** UnitApply_SatelliteSize = round(B·(100 + U + MSizeU)%·clamp((100 − D)%))·0.01, B = UnitBase_SatelliteSize: 92, со слиянием 45 — 15 */
   private get size(): number {
     const [u, d] = this.upDown('size');
-    return Math.round(92 * (100 + u + W.stats.size * 100) * 0.01 * Math.max(0.01, (100 - d) * 0.01)) * 0.01;
+    const b = this.hasCombo(45) ? 15 : 92;
+    return Math.round(b * (100 + u + W.stats.size * 100) * 0.01 * Math.max(0.01, (100 - d) * 0.01)) * 0.01;
   }
   /** [пауза тика, k] : пауза = 0.03 / (100 + U)% × (100 + D)%; ниже 0.03 — ускорение уходит в градусы (не больше +0.02) */
   private get tick(): [number, number] {
@@ -241,18 +246,22 @@ class Satellite extends DataSpell {
       if (this.hasCombo(32)) {
         // Гиперион: 2 солнца, масштаб S·0.8 + 0.25, коллайдер 3.2; урон = Num·1.5·4.5·(100 + U + Size·20000/92)%·Attack
         const S2 = S * 0.8 + 0.25;
+        r0 = (0.35 * S + 2.6) * U;      // @0x11d8914: позиция = −(0.35·S + 2.55) − 0.05, S — масштаб до пересчёта
         scX = scY = S2;
         hl = hw = 1.6 * S2 * U;
         dmg = n * 1.5 * this.dmgOf(this.data.base.dmgPct ?? 450, size * 20000 / 92);
       }
     } else if (this.hasCombo(45)) {
-      scX = scY = 0.25;
-      hl = hw = 0.8 * 0.25 * U;
+      // @0x11d93b0–0x11d9420: Mid.localScale = 1.295; localScale спутников A = 0.25 + Size (Size пересчитан с базой 15)
+      scX = scY = (0.25 + size) * MID45;
+      r0 = r1 = R_BASE * MID45 * U;
+      hl = hw = 0.8 * scX * U;
       dmg *= 7;
     } else if (this.hasCombo(62)) {
       [r0, r1] = [R_BLADE[0] * U, R_BLADE[1] * U];
-      scY = size + 0.5;
-      hl = 0.175 * size * U; hw = 0.09 * scY * U;
+      // @0x11d8230: localScale = (Size + 0.8, Size + 0.5) — тот же размер, что у следа; коллайдер 0.35 × 0.18 × localScale
+      scX = size + 0.8; scY = size + 0.5;
+      hl = 0.175 * scX * U; hw = 0.09 * scY * U;
       dmg *= 6 * (1 + 0.04 * this.criRan);
     } else if (this.wisp) {
       [r0, r1] = [R_WISP[0] * U, R_WISP[1] * U];
@@ -290,7 +299,8 @@ class Satellite extends DataSpell {
       const ux = -Math.cos(th), uy = Math.sin(th); // направление от мага к спутнику на экране
       s.x = P.x + ux * R; s.y = P.y + uy * R;
       s.a = Math.atan2(uy, ux);
-      s.img.setTexture(s.frost ? this.frame(this.t, s) : frameKey).setPosition(s.x, s.y).setRotation(s.a).setScale(texScale * scX, texScale * scY);
+      // поворот спрайта = поворот центра (Unity, против часовой) = −θ на экране; s.a = π − θ (направление наружу) → +π
+      s.img.setTexture(s.frost ? this.frame(this.t, s) : frameKey).setPosition(s.x, s.y).setRotation(s.a + Math.PI).setScale(texScale * scX, texScale * scY);
       if (trail) this.addGhost(s, size);
       if (active) this.collide(s, hl, hw, s.frost ? dmg * 0.8 : dmg);
     }
@@ -299,11 +309,14 @@ class Satellite extends DataSpell {
   /** AfterImg01: след берётся из пула, только если свободных ≥ 6; позиция и поворот спутника, размер (Size + 0.8, Size + 0.5) */
   private addGhost(s: Sat, size: number) {
     if (!W.scene.textures.exists('sat_ai18')) return;
-    while (this.ghosts.length < AI_POOL) this.ghosts.push({ img: W.scene.add.image(0, 0, 'sat_ai18').setDepth(DEPTH.projectile - 1).setVisible(false), t: AI_FADE });
-    if (this.ghosts.filter((g) => g.t >= AI_FADE).length < AI_FREE) return;
-    const g = this.ghosts.find((x) => x.t >= AI_FADE)!;
+    // свободных в пуле (из 100) должно быть ≥ 6; картинки создаём по мере надобности
+    let act = 0;
+    for (const x of this.ghosts) if (x.t < AI_FADE) act++;
+    if (AI_POOL - act < AI_FREE) return;
+    let g = this.ghosts.find((x) => x.t >= AI_FADE);
+    if (!g) { g = { img: W.scene.add.image(0, 0, 'sat_ai18').setDepth(DEPTH.projectile - 1).setVisible(false), t: AI_FADE }; this.ghosts.push(g); }
     g.t = 0;
-    g.img.setVisible(true).setAlpha(1).setPosition(s.x, s.y).setRotation(s.a).setScale((size + 0.8) * PX, (size + 0.5) * PX);
+    g.img.setVisible(true).setAlpha(1).setPosition(s.x, s.y).setRotation(s.a + Math.PI).setScale((size + 0.8) * PX / 4, (size + 0.5) * PX / 4);
   }
 
   /** FadeGhost01: альфа до 0 линейно за 0.12 с, затем объект возвращается в пул */

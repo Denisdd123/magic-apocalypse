@@ -5,7 +5,7 @@ import { areaDamage } from './Projectiles';
 import { W } from './World';
 import type { RuneType } from './Pickups';
 import type { Enemy } from './Enemies';
-import { DEPTH, ORIG_U } from '../config';
+import { DEPTH, ORIG_U, unityWait } from '../config';
 import { ALL_SPELLS } from './spells/registry';
 import { ART_DATA, SYN_DATA, type ArtData, type SynData } from '../data/artifacts_data';
 import { SYNERGY } from '../data/orig/synergies';
@@ -194,20 +194,73 @@ const TICK: Record<number, () => void> = {
   // Копьё Лонгина: Play_LonginusActive @0x1076xxx — без «Гадхэнд» (синергия 20) 3 удара через 0.5 с, с ней — 1 удар;
   // Bullet_Create 106: точка = маг + (R(−4.5, 4.5), R(−6.5, 6.5)) ед.; урон UnitApply_LonginusDamage = (100 + 10·(Level + LevelAdd))% атаки
   // (StartInformation_B @0x11c6c18). Взрыв 106 = как у Астрапе (thunder.md §52): ×0.5, квадрат 2.5·s, затем 5.8·s с оглушением 0.2 с
-  // Гадхэнд: «как задумано» (решение Дениса 2026-12-03, BUGS_ORIG «Баг 5») — один удар ×3 урона
+  // Гадхэнд: один удар, но это ОТДЕЛЬНАЯ ветка ExplosionAttack (SpecialVar03 = 20): урон ×7.5 вместо ×0.5, точка маг ± 1 ед., другой вид — см. longinusStrike
   201: () => { W.artifacts.longinusQ.push(...(W.artifacts.synNum(20) ? [0] : [0, 0.5, 1])); },
 };
 
-/** Один удар Копья Лонгина (взрыв 106). Area = 1 (Bullet_Create передаёт 0 — масштаб 0.3·1 + 0.35; HOLES) */
-function longinusStrike(k = 1) {
-  const P = W.player, U = ORIG_U, PXs = U / 100;
-  const x = P.x + (Math.random() * 9 - 4.5) * U, y = P.y + (Math.random() * 13 - 6.5) * U;
-  const d = origDmg(100 + 10 * (P.level + P.levelAdd)) * 0.5 * k, sc = 0.3 + 0.35;
-  boxDamage(x, y, 0, 2.5 * sc / 2 * U, 2.5 * sc / 2 * U, d, 'Копьё Лонгина');
-  boxDamage(x, y, 0, 5.8 * sc / 2 * U, 5.8 * sc / 2 * U, d, 'Копьё Лонгина', undefined, 0.2);
-  const H = Array.from({ length: 7 }, (_, i) => `ThunderH${i}`), EX = Array.from({ length: 10 }, (_, i) => `Explosion106_${String(i + 1).padStart(2, '0')}`);
-  W.fx.anim(x, y - 7.2 * U, H, 0.07, 0.07, 1.1 * PXs, 1.4 * PXs);
-  W.fx.anim(x, y, EX, 0.065, 0.065, sc * PXs, sc * PXs, { hook: (img, _t, n) => { const k = (sc + 0.02 * n) * PXs; img.setScale(k, k); } });
+/** кадры Копья Лонгина (красные взрывы 106): [ключ, путь от public] — подключить в GameScene.preload */
+const LG_H = Array.from({ length: 7 }, (_, i) => `lg_H${i}`);
+const LG_E = Array.from({ length: 10 }, (_, i) => `lg_E${i + 1}`);
+export const LONGINUS_LOAD: [string, string][] = [
+  ...LG_H.map((k, i): [string, string] => [k, `vfx/longinus/ThunderH${i}.webp`]),
+  ...LG_E.map((k, i): [string, string] => [k, `vfx/longinus/Explosion106_${String(i + 1).padStart(2, '0')}.webp`]),
+  ['lg_W10', 'vfx/longinus/Explosion83_10.webp'],
+  ['lg_W11', 'vfx/longinus/Explosion83_11.webp'],
+];
+
+/** Один удар Копья Лонгина — ExplosionAttack 106 при SpecialVar02 = 12 (красная версия, @C_Battle_AllyExplosion.c:26503).
+ *  Без «Гадхэнд» (SV03 = 0): цвет (1, 0.25, 0.35), урон ×0.5, пауза кадра 0.04 с, ObjExplosionSprite scale 1.5 (+0.02 за кадр, 10 кадров Explosion106),
+ *  коллайдер 2.5 (вкл. 5 кадров), разряд ThunderH0..6 по 0.07 с с тем же цветом; Explosion106_AnimationA в 1-м кадре создаёт вторую
+ *  «волну» (SV01 = 1, оглушение 0.2 с): коллайдер 5.8, спрайт Explosion83_10 → _11, scale 0.8 + Expand (0.12, ×0.9 / ×0.88 / ×0.85), α 1.8 − 0.09·i, i = 0..20.
+ *  С «Гадхэнд» (SV03 = 20, Play_LonginusActive @0x1076658 кладёт 20.0 в стек): цвет (1, 0.2, 0.2), урон ×7.5 (×15·0.5), пауза 0.05 с, scale 1.6,
+ *  точка маг ± (1, 1) ед., волна Explosion106_12_AnimationC (scale 2.4, Expand 0.24, α 1.25 − 0.05·i, i = 0..25) и тёмно-красная подложка (0.1, 0, 0, 0.8 − 0.04·i) 20 тиков по 0.08 с.
+ *  Area = 1 (HOLES): в красной ветке масштаб задан константами, Area не используется */
+function longinusStrike(syn: boolean) {
+  const P = W.player, U = ORIG_U, PXs = U / 100, sc = W.scene;
+  const sp = syn ? 1 : 4.5, sq = syn ? 1 : 6.5;
+  const x = P.x + (Math.random() * 2 - 1) * sp * U, y = P.y + (Math.random() * 2 - 1) * sq * U;
+  const d = origDmg(100 + 10 * (P.level + P.levelAdd)) * (syn ? 7.5 : 0.5);
+  const col = syn ? 0xff3333 : 0xff4059;
+  const dly = unityWait(syn ? 0.05 : 0.04), s1 = syn ? 1.6 : 1.5;
+  // разряд: Sprite_Thunder (0, 7.2), scale (1.1, 1.4); цвет Explosion_Color, α 1; кадры 0.07 с
+  W.fx.anim(x, y - 7.2 * U, LG_H, 0.07, 0.07, 1.1 * PXs, 1.4 * PXs, { hook: (img) => { img.setTint(col); } });
+  // 1-я вспышка: 10 кадров Explosion106 по dly, scale s1 + 0.02·n
+  W.fx.anim(x, y, LG_E, dly, dly, s1 * PXs, s1 * PXs, { hook: (img, _t, n) => { const k = (s1 + 0.02 * n) * PXs; img.setScale(k, k).setTint(col); } });
+  // подложка Гадхэнда: UI_WhiteGround 720×1280 × 2 (14.4 × 25.6 ед.), мёртвый цвет (0.1, 0, 0)
+  if (syn) {
+    const gr = sc.add.rectangle(x, y, 14.4 * U, 25.6 * U, 0x1a0000).setDepth(DEPTH.ground + 0.5).setAlpha(0.8);
+    let t = 0, i = 0;
+    W.artifacts.longinusT.push((dt) => {
+      t += dt;
+      while (t >= unityWait(0.08) && i < 20) { t -= unityWait(0.08); i++; if (i < 20) gr.setAlpha(0.8 - 0.04 * i); }
+      if (i >= 20) { gr.destroy(); return false; }
+      return true;
+    });
+  }
+  // коллайдеры и волна — тиком
+  const hit1 = new Set<number>(), hit2 = new Set<number>();
+  const img = sc.add.image(x, y, 'lg_W10').setDepth(DEPTH.fx).setTint(col).setScale(0.8 * PXs);
+  const last = syn ? 25 : 20, colOff = syn ? 21 : 17;
+  const step = (i: number) => (syn ? (i < 12 ? [0.04, 0.9] : i < 21 ? [0.035, 0.9] : [0.03, 0.95]) : (i < 12 ? [0.04, 0.9] : i < 17 ? [0.035, 0.88] : [0.03, 0.85]));
+  let t = 0, i = 0, nextT = 0, sc2 = 0.8, e = syn ? 0.24 : 0.12, c2 = true;
+  W.artifacts.longinusT.push((dt) => {
+    t += dt;
+    // 1-й коллайдер 2.5 включён 5 кадров (до состояния 5), размер по текущему scale
+    if (t < 5 * dly) {
+      const f = 2.5 * (s1 + 0.02 * Math.min(9, Math.floor(t / dly))) / 2 * U;
+      boxDamage(x, y, 0, f, f, d, 'Копьё Лонгина', hit1);
+    }
+    while (i <= last && t >= nextT - 1e-9) {
+      if (i === colOff) c2 = false;
+      const [w, f] = step(i);
+      img.setTexture(i < 12 ? 'lg_W10' : 'lg_W11').setAlpha(Math.max(0, Math.min(1, (syn ? 1.25 - 0.05 * i : 1.8 - 0.09 * i))));
+      sc2 += e; e *= f; img.setScale(sc2 * PXs);
+      nextT += unityWait(w); i++;
+    }
+    if (c2 && i > 0) { const h = 5.8 * sc2 / 2 * U; boxDamage(x, y, 0, h, h, d, 'Копьё Лонгина', hit2, 0.2); }
+    if (i > last && t >= nextT - 1e-9) { img.destroy(); return false; }
+    return true;
+  });
 }
 
 /** Одна волна Сферы тяжести (взрыв 68, GravityOrb_Animation @0x12b1524): кольцо Explosion68 (362 px, 100 px/ед.),
@@ -360,6 +413,7 @@ export class ArtifactSet {
   extraHp = 0;
   /** задержки ударов Копья Лонгина, с */
   longinusQ: number[] = [];
+  longinusT: ((dt: number) => boolean)[] = [];
   /** Сфера тяжести: задержки волн, с, и живые волны (tick → false, когда волна кончилась) */
   gravityQ: number[] = [];
   gravityWaves: ((dt: number) => boolean)[] = [];
@@ -715,8 +769,9 @@ export class ArtifactSet {
     const P = W.player, s = W.stats;
     if (this.longinusQ.length) {
       for (let i = 0; i < this.longinusQ.length; i++) this.longinusQ[i] -= dt;
-      while (this.longinusQ.length && this.longinusQ[0] <= 0) { this.longinusQ.shift(); longinusStrike(this.synNums.has(20) ? 3 : 1); }
+      while (this.longinusQ.length && this.longinusQ[0] <= 0) { this.longinusQ.shift(); longinusStrike(this.synNums.has(20)); }
     }
+    if (this.longinusT.length) this.longinusT = this.longinusT.filter((f) => f(dt));
     if (this.gravityQ.length) {
       for (let i = 0; i < this.gravityQ.length; i++) this.gravityQ[i] -= dt;
       while (this.gravityQ.length && this.gravityQ[0] <= 0) { this.gravityQ.shift(); gravityWave(); }

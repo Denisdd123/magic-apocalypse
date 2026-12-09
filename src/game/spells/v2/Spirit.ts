@@ -49,9 +49,11 @@ const NOVA_COL: [number, number][] = [[0.4, 0.01], [0.4, 0.01], [0.5, 0.02], [0.
 /** кадры оригинала (холсты Unity). Духи 64 px сглажены ×4 (smooth_small.py, суффикс _s) → в игре масштаб /4 */
 const D = 'vfx/spirit/orig/';
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
-const UNIT_SET = { base: 1, missile: 2, familiar: 3, blade: 8 } as const;
+const UNIT_SET = { base: 1, missile: 2, familiar: 3, blade: 8, spear: 13 } as const;
 const unitFrames = (n: number) => ['A', 'B', 'C', 'D'].map((l) => `sp_u${n}${l}`);
-const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8) };
+const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8), 13: unitFrames(13) };
+/** Магическое копьё 43 (StartInformation_B @0x11de080): спрайты духа — индекс 13 (UnitSpirit13Motion A–D, холсты 64/88 px, без сглаживания), Obj_UnitSpiritMid.localScale = 1.28 (0x6360f4) — и размер духов, и их отступ от мага */
+const SPEAR_SCALE = 1.28;
 const SHOT = 'sp_inc5', SHOT_FAM = 'sp_inc10';
 const BLADE = seq('sp_inc18', 8);
 /** кадры копья Incinerate20_01..10 — те же файлы, что у луча Бластера */
@@ -67,6 +69,7 @@ const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 /** список загрузки для GameScene.preload: [ключ, путь] */
 export const SPIRIT_LOAD: [string, string][] = [
   ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
+  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u13${l}`, `${D}UnitSpirit13Motion${l}.webp`]),
   ['sp_inc5', `${D}Incinerate5_00.webp`],
   ['sp_inc10', `${D}Incinerate10_00.webp`],
   ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.webp`]),
@@ -111,7 +114,9 @@ class Spirit extends DataSpell {
     // StartInformation_B (@0x11c8260 / @0x11c8730): ⌊(база + Σ+N) × (100 + Σ%U)% × clamp((100 − Σ%D)%)⌋ — % от ВСЕГО числа, вниз
     return Math.max(1, Math.floor((n + W.stats.sc(this.def.id)) * Math.max(0, 1 + this.pctOf('count') / 100) + 1e-6));
   }
-  private get unitSet(): 1 | 2 | 3 | 8 { return this.familiar ? UNIT_SET.familiar : this.blade ? UNIT_SET.blade : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8; }
+  private get unitSet(): 1 | 2 | 3 | 8 | 13 { return this.familiar ? UNIT_SET.familiar : this.blade ? UNIT_SET.blade : this.spearMode ? UNIT_SET.spear : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8 | 13; }
+  /** слияние 43 (Копьё) действует вместе с Заколдованной ракетой 380 */
+  private get spearMode() { return this.missile && this.hasCombo(43); }
   private get familiar() { return this.hasProp(382); }
   private get missile() { return this.hasProp(380); }
   private get blade() { return this.hasProp(381); }
@@ -158,8 +163,10 @@ class Spirit extends DataSpell {
     // Unit_Spirit: scale 0.95 (спрайт 64 px, видимая часть ~22×28); Фамильяр — набор 3 (крупнее кадр D)
     this.units.forEach((u, i) => {
       const [x, y] = L[i];
-      u.ox = x * U; u.oy = -y * U;
-      u.img.setScale((PX * 0.95) / 4);   // текстура сглажена ×4; цвет спрайтов (1, 1, 1)
+      const k = this.spearMode ? SPEAR_SCALE : 1;   // Obj_UnitSpiritMid.localScale (1.28 у Копья): положения тоже растягиваются
+      u.ox = x * U * k; u.oy = -y * U * k;
+      // духи 64 px сглажены ×4 (масштаб /4); у Копья (набор 13) текстура родная — без сглаживания
+      u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
     });
     if (!this.co) this.co = new Co(this.attackLoop());
     if (this.familiar && (!this.famCo || this.famNova !== this.hasCombo(53))) {
@@ -382,10 +389,10 @@ class Spirit extends DataSpell {
         let f = SPEAR_END.findIndex((e) => b.t < e);
         if (f < 0) f = 9;
         let shift = 0;
-        for (let k = 1; k <= f; k++) shift += k === 2 ? 0.15432 : 0.132;
+        for (let k = 1; k <= Math.min(f, 7); k++) shift += k === 2 ? 0.15432 : 0.132;   // сдвиг делают только кадры 2–8 (состояния 1–7)
         b.x = x0 + cs * shift * U; b.y = y0 + sn * shift * U;
         if (f < 7) { b.hl = (SPEAR_L[f] / 2) * sx * U; b.cx = SPEAR_C[f] * sx * U; } else b.hl = 0;
-        b.img.setTexture(SPEAR[f]).setTint(SPEAR_TINT[f]).setAlpha(f >= 7 ? 1 - (f - 6) * 0.25 : 1);
+        b.img.setTexture(SPEAR[f]).setTint(SPEAR_TINT[f]);   // прозрачность в SpiritBullet99_Animation не меняется (кадры 8–10 уже бледные)
       },
     });
   }

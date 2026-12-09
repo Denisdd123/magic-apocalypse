@@ -3,7 +3,7 @@ import { DEPTH } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { aimAngle, boxDamage, Co, ensureOrigTextures, OrigBullets, OT, origTargets, PX, smoke, TICK, U, type OBullet } from './_orig';
+import { aimAngle, boxDamage, Co, ensureOrigTextures, OrigBullets, OT, origTargets, PX, TICK, U, type OBullet } from './_orig';
 import { EBOLT } from './Ebolt';
 import { ESHOCK } from './Eshock';
 import { FIREBALL } from './Fireball';
@@ -33,12 +33,14 @@ const O = 'vfx/bolt/orig/';
 const seq = (pre: string, n: number, suf = '') => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}${suf}`);
 const B1 = 'Bullet1_01_s', SM1 = seq('BulletSmoke1', 3, '_s'), HIT1 = seq('Bullet1Hit', 6);
 const ARROW = seq('Incinerate3', 3), SM3 = ['BulletSmoke3_04'];
+/** Бластер (кейс 108, MagicBulletB_Animation): SpriteList_Incinerate01..04[3] (@0x2c8…0x2e0) = Incinerate3_01.._04 — у Стрелы 362 списки 00..03 */
+const BARROW = seq('Incinerate3', 4);
 const B8 = 'Bullet8_01', SM8 = seq('BulletSmoke8', 3), EX8 = seq('Explosion8', 8);
 const B10 = 'Bullet10_01', SM10 = seq('BulletSmoke10', 3), HIT10 = seq('Bullet10Hit', 6);
 const EX98 = seq('Explosion98', 11), BEAM = seq('Incinerate20', 10);
 /** список загрузки (GameScene.preload): [ключ, путь] */
 export const BOLT_LOAD: [string, string][] = [
-  ...[B1, ...SM1, ...ARROW, ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.webp`]),
+  ...[B1, ...SM1, ...ARROW, ...BARROW.slice(3), ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.webp`]),
 ];
 
 type Pt = { x: number; y: number };
@@ -229,7 +231,7 @@ class Bolt extends DataSpell {
       case 3: this.arrow(o, ang, S, v, dmg, 2 * S + 0.35, 1.5 * S + 0.35, S * 0.95 + 0.45, COL_ARROW); break;
       case 108:
         if (spec) this.blasterBeam(o, ang, S, dmg * 7);
-        else this.arrow(o, ang, S, v * 1.15, dmg, 2.1, 0.45 * S + 1.5, 1.5, COL_BLASTER);
+        else this.arrow(o, ang, S, v * 1.15, dmg, 2.1, 0.45 * S + 1.5, 1.5, COL_BLASTER, true);
         break;
       case 8: // Петарда: светло-жёлтая, 66 тиков, при касании — взрыв 8 (урон только взрывом)
         this.bullets.fire({
@@ -281,18 +283,23 @@ class Bolt extends DataSpell {
    * Кейс 3 «Магическая стрела» (и обычная пуля Бластера): старт впереди мага, 4 тика растёт на месте
    * (MagicBulletB_Animation: коллайдер 0.2 → 0.65 → 1.2 × 0.3 ед. × localScale), затем 66 тиков полёта; пробой 999.
    */
-  private arrow(o: Pt, ang: number, _S: number, v: number, dmg: number, sx: number, sy: number, fwd: number, tint: number) {
+  private arrow(o: Pt, ang: number, _S: number, v: number, dmg: number, sx: number, sy: number, fwd: number, tint: number, blaster = false) {
     const cs = Math.cos(ang), sn = Math.sin(ang), grow = 4 * TICK;
+    const fr = blaster ? BARROW : ARROW;
     this.bullets.fire({
-      x: o.x + cs * fwd * U, y: o.y + sn * fwd * U, ang, tex: ARROW[0], scaleX: sx, scaleY: sy, tint, sp: v, normal: true,
-      moveAt: grow, life: grow + 66 * TICK, dmg, pierce: 999, hw: 0.15 * sy * U, smokeDt: 0.06, smokeTint: tint, smokeFrames: SM3, smokeScale: PX, src: this.def.id,
-      alpha: (b) => (b.t < TICK ? 0 : 2.4 - (b.t - grow)),
+      x: o.x + cs * fwd * U, y: o.y + sn * fwd * U, ang, tex: blaster ? fr[0] : ARROW[0], scaleX: sx, scaleY: sy, tint, sp: v, normal: true,
+      moveAt: grow, life: grow + 66 * TICK, dmg, pierce: 999, hw: 0.15 * sy * U, src: this.def.id,
+      // Бластер (case 0x6c, C_Battle_AllyBullet.c:22345): Play_BulletSmoke не запускается (у кейса 3 тоже) — дымка нет
+      ...(blaster ? {} : { smokeDt: 0.06, smokeTint: tint, smokeFrames: SM3, smokeScale: PX }),
+      alpha: blaster ? (b) => (b.t < grow ? 1 : 2.4 - (b.t - grow)) : (b) => (b.t < TICK ? 0 : 2.4 - (b.t - grow)),
       step: (b) => {
         const f = Math.min(3, Math.floor(b.t / TICK)); // 0..3
-        b.img.setTexture(ARROW[Math.max(1, f) - 1]); // Incinerate3_00 (пустой) → _01, _02, _03; кадр 0 невидим (alpha 0)
+        // Стрела: Incinerate3_00 (пустой) → _01, _02, _03; кадр 0 невидим (alpha 0). Бластер: _01 → _02 → _03 → _04, сразу видны
+        b.img.setTexture(blaster ? fr[f] : ARROW[Math.max(1, f) - 1]);
         const len = [0.2, 0.65, 1.2, 1.2][f], c = [-0.45, -0.2, 0, 0][f];
         b.hl = (len / 2) * sx * U; b.cx = c * sx * U;
-        b.img.setScale(PX * sx * [0.1, 0.4, 0.75, 1][f], PX * sy);
+        // у Бластера масштаб (2.1, 0.45·Size + 1.5) задан сразу и не растёт (в MagicBulletB_Animation нет set_localScale)
+        b.img.setScale(PX * sx * (blaster ? 1 : [0.1, 0.4, 0.75, 1][f]), PX * sy);
       },
     });
   }
@@ -306,31 +313,56 @@ class Bolt extends DataSpell {
     W.fx.anim(x, y, EX8, 0.03, 0.04, 0.75 * area * PX, 0.75 * area * PX, { hook: (img) => { img.setRotation(r); } });
   }
 
-  /** Взрыв 98 (Фейерверк): квадрат 4 × 0.35·Area ед., урон 7 кадров по 0.039 с (r = 1: 0.05 с) */
+  /**
+   * Взрыв 98 (Фейерверк): Explosion98_Animation (C_Battle_AllyExplosion.c:17748) — 11 кадров по Delay (0.039 / SV01 = 1: 0.05),
+   * localScale = 0.35·Area + 0.25 (0x11af524: fmov 0.25, не просто 0.35·Area), случайный поворот. Цвет кадров: 1 — белый,
+   * 2…6 — цвет × 1.8 / 1.6 / 1.4 / 1.2 / 1.1 (Unity обрезает до 1), 7…11 — цвет как есть (кадры 8–11 НЕ сбрасываются в белый).
+   * Коллайдер (× localScale) только на кадрах 1–6: 2.0, 2.0, 2.2, 2.4, 2.6, 2.8; на кадре 7 выключается.
+   */
   private explosion98(x: number, y: number, dmg: number, area: number, tint: number, big: boolean) {
-    const fr = big ? 0.05 : 0.039, h = 2 * 0.35 * area * U;
+    const fr = big ? 0.05 : 0.039, scale = 0.35 * area + 0.25;
+    const COL = [2.0, 2.0, 2.2, 2.4, 2.6, 2.8];
     this.bullets.fire({
-      x, y, ang: Math.random() * Math.PI * 2, tex: OT.smoke, scaleX: 0, life: 7 * fr, dmg, pierce: 999, hl: h, hw: h, src: this.def.id,
+      x, y, ang: Math.random() * Math.PI * 2, tex: OT.smoke, scaleX: 0, life: 6 * fr, dmg, pierce: 999, hl: (COL[0] / 2) * scale * U, hw: (COL[0] / 2) * scale * U, src: this.def.id,
+      step: (b) => { const h = (COL[Math.min(5, Math.floor(b.t / fr))] / 2) * scale * U; b.hl = h; b.hw = h; },
     });
-    // Explosion98_01..11 по fr с, localScale 0.35·Area, случайный поворот; кадры 1–7 окрашены, 8–11 — как есть
-    const r = Math.random() * Math.PI * 2, sc = 0.35 * area * PX;
-    W.fx.anim(x, y, EX98, fr, fr, sc, sc, { hook: (img, _t, n) => { img.setRotation(r); if (n < 7) img.setTint(tint); else img.clearTint(); } });
+    const r = Math.random() * Math.PI * 2, sc = scale * PX;
+    const rgb = [(tint >> 16) & 255, (tint >> 8) & 255, tint & 255];
+    const MUL = [0, 1.8, 1.6, 1.4, 1.2, 1.1];
+    W.fx.anim(x, y, EX98, fr, fr, sc, sc, {
+      hook: (img, _t, n) => {
+        img.setRotation(r);
+        if (n === 0) img.clearTint();
+        else { const m = MUL[n] ?? 1; img.setTint(Phaser.Display.Color.GetColor(Math.min(255, rgb[0] * m) | 0, Math.min(255, rgb[1] * m) | 0, Math.min(255, rgb[2] * m) | 0)); }
+      },
+    });
   }
 
   /**
-   * Бластер, каждая 6-я пуля (кейс 108, Spec01 = 2): ×7, луч Incinerate20 впереди на 5.35 ед.,
-   * коллайдер растёт 1 → 2.2 → 4.5 → 6.1 → 5.5 → 4.5 → 3.0 (× 1.8), 10 кадров. Пауза кадра = BulletSpeed = 0.05 с (0x3d4ccccd),
-   * как у копья 99 (пауза = BulletSpeed). Кадры Incinerate20 рисуем с Денисом.
+   * Бластер, каждая 6-я пуля (кейс 108, Spec01 = 2): ×7, цвет (0.9, 0.92, 1), localScale (1.8, 0.45·Size + 4), луч Incinerate20 впереди на 5.35 ед.
+   * MagicBullet108_Animation (C_Battle_AllyBullet.c:12654): 10 кадров, пауза 0.05 с (BulletSpeed = 0x3d4ccccd), у кадра 3 — 0.03 с;
+   * кадры 2–8 сдвигают луч вперёд на 0.132 ед. (кадр 3 — 0.15432); коллайдер (длина / центр, × 1.8; высота 0.75 × масштаб):
+   * 1/−2.9, 2.2/−2.28, 4.5/−1.17, 6.1/0, 5.5/0.3, 4.5/0.8, 3.0/1.55; с кадра 8 — OFF. Цвет и прозрачность по кадрам не меняются, дымка нет.
    */
   private blasterBeam(o: Pt, ang: number, S: number, dmg: number) {
-    const sx = 1.8, sy = 0.45 * S + 4.0, fr = 0.05, fwd = 5.35 * U;
-    const lens = [1, 2.2, 4.5, 6.1, 5.5, 4.5, 3.0];
+    const sx = 1.8, sy = 0.45 * S + 4.0, fwd = 5.35 * U;
+    const lens = [1, 2.2, 4.5, 6.1, 5.5, 4.5, 3.0], cens = [-2.9, -2.28, -1.17, 0, 0.3, 0.8, 1.55];
+    const W_ = [0.05, 0.05, 0.03, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05];
+    const ends = W_.map((_, i) => W_.slice(0, i + 1).reduce((a, c) => a + c, 0));
+    const cs = Math.cos(ang), sn = Math.sin(ang), x0 = o.x + cs * fwd, y0 = o.y + sn * fwd;
     this.bullets.fire({
-      x: o.x + Math.cos(ang) * fwd, y: o.y + Math.sin(ang) * fwd, ang, tex: BEAM[0], scaleX: sx, scaleY: sy, frames: BEAM, frameDt: fr, normal: true,
-      tint: 0xe6ebff, life: 10 * fr, dmg, pierce: 999, hl: 0.5 * sx * U, hw: 0.375 * sy * U, src: this.def.id,
-      step: (b) => { const f = Math.floor(b.t / fr); b.hl = f < 7 ? (lens[f] / 2) * sx * U : 0; },
+      x: x0, y: y0, ang, tex: BEAM[0], scaleX: sx, scaleY: sy, normal: true,
+      tint: 0xe6ebff, life: ends[9], dmg, pierce: 999, hl: 0.5 * sx * U, hw: 0.375 * sy * U, cx: cens[0] * sx * U, src: this.def.id,
+      step: (b) => {
+        let f = ends.findIndex((e) => b.t < e);
+        if (f < 0) f = 9;
+        let shift = 0;
+        for (let k = 1; k <= Math.min(f, 7); k++) shift += k === 2 ? 0.15432 : 0.132;
+        b.x = x0 + cs * shift * U; b.y = y0 + sn * shift * U;
+        if (f < 7) { b.hl = (lens[f] / 2) * sx * U; b.cx = cens[f] * sx * U; } else b.hl = 0;
+        b.img.setTexture(BEAM[f]);
+      },
     });
-    smoke(o.x, o.y, 0xe6ebff);
   }
 }
 
