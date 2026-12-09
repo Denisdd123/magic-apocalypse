@@ -7,7 +7,7 @@ import { SPELLS, COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data
 import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
 import { UNIT_STAT, ABILITY } from '../data/orig';
 import { MOB_METRIC, MOB_SPRITE, mobFile, ucolor } from '../game/mobLook';
-import { CHECK_QUEUE } from '../data/check_queue';
+import { CHECK_QUEUE, CHECK_ORIG } from '../data/check_queue';
 
 type Flag = 'ok' | 'look' | 'mech';
 interface Mark { f: Flag[]; note: string; t: number }
@@ -124,6 +124,11 @@ const CSS = `
 .bst-nav{display:flex;justify-content:space-between;margin-top:12px}
 .bst-chk{margin:10px 0;padding:8px 10px;border:1px solid #d8b46a;border-radius:8px;background:#1d160b}
 .bst-chk b{color:#d8b46a;font-weight:500}
+.bst-orig{margin:10px 0}.bst-orig h4{margin:0 0 6px;color:#d8b46a;font-weight:500;font-size:15px}
+.bst-orig .row{display:flex;flex-wrap:wrap;gap:8px}
+.bst-orig figure{margin:0;flex:1 1 150px;background:#3b3026;border-radius:8px;padding:6px;text-align:center}
+.bst-orig img{width:100%;height:170px;object-fit:contain;display:block}
+.bst-orig figcaption{font-size:12px;color:#cfc6b8;margin-top:4px}
 .bst-rep textarea{min-height:55vh;font-size:13px}
 .bst-prow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}
 .bst-prow .bst-mut{width:42px}
@@ -178,6 +183,7 @@ export function showBestiary(onClose?: () => void, only?: string) {
       ${e.img ? pic(e, 'pic' + (e.big ? '' : ' small')) : ''}
       <div class="bst-mut" style="text-align:center">${e.sub}</div>
       ${hint ? `<div class="bst-chk"><b>Проверь:</b> ${esc(hint)}</div>` : ''}
+      ${CHECK_ORIG[key] ? `<div class="bst-orig"><h4>Как в оригинале — кадры из файлов игры, скорость из её кода</h4><div class="row">${CHECK_ORIG[key].map((a, j) => `<figure><img data-o="${j}" src="${import.meta.env.BASE_URL}${a.fr[0]}" style="${a.tint ? 'filter:' + a.tint : ''}"><figcaption>${esc(a.t)}</figcaption></figure>`).join('')}</div></div>` : ''}
       ${e.body}
       ${!only && testHook ? '<button class="tst-go">▶ Проверить в игре — по 30 с, с этого и дальше</button>' : ''}
       <div class="bst-flags">${FLAGS.map(([f, t]) => `<button data-f="${f}" class="${mk.f.includes(f) ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -222,6 +228,16 @@ export function showBestiary(onClose?: () => void, only?: string) {
       testHook!(q.map((x) => x.key), Math.max(0, q.findIndex((x) => x.key === e.key)));
     });
     document.body.appendChild(d);
+    const oa = CHECK_ORIG[key];
+    if (oa) d.querySelectorAll<HTMLImageElement>('.bst-orig img').forEach((img) => {
+      const a = oa[Number(img.dataset.o)]; let f = 0;
+      for (const p of a.fr) new Image().src = import.meta.env.BASE_URL + p;
+      const tick = () => { if (!img.isConnected) return; f = (f + 1) % (a.fr.length + 4); // 4 пустых шага — пауза между повторами
+        img.style.visibility = f < a.fr.length ? 'visible' : 'hidden';
+        if (f < a.fr.length) img.src = import.meta.env.BASE_URL + a.fr[f];
+        setTimeout(tick, a.dt * 1000); };
+      setTimeout(tick, a.dt * 1000);
+    });
   };
 
   const report = () => {
