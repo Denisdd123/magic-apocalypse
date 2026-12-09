@@ -133,8 +133,10 @@ class Tsunami extends DataSpell {
         const a0 = rnd(0, 90);
         for (let x = 0; x < n; x++) this.glacium(bx, by, -(a0 + (360 / n) * x) * DEG);
       } else if (this.hasCombo(23)) {
-        const ang = this.joy();
-        for (let x = 0; x < n; x++) { for (const ly of FLOOD_Y) this.flood(bx, by, ang, ly); yield 0.2; }
+        // Play_Tsunami case 0x56 (C_Battle_AllyUnit.c:29415): на итерации 0 Tsunami_PosX/Y = ТЕКУЩАЯ позиция мага (после wait 0.5, не Base),
+        // курс = джойстик в этот миг; все итерации стартуют из этой точки, между итерациями Wait(0.2) (по 5 волн ID 86 за раз)
+        const ang = this.joy(), fx = P.x, fy = P.y;
+        for (let x = 0; x < n; x++) { for (const ly of FLOOD_Y) this.flood(fx, fy, ang, ly); yield 0.2; }
       } else if (this.hasCombo(48)) {
         // подложка: проявление 6 × 0.05 с (α 0.05·i, i = 0..5) до волн, затухание 11 × 0.05 с (0.25 − 0.025·i) после — C_Battle_AllyUnit.c:29129, 29953
         for (let i = 0; i < 6; i++) { this.setGround(0.05 * i); yield 0.05; }

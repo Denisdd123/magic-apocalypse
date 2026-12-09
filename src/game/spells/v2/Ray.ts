@@ -90,7 +90,8 @@ class Ray extends DataSpell {
       if (this.hasProp(517) || this.hasCombo(4)) {
         // Play_ArcaneRay_Electromagnetic: Random(1, Num+1) лучей в случайные стороны
         const k = 1 + Math.floor(Math.random() * n);
-        for (let i = 0; i < k; i++) { this.ray(this.hasCombo(4) ? 'c4' : 'em', Math.random() * Math.PI * 2); yield this.aSpeed; }
+        // MoveNext @0x11648f8: после последнего луча сразу Wait(PSpeed) (без лишнего ASpeed)
+        for (let i = 0; i < k; i++) { this.ray(this.hasCombo(4) ? 'c4' : 'em', Math.random() * Math.PI * 2); if (i < k - 1) yield this.aSpeed; }
         yield this.pSpeed * this.fifth();
         continue;
       }
@@ -133,6 +134,8 @@ class Ray extends DataSpell {
    * затем ×(Num + 1) у 16 и ×4·Num у 58. «×2» той же формулы — это мод свойства 516.
    */
   private rayDmg(mode: Mode): number {
+    // комбо 4 (StartInformation_B @0x11d9e68): урон ×= floor(ArcaneRayTime + 4) — «1 с длительности = +1»; карточный «×4» — это база при Time = 0
+    if (mode === 'c4') return this.dmg / 4 * Math.floor(this.durSec + 4 + 1e-6);
     if (mode !== 'c16' && mode !== 'c58') return this.dmg;
     const base = this.data.base.dmgPct ?? 100;
     const size = this.pctOf('size') + W.stats.size * 100;
@@ -172,7 +175,7 @@ class Ray extends DataSpell {
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: vlife,
       tex: R('Incinerate36_03'), scaleX: 1, scaleY: vsy, normal: true,
       hl, hw, cx: hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
-      data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0 },
+      data: { hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0 },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),
     });
@@ -233,11 +236,13 @@ class Ray extends DataSpell {
       const vis = b.t % 0.125 < 0.095;
       b.img.setVisible(vis); d.dot.setVisible(vis);
     }
-    if (mode === 'c4') { const cyc = Math.floor(b.t / 0.125); if (cyc !== d.cyc) { d.cyc = cyc; if (cyc % 4 === 0) b.hits.clear(); } }   // урон раз в 0.5 с — как у 517 (механика не менялась)
+    // c4: ArcaneRayE_Animation список попаданий не чистит (OnCollisionEnter) — каждый враг получает урон раз за луч; коллайдер включён 0.43 с каждого цикла 0.58 с
+    // (включается в начале цикла, i > 6 → выкл), циклы идут, пока ApplyTimeON (проверка в начале цикла: 0.58·k < Time)
+    if (mode === 'c4') { const cy = Math.floor(b.t / 0.58 + 1e-9); b.hl = (cy * 0.58 < d.life && b.t - cy * 0.58 < 0.43) ? d.hl0 : 0; }
     if (mode === 'c16') { const k = Math.floor(b.t / 0.25); if (k !== d.flick) { d.flick = k; b.hits.clear(); } }
     // затухание: коллайдер OFF, 4 шага alpha 1 − 0.2·i (у c4 / c38 хвост рисуют visE / visH по кадрам оригинала)
     if (b.t >= d.life) {
-      b.hl = 0;
+      if (mode !== 'c4') b.hl = 0;
       if (mode !== 'c4' && mode !== 'c38') {
         const i = Math.floor((b.t - d.life) / TICK) + 1;
         b.img.setAlpha(Math.max(0, 1 - 0.2 * i)); d.dot.setAlpha(Math.max(0, 1 - 0.2 * i));

@@ -43,8 +43,8 @@ interface Pool {
   sc: number; coll: number; expand: number; expT: number;
   dmg: number; dmgExpand: number;
   life: number; hits: Set<number>;
-  /** C56: курс, скорость (ед./тик) */
-  ang: number; v: number; acc: number;
+  /** C56: курс, скорость (ед./тик), время последнего тика, номер тика, номер цикла кадров (для сброса списка ударов) */
+  ang: number; v: number; acc: number; n: number; cyc: number;
   img: Phaser.GameObjects.Image;
 }
 
@@ -135,11 +135,14 @@ class Lava extends DataSpell {
         continue;
       }
       if (this.hasCombo(56)) {
-        // Com02: лужи катятся от мага, start Random(−50, 50)°, шаг 360/Num ± 5°
+        // Com02 (C_Battle_AllyUnit.c:14816, ветка без ультимейта): подложка растёт 11 × 0.03 с, и только потом
+        // Num лужей: start Random(−50, 50)°, шаг 360/Num, ± Random(−5, 5)°; держится Wait(3.0), гаснет 11 × 0.03 с, затем Wait(PSpeed)
         const start = rnd(-50, 50), step = 360 / n;
         this.glowT = 0;
+        yield 11 * 0.03;
         for (let k = 1; k <= n; k++) this.make('sun', W.player.x, W.player.y, -(start + k * step + rnd(-5, 5)) * Math.PI / 180);
-        yield (this.pSpeed + this.time) * this.fifth();
+        yield 3.0 + 11 * 0.03;
+        yield this.pSpeed * this.fifth();
         continue;
       }
       const P = W.player;
@@ -155,16 +158,19 @@ class Lava extends DataSpell {
   }
 
   private make(kind: Kind, x: number, y: number, ang: number) {
-    const S = this.size;
+    // Bullet_Create case 0x6e (C_Battle_AllyUnit.c:41825): у «солнца» Size × Random(0.9, 1.1) на каждую лужу
+    const S = this.size * (kind === 'sun' ? rnd(0.9, 1.1) : 1);
     const sulfur = (W.stats.artFx[593] ?? 0) > 0 ? SULFUR_EXPAND : 0;
     let sc = S * 0.5 + 0.35, coll = 2.5, expand = sulfur * 0.33, dmgExpand = 0, v = 0;
     if (kind === 'furnace') { sc = S * 0.35 + 0.025; coll = 5; expand = (sulfur + 0.08) * 0.33; dmgExpand = 0.25 * 0.33; }
     if (kind === 'sun') { sc = S * 0.15 + 0.35; coll = 3.65; v = 0.04; }
+    // AnimationG (C_Battle_AllyMeteorLand.c:471): первый толчок на 1.5 ед. по курсу, затем тот же тик 0 со скоростью 0.04
+    if (kind === 'sun') { x += Math.cos(ang) * (1.5 + v) * U; y += Math.sin(ang) * (1.5 + v) * U; }
     const img = (this.spare.pop() ?? W.scene.add.image(0, 0, TEX[kind][0])).setTexture(TEX[kind][0]).setVisible(true)
       .setDepth(DEPTH.zone).setPosition(x, y).setAlpha(0).setTint(0x000000).setRotation(kind === 'sun' ? ang : 0);
     const p: Pool = {
       kind, x, y, t: 0, sc, coll, expand, expT: -0.33, dmg: this.dmg, dmgExpand, life: this.time,
-      hits: new Set(), ang, v: kind === 'sun' ? v * 1.5 : 0, acc: 0, img,
+      hits: new Set(), ang, v, acc: 0, n: 0, cyc: -1, img,
     };
     this.pools.push(p);
   }
@@ -174,12 +180,12 @@ class Lava extends DataSpell {
     p.t += dt;
     const APPEAR = 11 * 0.06, end = APPEAR + p.life, FADE = 11 * 0.06;
     if (p.t >= end + FADE) return false;
-    // C56: качение v = 0.04 ед/тик, первый толчок ×1.5, −0.0005 за тик, мин 0.01
+    // C56 (AnimationG): тик 0.03 с — сдвиг на v; раз в 6 тиков (цикл кадров A/B/C) v = max(0.01, v − 0.0005) перед сдвигом
     if (p.kind === 'sun') {
       while (p.acc + TICK <= p.t) {
-        p.acc += TICK;
+        p.acc += TICK; p.n++;
+        if (p.n % 6 === 0) p.v = Math.max(0.01, p.v - 0.0005);
         p.x += Math.cos(p.ang) * p.v * U; p.y += Math.sin(p.ang) * p.v * U;
-        p.v = p.acc < 0.031 ? 0.04 : Math.max(0.01, p.v - 0.0005);
       }
     }
     // Expand: каждые 0.33 с
@@ -201,8 +207,17 @@ class Lava extends DataSpell {
     p.img.setTexture(TEX[p.kind][Math.min(2, vf)]).setPosition(p.x, p.y)
       .setScale(PX * p.sc).setAlpha(Math.max(0, Math.min(1, a))).setTint((k << 16) | (k << 8) | k);
     // урон: коллайдер ON в окне кадра A, пока AttackON; список очищается в начале цикла
-    if (ph < dt) p.hits.clear();
-    if (frame === 0 && p.t >= APPEAR && p.t < end) {
+    // «солнце» (AnimationG): коллайдер включается в начале цикла из 6 тиков (если AttackON) на 2 тика; список сбрасывается раз в 3 цикла (0.54 с)
+    let on: boolean;
+    if (p.kind === 'sun') {
+      const m = Math.floor(p.t / 0.18 + 1e-9), tc = m * 0.18;
+      if (m !== p.cyc) { p.cyc = m; if (m % 3 === 0) p.hits.clear(); }
+      on = p.t - tc < 0.06 && tc >= APPEAR - 1e-6 && tc < end;
+    } else {
+      if (ph < dt) p.hits.clear();
+      on = frame === 0 && p.t >= APPEAR && p.t < end;
+    }
+    if (on) {
       const h = (p.coll * p.sc / 2) * U;
       W.enemies.grid.query(p.x, p.y, h * 1.42, (e) => {
         if (p.hits.has(e.id)) return;

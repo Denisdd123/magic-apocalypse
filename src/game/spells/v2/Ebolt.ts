@@ -11,6 +11,8 @@ const RANGE = 23;
 const AIM = 220 * 0.2;
 /** DSpeed — пауза между пулями залпа */
 const DSPEED = 0.07;
+/** слияние 3: StartInformation_B @0x11d9ce4 кладёт UnitApply_EnergyBulletDSpeed = 0x3ea8f5c3 = 0.33 с (пауза между 4 залпами Com01) */
+const DSPEED_C3 = 0.33;
 /** тик MovingA */
 const TK = TICK;
 /** дочерний Sprite_EnergyBullet scale 0.6 */
@@ -86,10 +88,10 @@ class Ebolt extends DataSpell {
     for (;;) {
       const n = this.count;
       if (this.hasCombo(3)) {
-        // Com01: wait PSpeed; 4 залпа по FireNum·0.25 без цели через DSpeed
+        // Com01 (C_Battle_AllyUnit.c:6026): wait PSpeed; 4 залпа по do-while (k = FireNum·0.25 → ceil(k) пуль, минимум 1) без цели, между залпами DSpeed = 0.33 с (@0x11d9ce4)
         yield this.pSpeed * this.fifth();
-        const k = Math.max(1, Math.round(n * 0.25));
-        for (let j = 0; j < 4; j++) { for (let i = 0; i < k; i++) this.fire('c3', Math.random() * Math.PI * 2); if (j < 3) yield DSPEED; }
+        const k = Math.max(1, Math.ceil(n * 0.25 - 1e-9));
+        for (let j = 0; j < 4; j++) { for (let i = 0; i < k; i++) this.fire('c3', Math.random() * Math.PI * 2); if (j < 3) yield DSPEED_C3; }
         continue;
       }
       if (this.hasCombo(29)) {
@@ -146,7 +148,8 @@ class Ebolt extends DataSpell {
       case 'flare': { const k = rnd(0.5, 1.0); size = S * k; area = k; speed *= rnd(0.75, 1.35); break; }
       case 'c3': {
         size = S * rnd(0.45, 0.85); speed *= rnd(0.65, 0.7); val = 0.985;
-        const off = rnd(-0.5, 0.5) * U; x += -Math.sin(ang) * off; y += Math.cos(ang) * off; break;
+        // BulletAttack 20 (:19296): позиция += get_right · Random(−0.5, 0.5) — вдоль курса пули (right дочернего объекта повёрнут вместе с корнем)
+        const off = rnd(-0.5, 0.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; break;
       }
       case 'c9': root = 0.85 / CHILD; coll = 1.2; val = 0.96; area = rnd(0.7, 1.0); tint = 0xc8b0ff; break;
       case 'c29': {
