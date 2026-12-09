@@ -257,7 +257,7 @@ class Fireball extends DataSpell {
         tex: B26[0], frames: B26, frameDt: 0.06, scaleX: sx, scaleY: sy, normal: true,
         hl: 0.3 * sx * U, hw: 0.25 * sy * U, pierce: 999, dmg, src: this.def.id,
         // ExplosionAttack 26: Explosion26_01..11, окно урона 0.03 с, затем кадр 0.05 с
-        onHit: (b) => { this.explodeId(b.x, b.y, dmg, S, 0.25, 0.2, 2.65, 11 * 0.05, 0xd8a0ff, [EX26, 0.03, 0.05]); return true; },
+        onHit: (b, e) => { this.directHit(e, dmg); this.explodeId(b.x, b.y, dmg, S, 0.25, 0.2, 2.65, 11 * 0.05, 0xd8a0ff, [EX26, 0.03, 0.05]); return true; },
       });
     }
   }

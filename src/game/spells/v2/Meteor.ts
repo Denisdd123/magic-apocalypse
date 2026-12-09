@@ -136,14 +136,15 @@ class Meteor extends DataSpell {
           else this.fallA(x, y, area, pw);
           if (i + 1 < n) yield ds;
         }
-        // 140 Портал (эффект 338 = 20%): весь залп повторяется ещё раз, без цепочки
-        if (!this.extraCast && (W.stats.artFx[338] ?? 0) >= 1 + Math.floor(Math.random() * 100)) {
-          this.extraCast = true;
-          yield 0.33;   // обычный Play_Meteor (и у слияния 35); 0.9 — только ульта 35
-          continue;
-        }
-        this.extraCast = false;
       }
+      // 140 Портал (эффект 338 = 20%): весь залп повторяется ещё раз, без цепочки;
+      // есть и у слияния 41 (Play_Meteor_Com03, C_Battle_AllyUnit.c:17253, тоже 0.33 с)
+      if (!this.extraCast && (W.stats.artFx[338] ?? 0) >= 1 + Math.floor(Math.random() * 100)) {
+        this.extraCast = true;
+        yield 0.33;   // обычный Play_Meteor (и у слияния 35); 0.9 — только ульта 35
+        continue;
+      }
+      this.extraCast = false;
       if (this.once) return;
       yield this.pSpeed * this.fifth();
     }

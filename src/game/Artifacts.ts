@@ -97,7 +97,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     else if (op === 'count') s.addSpellCount(k, v);
     else if (op === 'cd') s.spellCdr[k] = 1 - (1 - (s.spellCdr[k] ?? 0)) * (1 - v / 100); // PSpeedRatioU *= (100 − v)% — перемножается (balance.md §3)
     else if (op === 'crit') s.spellCrit[k] = (s.spellCrit[k] ?? 0) + v / 100;
-    else s.artFx['countPct:' + k] = (s.artFx['countPct:' + k] ?? 0) + v / 100; // применяет ArtifactSet через spellCount
+    else s.artFx['countPct:' + k] = (s.artFx['countPct:' + k] ?? 0) + v / 100; // читает DataSpell.count
     return;
   }
   switch (id) {
@@ -190,7 +190,7 @@ const TICK: Record<number, () => void> = {
     let i = 0;
     const ev = W.scene.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++i > 10) { r.destroy(); ev.remove(); } else r.setAlpha(0.6 - 0.06 * i); } });
   },
-  176: () => { W.pickups.activate(P_RUNES[(Math.random() * P_RUNES.length) | 0]); },          // Ковчег Завета
+  176: () => { const r = 1 + ((Math.random() * 11) | 0); W.pickups.activate(r < 4 ? 'fury' : r < 7 ? 'invuln' : r < 10 ? 'cleanse' : 'greed'); }, // Play_RuneActive: Random(1,12) 3/3/3/2          // Ковчег Завета
   // Копьё Лонгина: Play_LonginusActive @0x1076xxx — без «Гадхэнд» (синергия 20) 3 удара через 0.5 с, с ней — 1 удар;
   // Bullet_Create 106: точка = маг + (R(−4.5, 4.5), R(−6.5, 6.5)) ед.; урон UnitApply_LonginusDamage = (100 + 10·(Level + LevelAdd))% атаки
   // (StartInformation_B @0x11c6c18). Взрыв 106 = как у Астрапе (thunder.md §52): ×0.5, квадрат 2.5·s, затем 5.8·s с оглушением 0.2 с
@@ -311,7 +311,6 @@ export const synergiesOf = (id: string) => SYNERGIES.filter((s) => s.parts.inclu
 // поля Stats, которые меняются «на лету» (зависят от других статов, HP, маны, убийств…)
 const DYN_KEYS = ['atkPct', 'amp', 'crit', 'critMult', 'magicDmg', 'cdr', 'hpPct', 'comboDmg', 'xpGain', 'lifeOrbHeal', 'enemyHpRed', 'speed', 'regen'] as const;
 type DynKey = typeof DYN_KEYS[number];
-const COUNT_PCT_SPELLS = ['thunder', 'ebolt', 'blizzard'];
 
 type CountedSpell = { count?: number; level: number; def: { id: string; kind: string; maxLevel: number }; onChange(): void };
 
@@ -401,7 +400,6 @@ export class ArtifactSet {
   private scanT = 0;
   private dyn: Record<DynKey, number> = Object.fromEntries(DYN_KEYS.map((k) => [k, 0])) as Record<DynKey, number>;
   private dynSpell: Record<string, number> = {};
-  private dynCount: Record<string, number> = {};
   private dynArmor = 0;
   // удары и убийства
   private hitN = 0;          // Клевер: общий счётчик ударов
@@ -421,7 +419,7 @@ export class ArtifactSet {
   private sFlags = new Uint8Array(MASK + 1);   // 1 — осмотрен, 2 — уже был заморожен, 4 — уже получал урон
   private sHydra = new Uint16Array(MASK + 1); // HydraAttackNum: все попадания по врагу
   private sSaw = new Uint8Array(MASK + 1);
-  private sBurn = new Uint8Array(MASK + 1);
+  private sBurn = new Uint16Array(MASK + 1);
 
   has(id: string) { return this.nums.has(BY_ID.get(id)?.num ?? -1); }
   hasNum(n: number) { return this.nums.has(n); }
@@ -565,14 +563,15 @@ export class ArtifactSet {
     if (!crit && src) { const sc = s.spellCrit[src]; if (sc && Math.random() < sc) crit = true; } // Сюрикен
     if (!crit && first && n.has(60)) crit = true;                                                // Убийство
     let clover = false;
-    if (n.has(70) && ++this.hitN >= 5) { this.hitN = 0; clover = !crit; crit = true; }          // Клевер
+    if (n.has(70) && ++this.hitN >= 5) { this.hitN = 0; clover = true; crit = true; }          // Клевер
     if (crit) {
-      amount *= s.critMult;
-      if (n.has(158) && ((clover && y.has(11)) || Math.random() < s.crit * 0.5)) amount *= s.critMult; // Джокер (Трикстер)
+      // Unit_Damage: усиленный крит — шанс ApplyCriSumRan (Джокер, 50) + SynergyVar[11] (Трикстер, 100, только на ударе Клевера); множитель 2·k − 1
+      const sumP = (s.artFx[138] ?? 0) / 100 + (clover && y.has(11) ? 1 : 0);
+      amount *= Math.random() < sumP ? 2 * s.critMult - 1 : s.critMult;                         // Джокер (Трикстер)
     } else if (n.has(123)) amount *= 1.2;                                                          // Таран
     let mul = 1;
     if (n.has(154)) { const fan = y.has(37); if (W.time - this.sBorn[i] > (fan ? 2.5 : 5)) mul += fan ? 0.3 : 0.15; } // Клеймо (Фанатик)
-    if (n.has(196)) mul += 0.5 * (1 - e.hp / e.maxHp);                                            // Затмение
+    if (n.has(196)) amount *= 1 + ((s.artFx[139] ?? 0) / 100) * (1 - e.hp / e.maxHp);            // Затмение: отдельный множитель (Unit_Damage)
     if (this.auraR2 && Math.abs(e.x - W.player.x) + Math.abs(e.y - W.player.y) < this.auraR * ORIG_U) amount *= 1 + this.auraK; // Экскалибур (Play_Excalibur: ромб, множитель)
     if (y.has(32) && W.zone.bossFight && !boss) mul += 0.15;                                      // Мясник
     // Unit_Damage @0x109a328: HydraAttackNum++ на каждом ударе, с 26-го Гидра не режет HP; Медуза: ×(1 + 0.01·HydraAttackNum),
@@ -580,14 +579,14 @@ export class ArtifactSet {
     if (n.has(102)) { if (this.sHydra[i] < 65535) this.sHydra[i]++; if (this.sHydra[i] <= 25) amount += e.hp * 0.01; } // Гидра
     if (y.has(38)) amount *= 1 + 0.01 * this.sHydra[i];                                           // Медуза
     if (src === 'satellite') {
-      if (n.has(147)) { mul += 0.005 * this.sSaw[i]; if (this.sSaw[i] < 100) this.sSaw[i]++; }   // Пильный диск
+      if (n.has(147)) { if (this.sSaw[i] < 50) this.sSaw[i]++; amount *= 1 + 0.005 * this.sSaw[i]; }   // Пильный диск: Unit_Damage, min(n+1, 50), ×(1+0.005·n) — макс. +25%
       if (n.has(113) && this.boomDepth === 0) {                                                  // Энергия ядра
         this.boomDepth++;
         areaDamage(e.x, e.y, 28, amount, 0, 'Энергия ядра');
         W.fx.burst(e.x, e.y, 28, 0x8fd8ff, 0.25);
         this.boomDepth--;
       }
-    } else if (src === 'incinerate' && n.has(144)) { mul += 0.01 * this.sBurn[i]; if (this.sBurn[i] < 255) this.sBurn[i]++; } // Дыхание дракона
+    } else if (src === 'incinerate' && n.has(144)) { if (this.sBurn[i] < 65535) this.sBurn[i]++; amount *= 1 + 0.01 * this.sBurn[i]; } // Дыхание дракона: счётчик +1, затем ×(1+0.01·n), без потолка
     amount *= mul;
     // Магический меч: казнь (Эгосворд — порог 25%)
     if (!boss && n.has(74) && e.hp - amount < e.maxHp * (y.has(1) ? 0.25 : 0.2)) return e.hp + 1;
@@ -692,21 +691,23 @@ export class ArtifactSet {
   }
 
   /** Pickups: подобран сундук (Мимик: взрыв, уничтожающий врагов, и 10 предметов рядом) */
-  onChestPick(x: number, y: number) {
+  onChestPick(_x: number, _y: number) {
     if (!this.nums.has(190)) return;
-    const v = W.scene.cameras.main.worldView;
-    for (const e of W.enemies.list) {
-      if (!e.alive || !v.contains(e.x, e.y)) continue;
-      if (e.type.id === 'boss') W.enemies.damage(e, e.maxHp * 0.05);
-      else if (e.elite || e.type.id === 'big') W.enemies.damage(e, e.maxHp * 0.3);
-      else W.enemies.kill(e);
-    }
-    W.fx.burst(x, y, 260, 0xffd36b, 0.6);
+    const P = W.player;
+    // TreasureBox.OnCollisionEnter → Bullet_Create(ID 70, SpecialVar01 2) — как «Глаз смотрящего»: урон 10000, квадрат 4.5 × 1.9 ед. вокруг мага
+    const half = (4.5 * 1.9 / 2) * ORIG_U;
+    boxDamage(P.x, P.y, 0, half, half, 10000, 'Мимик');
+    W.fx.burst(P.x, P.y, half, 0xffd36b, 0.6);
+    // CreateItem_Character(−2, 10): Random(1,201) на предмет, радиус R(2.5, 3.5) ед. от мага
     for (let i = 0; i < 10; i++) {
-      const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 50, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-      const r = Math.random();
-      if (r < 0.1) W.pickups.rune(W.pickups.randomRune(), px, py);
-      else W.orbs.drop(px, py, r < 0.3 ? 'life' : r < 0.55 ? 'l' : 'm', r < 0.3 ? 0 : 1);
+      const a = Math.random() * Math.PI * 2, d = rnd(2.5, 3.5) * ORIG_U, px = P.x + Math.cos(a) * d, py = P.y + Math.sin(a) * d;
+      const r = 1 + ((Math.random() * 200) | 0);
+      if (r <= 155) W.orbs.drop(px, py, 's', 1);
+      else if (r <= 176) W.orbs.drop(px, py, 'm', 1);
+      else if (r <= 182) W.orbs.drop(px, py, 'l', 1);
+      else if (r <= 195) W.orbs.drop(px, py, 'life', 0);
+      else if (r === 196) W.pickups.tree(px, py);
+      else W.pickups.rune(P_RUNES[r - 197], px, py);   // 197–200 → руны 31–34
     }
   }
 
@@ -790,7 +791,7 @@ export class ArtifactSet {
     if (has(160) && this.schemeN > 0) out.push({ id: 'mana', num: this.schemeN, fill: Math.min(1, Math.max(0, 1 - this.schemeT / 5)) });
     if (has(171)) add('flag', this.synNums.has(46) ? 20 : Math.min(20, Math.floor(this.standT) * 2));
     if (has(199) && P.moving) add('engine', this.synNums.has(14) ? 60 : 20);
-    if (has(164)) add('hunter', Math.floor((W.kills - (this.gotKills.get(164) ?? 0)) / 100) % 25);
+    if (has(164)) add('hunter', Math.floor((W.kills - (this.gotKills.get(164) ?? 0)) / 100) % 26);
     if (has(153) && P.hp >= W.stats.maxHp * 0.75) out.push({ id: 'sacro' });
     return out;
   }
@@ -854,7 +855,7 @@ export class ArtifactSet {
     if (has(117)) this.add1('amp', Math.floor(P.level / 2) * 0.01);                  // Хроники Акаши
     if (has(153) && P.hp >= s.maxHp * 0.75) this.add1('amp', 0.75);                  // Неприкосновенность
     if (has(160)) this.add1('amp', 0.01 * this.schemeN);                             // Схема маны
-    if (has(164)) this.add1('amp', (Math.floor((W.kills - (this.gotKills.get(164) ?? 0)) / 100) % 25) * 0.01); // Охотник
+    if (has(164)) this.add1('amp', (Math.floor((W.kills - (this.gotKills.get(164) ?? 0)) / 100) % 26) * 0.01); // Охотник
     if (has(167)) this.add1('amp', 0.03 * this.synNums.size);                        // Пирамида
     if (has(171)) this.add1('amp', syn(46) ? 0.2 : Math.min(0.2, Math.floor(this.standT) * 0.02)); // Военный флаг
     if (has(177)) {                                                                  // Корона
@@ -892,14 +893,6 @@ export class ArtifactSet {
     if (has(119)) this.addSpell('ray', 0.08 * (this.spellOf('ray')?.count ?? 0));            // Щупальца
     if (has(145)) this.addSpell('blizzard', 0.01 * (this.spellOf('blizzard')?.count ?? 0));  // Снежная корона
     if (has(205)) this.addSpell('ezone', 0.005 * P.level);                                   // Робот
-    // число снарядов «+N%» (Мьёльнир, Механическая рука, Снежная корона)
-    for (const k of COUNT_PCT_SPELLS) {
-      const pct = s.artFx['countPct:' + k]; if (!pct) continue;
-      const sp = this.spellOf(k); if (!sp || sp.count === undefined) continue;
-      const old = this.dynCount[k] ?? 0;
-      const want = Math.round((sp.count - old) * pct);
-      if (want !== old) { s.addSpellCount(k, want - old); this.dynCount[k] = want; sp.onChange(); }
-    }
     // прирост макс. HP сразу лечит
     if (s.maxHp > maxHpBefore + 1e-6 && this.lastHp >= 0) P.heal(s.maxHp - maxHpBefore);
   }

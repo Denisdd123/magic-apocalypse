@@ -124,7 +124,7 @@ class Tsunami extends DataSpell {
       const n = this.count;
       // 146 Волшебная флейта (эффект 265 = 12 %): 3 накопления (+12 % урона, КД ×0.88), 4-й запуск — сброс
       const flute = (W.stats.artFx[265] ?? 0) / 100;
-      if (this.once || this.fusion || flute <= 0 || this.sumN > 2) { this.sumDmg = 1; this.sumCool = 1; this.sumN = 0; }
+      if (this.once || flute <= 0 || this.sumN > 2) { this.sumDmg = 1; this.sumCool = 1; this.sumN = 0; }
       else { this.sumDmg += flute; this.sumCool *= 1 - flute; this.sumN++; }
       if (this.hasCombo(61)) {
         // ID 123: кольцо, все в одном кадре

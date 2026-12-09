@@ -114,6 +114,7 @@ export abstract class DataSpell extends Spell {
       else if (m.op === 'pct') { if (m.v >= 0) up += m.v; else down -= m.v; }
       else if (m.op === 'mul') mul *= m.v;
     }
+    up += (W.stats.artFx['countPct:' + this.def.id] ?? 0) * 100;   // 214/486/514 (Мьёльнир, Мех. рука, Снежная корона): NumRatioU в (100+U)%, floor
     const n = ((this.data.base.count ?? 1) + add + W.stats.sc(this.def.id)) * (1 + up / 100) * Math.max(0, 1 - down / 100);
     return Math.max(1, Math.floor(n + 1e-6) * mul);
   }

@@ -128,7 +128,7 @@ class Lava extends DataSpell {
     const img = (this.spare.pop() ?? W.scene.add.image(0, 0, T.a)).setTexture(T.a).setVisible(true)
       .setDepth(DEPTH.zone).setPosition(x, y).setAlpha(0).setTint(0x000000).setRotation(0);
     const p: Pool = {
-      kind, x, y, t: 0, sc, coll, expand, expT: 0, dmg: this.dmg, dmgExpand, life: this.time,
+      kind, x, y, t: 0, sc, coll, expand, expT: -0.33, dmg: this.dmg, dmgExpand, life: this.time,
       hits: new Set(), ang, v: kind === 'sun' ? v * 1.5 : 0, acc: 0, img,
     };
     this.pools.push(p);
