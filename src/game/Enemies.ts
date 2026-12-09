@@ -739,7 +739,9 @@ export class Enemies {
   private orbCount(e: Enemy) {
     if (++this.orbKills >= Math.round(orbKillsNeed() * Math.max(0, 1 - W.stats.orbRate))) {
       this.orbKills = 0;
-      const t = Math.random() < LOOT.smallOrbChance ? 's' : 'm';
+      // CreateItem_Position(−1): Random(1, 111) ≤ ApplyManaBallDropKill_SRan → малая, иначе средняя;
+      // SRan = 98, со «Спецификой» (116) — 0 (StartInformation_B @0x11c69ec): малых из врагов нет
+      const t = !W.stats.artFx[63] && Math.random() < LOOT.smallOrbChance ? 's' : 'm';
       W.orbs.drop(e.x, e.y, W.artifacts.genieBall() ? 'l' : t);
     }
   }
