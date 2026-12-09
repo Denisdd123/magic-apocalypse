@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID, type Mod } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
@@ -128,7 +128,8 @@ class Satellite extends DataSpell {
     let p = PAUSE0 / ((100 + u) * 0.01) * Math.max(0.01, (100 + d) * 0.01);
     let k = 1;
     if (p < PAUSE0) { k = 1 + Math.min(PAUSE0 - p, 0.02) / PAUSE0; p = PAUSE0; }
-    return [p, k];
+    // WaitForSeconds(UnitApply_SatelliteSpeed) при 60 fps кончается на целом кадре: 0.03 с → 2 кадра = 0.0333 с (угол меняется 30 раз/с, а не 33.3 — иначе ×1.1 и дрожь)
+    return [unityWait(p), k];
   }
   /** шанс крита спутника, % (UnitApply_Satellite_CriRan) */
   private get criRan() { return Math.round(W.stats.crit * 100); }
@@ -188,7 +189,7 @@ class Satellite extends DataSpell {
   /** кадр A→B→C по кругу, шаг Satellite_AniDelay; нет текстуры (галерея без загрузки) — заглушка */
   private frame(t: number, s?: Sat): string {
     if (this.stub) return this.stub;
-    const L = s?.frost && this.applyId === 10 ? LOOK[11] : this.look, key = L.fr[Math.floor(t / L.dt) % 3];
+    const L = s?.frost && this.applyId === 10 ? LOOK[11] : this.look, key = L.fr[Math.floor(t / unityWait(L.dt)) % 3];
     if (W.scene.textures.exists(key)) return key;
     return this.wisp ? OT.satWisp : OT.sat;
   }

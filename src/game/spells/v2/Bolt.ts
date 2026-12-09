@@ -34,13 +34,13 @@ const seq = (pre: string, n: number, suf = '') => Array.from({ length: n }, (_, 
 const B1 = 'Bullet1_01_s', SM1 = seq('BulletSmoke1', 3, '_s'), HIT1 = seq('Bullet1Hit', 6);
 const ARROW = seq('Incinerate3', 3), SM3 = ['BulletSmoke3_04'];
 /** Бластер (кейс 108, MagicBulletB_Animation): SpriteList_Incinerate01..04[3] (@0x2c8…0x2e0) = Incinerate3_01.._04 — у Стрелы 362 списки 00..03 */
-const BARROW = seq('Incinerate3', 4);
+const BARROW = seq('Incinerate3', 4, '_s'), BARROW_K = 4;   // _s: обрезка по центру + сглаженный ×4 (масштаб /4)
 const B8 = 'Bullet8_01', SM8 = seq('BulletSmoke8', 3), EX8 = seq('Explosion8', 8);
 const B10 = 'Bullet10_01', SM10 = seq('BulletSmoke10', 3), HIT10 = seq('Bullet10Hit', 6);
-const EX98 = seq('Explosion98', 11), BEAM = seq('Incinerate20', 10);
+const EX98 = seq('Explosion98', 11), BEAM = seq('Incinerate20', 10, '_s'), BEAM_KX = 1, BEAM_KY = 3;   // _s: обрезка по центру, сглаженный ×1 по X, ×3 по Y (по X растяжение мало; ×2/×4 — 90 МБ видеопамяти)
 /** список загрузки (GameScene.preload): [ключ, путь] */
 export const BOLT_LOAD: [string, string][] = [
-  ...[B1, ...SM1, ...ARROW, ...BARROW.slice(3), ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.webp`]),
+  ...[B1, ...SM1, ...ARROW, ...BARROW, ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.webp`]),
 ];
 
 type Pt = { x: number; y: number };
@@ -285,9 +285,9 @@ class Bolt extends DataSpell {
    */
   private arrow(o: Pt, ang: number, _S: number, v: number, dmg: number, sx: number, sy: number, fwd: number, tint: number, blaster = false) {
     const cs = Math.cos(ang), sn = Math.sin(ang), grow = 4 * TICK;
-    const fr = blaster ? BARROW : ARROW;
+    const fr = blaster ? BARROW : ARROW, K = blaster ? BARROW_K : 1;
     this.bullets.fire({
-      x: o.x + cs * fwd * U, y: o.y + sn * fwd * U, ang, tex: blaster ? fr[0] : ARROW[0], scaleX: sx, scaleY: sy, tint, sp: v, normal: true,
+      x: o.x + cs * fwd * U, y: o.y + sn * fwd * U, ang, tex: blaster ? fr[0] : ARROW[0], scaleX: sx / K, scaleY: sy / K, tint, sp: v, normal: true,
       moveAt: grow, life: grow + 66 * TICK, dmg, pierce: 999, hw: 0.15 * sy * U, src: this.def.id,
       // Бластер (case 0x6c, C_Battle_AllyBullet.c:22345): Play_BulletSmoke не запускается (у кейса 3 тоже) — дымка нет
       ...(blaster ? {} : { smokeDt: 0.06, smokeTint: tint, smokeFrames: SM3, smokeScale: PX }),
@@ -299,7 +299,7 @@ class Bolt extends DataSpell {
         const len = [0.2, 0.65, 1.2, 1.2][f], c = [-0.45, -0.2, 0, 0][f];
         b.hl = (len / 2) * sx * U; b.cx = c * sx * U;
         // у Бластера масштаб (2.1, 0.45·Size + 1.5) задан сразу и не растёт (в MagicBulletB_Animation нет set_localScale)
-        b.img.setScale(PX * sx * (blaster ? 1 : [0.1, 0.4, 0.75, 1][f]), PX * sy);
+        b.img.setScale(PX * sx / K * (blaster ? 1 : [0.1, 0.4, 0.75, 1][f]), PX * sy / K);
       },
     });
   }
@@ -351,7 +351,7 @@ class Bolt extends DataSpell {
     const ends = W_.map((_, i) => W_.slice(0, i + 1).reduce((a, c) => a + c, 0));
     const cs = Math.cos(ang), sn = Math.sin(ang), x0 = o.x + cs * fwd, y0 = o.y + sn * fwd;
     this.bullets.fire({
-      x: x0, y: y0, ang, tex: BEAM[0], scaleX: sx, scaleY: sy, normal: true,
+      x: x0, y: y0, ang, tex: BEAM[0], scaleX: sx / BEAM_KX, scaleY: sy / BEAM_KY, normal: true,
       tint: 0xe6ebff, life: ends[9], dmg, pierce: 999, hl: 0.5 * sx * U, hw: 0.375 * sy * U, cx: cens[0] * sx * U, src: this.def.id,
       step: (b) => {
         let f = ends.findIndex((e) => b.t < e);
