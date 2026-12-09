@@ -7,11 +7,14 @@ import { SPELLS, COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data
 import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
 import { UNIT_STAT, ABILITY } from '../data/orig';
 import { MOB_METRIC, MOB_SPRITE, mobFile, ucolor } from '../game/mobLook';
+import { CHECK_QUEUE } from '../data/check_queue';
 
 type Flag = 'ok' | 'look' | 'mech';
 interface Mark { f: Flag[]; note: string; t: number }
 interface Entry { key: string; tab: TabId; num: string; name: string; img: string; big?: boolean; tint?: string; sub: string; body: string }
 type TabId = 'spell' | 'combo' | 'art' | 'syn' | 'mob';
+/** вкладка списка: обычные + «Проверка» (очередь CHECK_QUEUE) */
+type ListTab = TabId | 'chk';
 
 const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', 'Комбинации'], ['art', 'Артефакты'], ['syn', 'Синергии'], ['mob', 'Враги']];
 const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', art: 'Артефакт', syn: 'Синергия', mob: 'Враг' };
@@ -119,6 +122,8 @@ const CSS = `
 .bst-flags button.on[data-f=look],.bst-flags button.on[data-f=mech]{background:#3a1218;border-color:#d0293d}
 .bst-det textarea{width:100%;box-sizing:border-box;min-height:110px;background:#0f0d0f;color:#ebe7df;border:1px solid #3a3438;border-radius:8px;padding:8px;font:inherit;font-size:16px}
 .bst-nav{display:flex;justify-content:space-between;margin-top:12px}
+.bst-chk{margin:10px 0;padding:8px 10px;border:1px solid #d8b46a;border-radius:8px;background:#1d160b}
+.bst-chk b{color:#d8b46a;font-weight:500}
 .bst-rep textarea{min-height:55vh;font-size:13px}
 .bst-prow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}
 .bst-prow .bst-mut{width:42px}
@@ -136,23 +141,24 @@ export function showBestiary(onClose?: () => void, only?: string) {
   if (!document.getElementById('bst-css')) { const st = document.createElement('style'); st.id = 'bst-css'; st.textContent = CSS; document.head.appendChild(st); }
   const all = entries();
   let marks = load();
-  let tab: TabId = only ? only.split(':')[0] as TabId : 'combo';
+  let tab: ListTab = only ? only.split(':')[0] as TabId : CHECK_QUEUE.length ? 'chk' : 'combo';
+  const queue = () => CHECK_QUEUE.map(([k]) => all.find((e) => e.key === k)).filter((e): e is Entry => !!e);
   let onlyMarked = false, query = '';
   const m = document.createElement('div');
   m.className = 'bst';
   document.body.appendChild(m);
 
-  const list = () => all.filter((e) => e.tab === tab && (!onlyMarked || marked(marks[e.key])) && (!query || e.name.toLowerCase().includes(query) || e.num === query));
+  const list = () => tab === 'chk' ? queue() : all.filter((e) => e.tab === tab && (!onlyMarked || marked(marks[e.key])) && (!query || e.name.toLowerCase().includes(query) || e.num === query));
   const render = () => {
     const cnt = (t: TabId) => all.filter((e) => e.tab === t && marked(marks[e.key])).length;
     m.innerHTML = `
       <div class="bst-top"><h2>Бестиарий</h2><button class="rep">Отчёт</button><button class="x">✕</button></div>
-      <div class="bst-tabs">${TABS.map(([id, t]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${t} ${cnt(id) ? `<b>${cnt(id)}</b>` : ''}</button>`).join('')}</div>
+      <div class="bst-tabs">${CHECK_QUEUE.length ? `<button data-t="chk" class="${tab === 'chk' ? 'on' : ''}">Проверка ${queue().filter((e) => !marks[e.key]?.f.includes('ok')).length || '✓'}</button>` : ''}${TABS.map(([id, t]) => `<button data-t="${id}" class="${id === tab ? 'on' : ''}">${t} ${cnt(id) ? `<b>${cnt(id)}</b>` : ''}</button>`).join('')}</div>
       <div class="bst-filter"><input type="search" placeholder="Поиск: имя или номер" value="${esc(query)}"><label><input type="checkbox" ${onlyMarked ? 'checked' : ''}> с пометками</label></div>
       <div class="bst-grid">${list().map((e) => `<button class="bst-cell" data-k="${e.key}">${flagDot(marks[e.key])}${e.img ? pic(e, '') : '<div style="height:68px"></div>'}<div class="n">№${e.num}</div>${esc(e.name)}</button>`).join('')}</div>`;
     m.querySelector('.x')!.addEventListener('click', () => { m.remove(); onClose?.(); });
     m.querySelector('.rep')!.addEventListener('click', report);
-    m.querySelectorAll<HTMLButtonElement>('.bst-tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t as TabId; render(); }));
+    m.querySelectorAll<HTMLButtonElement>('.bst-tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t as ListTab; render(); }));
     const q = m.querySelector<HTMLInputElement>('input[type=search]')!;
     q.addEventListener('change', () => { query = q.value.trim().toLowerCase(); render(); });
     m.querySelector<HTMLInputElement>('input[type=checkbox]')!.addEventListener('change', (ev) => { onlyMarked = (ev.target as HTMLInputElement).checked; render(); });
@@ -164,17 +170,19 @@ export function showBestiary(onClose?: () => void, only?: string) {
     const i = vis.findIndex((e) => e.key === key);
     const e = vis[i] ?? all.find((x) => x.key === key)!;
     const mk: Mark = marks[key] ?? { f: [], note: '', t: 0 };
+    const hint = CHECK_QUEUE.find(([k]) => k === key)?.[1];
     const d = document.createElement('div');
     d.className = 'bst-det';
     d.innerHTML = `
       <div class="hd"><button class="back">‹ Назад</button><h3>${esc(e.name)}</h3><span class="bst-mut">${TAB_ONE[e.tab]} №${e.num}</span></div>
       ${e.img ? pic(e, 'pic' + (e.big ? '' : ' small')) : ''}
       <div class="bst-mut" style="text-align:center">${e.sub}</div>
+      ${hint ? `<div class="bst-chk"><b>Проверь:</b> ${esc(hint)}</div>` : ''}
       ${e.body}
       ${!only && testHook ? '<button class="tst-go">▶ Проверить в игре — по 30 с, с этого и дальше</button>' : ''}
       <div class="bst-flags">${FLAGS.map(([f, t]) => `<button data-f="${f}" class="${mk.f.includes(f) ? 'on' : ''}">${t}</button>`).join('')}</div>
       <textarea placeholder="Что не так? Например: цвет должен быть синим, шары должны кружить вокруг мага…">${esc(mk.note)}</textarea>
-      <div class="bst-nav"><button class="prev" ${i > 0 ? '' : 'disabled'}>‹ Пред.</button><button class="next" ${i >= 0 && i < vis.length - 1 ? '' : 'disabled'}>След. ›</button></div>`;
+      <div class="bst-nav"><button class="prev" ${i > 0 ? '' : 'disabled'}>‹ Пред.</button><button class="next" ${i >= 0 && i < vis.length - 1 ? '' : 'disabled'}>${tab === 'chk' ? 'Дальше ›' : 'След. ›'}</button></div>`;
     const commit = () => {
       mk.note = d.querySelector('textarea')!.value;
       mk.t = Date.now();
