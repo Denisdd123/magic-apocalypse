@@ -24,12 +24,14 @@ const O = 'vfx/ebolt/orig/';
 const seq = (pre: string, n: number, k = 'eb_') => Array.from({ length: n }, (_, i) => `${k}${pre}_${String(i + 1).padStart(2, '0')}`);
 const ORB = seq('Incinerate2', 3), BACK = seq('Incinerate17', 3), SPARK = seq('Incinerate7', 4), FLARE = seq('Incinerate6', 3), BOOM = seq('Explosion33', 9);
 const BOOM28 = seq('Explosion28', 7), BOOM89 = seq('Explosion89', 9);
+/** комбо 3 (ID 20): BulletAttack case 0x14 берёт SpriteList_Incinerate01..03[21] — зелёные сгустки Incinerate21_01..03 (256²) */
+const C3F = seq('Incinerate21', 3);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const EBOLT_LOAD: [string, string][] = [
-  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
+  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
 ];
 /** кадры пули по режиму (спрайт Sprite_Bullet01..03 / 01..04) */
-const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: ORB, c9: ORB, c29: FLARE };
+const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, c9: ORB, c29: FLARE };
 
 /**
  * #16 Энергетическая пуля — 1:1 по коду оригинала (docs/orig/spells/ebolt.md, карточка tasks/ebolt.md):
@@ -157,13 +159,15 @@ class Ebolt extends DataSpell {
     if (child) { size = child.size; speed = child.speed; x = child.x; y = child.y; wait = 0; }
     else if (mode !== 'flare' && (W.stats.artFx[499] ?? 0) >= 1 + Math.floor(Math.random() * 100)) { split = true; time *= 0.6; }
     const sc = size * root * CHILD;        // мировой масштаб сгустка
-    const half = (coll * sc / 2) * U;
+    const half = (coll * sc / 2) * U;      // хитбокс (механику не трогаем)
+    // ВИД комбо 3: BulletAttack 20 (C_Battle_AllyBullet.c:19232) — localScale = BulletSize·0.225 + 0.35 (у базы — BulletSize·0.575), коллайдер в оригинале 1.55
+    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : sc;
     const dmg = this.dmg;
     const fadeN = mode === 'spark' ? 3 : 4, fadeA = mode === 'spark' ? 0.25 : 0.2;
     this.bullets.fire({
       x, y, ang, sp: 0, life: mode === 'c29' ? wait + time + fadeN * TK : 99, // остальные гаснут сами (фаза 2)
       // Sprite_Bullet03 стоит до начала цикла кадров; холст в px оригинала → масштаб = мировой scale
-      tex: FRAMES[mode][FRAMES[mode].length - 1], scaleX: sc, tint, normal: true,
+      tex: FRAMES[mode][FRAMES[mode].length - 1], scaleX: vsc, tint, normal: true,
       hl: 0, hw: half, pierce: 999, dmg, src: this.def.id,
       data: { acc: 0, n: 0, fn: 0, ratio: 1, up: 0.05, phase: 0, m: 0, half, turnT: 0, speed, val, time, wait, boomT: 0, boomN: 0, area },
       step: (b) => this.move(b, mode, fadeN, fadeA),

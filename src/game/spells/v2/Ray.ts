@@ -15,7 +15,11 @@ const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
 // ——— кадры оригинала (PNG из Resources/spritedata/sprite_bullet, PPU 100, pivot 0.5; холсты: кружок 88², луч 1000×128, 36_03 950×80) ———
 const R = (n: string) => 'ry_' + n;
 const FILES = ['Incinerate13_01', 'Incinerate13_02', 'Incinerate13_03', 'Incinerate13_04', 'Incinerate36_03',
-  'Incinerate14_01', 'Incinerate14_02', 'Incinerate14_03', 'Incinerate14_04', 'Incinerate14_05', 'Incinerate14_06'];
+  'Incinerate14_01', 'Incinerate14_02', 'Incinerate14_03', 'Incinerate14_04', 'Incinerate14_05', 'Incinerate14_06',
+  // комбо 4 (ID 23): Incinerate23_01..07; комбо 38 (ID 94): Incinerate31_01..12 + стартовый луч Incinerate36_04
+  ...Array.from({ length: 7 }, (_, i) => `Incinerate23_${String(i + 1).padStart(2, '0')}`),
+  ...Array.from({ length: 12 }, (_, i) => `Incinerate31_${String(i + 1).padStart(2, '0')}`), 'Incinerate36_04'];
+const N2 = (n: number) => String(n).padStart(2, '0');
 export const RAY_LOAD: [string, string][] = FILES.map((f) => [R(f), `vfx/ray/orig/${f}.webp`]);
 /** ширина холста луча, px */
 const BEAM_W: Record<string, number> = { Incinerate36_03: 950 };
@@ -149,16 +153,26 @@ class Ray extends DataSpell {
       // ArcaneRayJ_Duration: 6 тиков по 0.03 с поворота, затем wait Time·0.2 + 0.24 и ApplyTimeON = false
       case 'c58': len = 10.5; thick = 2; sy = 0.5; life = 6 * TICK + Math.max(0.1, this.durSec) * 0.2 + 0.24; break;
     }
+    // ВИД (механику хитбокса не трогаем: hw считается по sy выше).
+    // c4: BulletAttack 23 (C_Battle_AllyArcaneRay.c:4624) не задаёт localScale — луч и кружок остаются по умолчанию (1, 1).
+    // c38: BulletAttack 94 (:4905): луч scale.y = ((Size − 0.5)·0.85 + 0.5)·1.15 + 0.75, кружок ((Size − 0.5)·0.85 + 0.5).
+    let vsy = sy, dotK = ((S - 0.5) * 0.8 + 0.5) * 0.7;
+    if (mode === 'c4') { vsy = 1; dotK = 1; }
+    if (mode === 'c38') { vsy = ((S - 0.5) * 0.85 + 0.5) * 1.15 + 0.75; dotK = (S - 0.5) * 0.85 + 0.5; }
     const rotating = mode === 'hyper' || mode === 'c16';
     const dot = this.dots.find((d) => !d.visible) ?? (() => { const d = W.scene.add.image(0, 0, R('Incinerate13_01')); this.dots.push(d); return d; })();
-    const dotSc = ((S - 0.5) * 0.8 + 0.5) * 0.7;
+    const dotSc = dotK;
     dot.setVisible(true).setDepth(DEPTH.projectile).setBlendMode(Phaser.BlendModes.NORMAL).setScale(PX * dotSc).setAlpha(1).clearTint().setTexture(R('Incinerate13_01'));
     const hl = (len / 2) * U, hw = (thick * sy / 2) * U;
+    // c4: жизнь картинки — до конца цикла ArcaneRayE_Animation (0.58 с; ApplyTimeON проверяется раз за цикл); c38: хвост H 0.06+0.05+0.04+0.03 с
+    let vlife = life + 4 * TICK;
+    if (mode === 'c4') vlife = Math.ceil(life / 0.58 - 1e-9) * 0.58;
+    if (mode === 'c38') vlife = 0.05 + 0.06 * Math.ceil((life - 0.05) / 0.06 - 1e-9) + 0.18;
     return this.beams.fire({
-      x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: life + 4 * TICK,
-      tex: R('Incinerate36_03'), scaleX: 1, scaleY: sy, normal: true,
+      x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: vlife,
+      tex: R('Incinerate36_03'), scaleX: 1, scaleY: vsy, normal: true,
       hl, hw, cx: hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
-      data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy, flick: 0, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0 },
+      data: { base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0 },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),
     });
@@ -167,6 +181,8 @@ class Ray extends DataSpell {
   /** ArcaneRayA/B_Animation: шаги 0.06 с (цвет, смена спрайтов), мерцание 517, затухание */
   private beamStep(b: OBullet, mode: Mode, rotating: boolean) {
     const d = b.data, P = W.player;
+    // c4: в конце каждого цикла ArcaneRayE_Animation корень луча получает случайный поворот (хитбокс едет вместе с ним)
+    if (mode === 'c4') { const cy = Math.floor(b.t / 0.58 + 1e-9); if (cy !== d.cyc4) { d.cyc4 = cy; b.ang = Math.random() * 2 * Math.PI; } }
     // 516/C16: луч — дочерний объект вращающейся группы: поворачиваем и картинку, а не только хитбокс
     if (rotating) { b.ang = d.base + this.rot; b.img.setRotation(b.ang); }
     if (mode === 'c58') {
@@ -181,9 +197,11 @@ class Ray extends DataSpell {
     // луч начинается у кружка (0.35 ед. от мага): изображение с началом в левом крае
     const ox = P.x + c * RING_OFF * U, oy = P.y + s * RING_OFF * U;
     d.dot.setPosition(ox, oy);
-    const em = mode === 'em' || mode === 'c4';
+    const em = mode === 'em';
     while (d.acc + 0.06 <= b.t) { d.acc += 0.06; d.n++; }
-    if (!em) {
+    if (mode === 'c38') this.visH(b);
+    else if (mode === 'c4') this.visE(b);
+    else if (!em) {
       // 0–0.06 с: 36_03 + кружок 13_01; дальше шаги 0.06 с: n нечётный — 13_03/13_01, чётный — 13_04/13_02
       const n = d.n;
       setBeam(b.img, n === 0 ? 'Incinerate36_03' : n % 2 ? 'Incinerate13_03' : 'Incinerate13_04');
@@ -209,21 +227,66 @@ class Ray extends DataSpell {
         d.k = k;
         setBeam(b.img, `Incinerate14_0${3 + k}`);
         d.dot.setTexture(R(`Incinerate14_0${k}`));
-        if (mode === 'c4') { b.img.setTint(0x59d9ff); d.dot.setTint(0x59d9ff); } else { b.img.clearTint(); d.dot.clearTint(); }
+        b.img.clearTint(); d.dot.clearTint();
         if (cyc % 4 === 0) b.hits.clear();
       }
       const vis = b.t % 0.125 < 0.095;
       b.img.setVisible(vis); d.dot.setVisible(vis);
     }
+    if (mode === 'c4') { const cyc = Math.floor(b.t / 0.125); if (cyc !== d.cyc) { d.cyc = cyc; if (cyc % 4 === 0) b.hits.clear(); } }   // урон раз в 0.5 с — как у 517 (механика не менялась)
     if (mode === 'c16') { const k = Math.floor(b.t / 0.25); if (k !== d.flick) { d.flick = k; b.hits.clear(); } }
-    // затухание: коллайдер OFF, 4 шага alpha 1 − 0.2·i
+    // затухание: коллайдер OFF, 4 шага alpha 1 − 0.2·i (у c4 / c38 хвост рисуют visE / visH по кадрам оригинала)
     if (b.t >= d.life) {
       b.hl = 0;
-      const i = Math.floor((b.t - d.life) / TICK) + 1;
-      b.img.setAlpha(Math.max(0, 1 - 0.2 * i)); d.dot.setAlpha(Math.max(0, 1 - 0.2 * i));
+      if (mode !== 'c4' && mode !== 'c38') {
+        const i = Math.floor((b.t - d.life) / TICK) + 1;
+        b.img.setAlpha(Math.max(0, 1 - 0.2 * i)); d.dot.setAlpha(Math.max(0, 1 - 0.2 * i));
+      }
     }
     // корень объекта — у кружка; коллайдер сдвинут на половину длины вперёд
     b.x = ox; b.y = oy;
+  }
+  /**
+   * ArcaneRayH_Animation (комбо 38, ID 94; decomp C_Battle_AllyArcaneRay.c:3230). Без цвета — спрайты Incinerate31 сами светло-жёлтые (≈ 254, 251, 205).
+   * 0–0.05 с: луч Incinerate36_04 (SpriteList_Incinerate04[36]), кружок 31_02, scale.y = ApplySizeY + 0.3; затем ApplySizeY.
+   * Далее шаги 0.06 с попеременно: луч 31_07 / кружок 31_01 и луч 31_08 / кружок 31_02, пока жив луч.
+   * Хвост (после конца жизни, по границе шага): 31_09/31_03 0.06 с, 31_10/31_04 0.05, 31_11/31_05 0.04, 31_12/31_06 0.03; альфы нет.
+   */
+  private visH(b: OBullet) {
+    const d = b.data, t = b.t, sy = d.sy as number;
+    let beam: string, dot: string, k = sy;
+    const tailAt = 0.05 + 0.06 * Math.ceil((d.life - 0.05) / 0.06 - 1e-9);
+    if (t < 0.05) { beam = 'Incinerate36_04'; dot = 'Incinerate31_02'; k = sy + 0.3; }
+    else if (t < tailAt) { const n = Math.floor((t - 0.05) / 0.06 + 1e-9) % 2; beam = n ? 'Incinerate31_08' : 'Incinerate31_07'; dot = n ? 'Incinerate31_02' : 'Incinerate31_01'; }
+    else {
+      const u = t - tailAt, i = u < 0.06 ? 0 : u < 0.11 ? 1 : u < 0.15 ? 2 : 3;
+      beam = `Incinerate31_${N2(9 + i)}`; dot = `Incinerate31_${N2(3 + i)}`;
+    }
+    setBeam(b.img, beam); b.img.setScale(PX, PX * k).clearTint().setAlpha(1);
+    d.dot.setTexture(R(dot)).clearTint().setAlpha(1);
+  }
+
+  /**
+   * ArcaneRayE_Animation (комбо 4, ID 23; :1569, docs ray.md §12): цикл 0.58 с. Начало цикла — луч/кружок цвета (0.8, 0.9, 1), кадр k ∈ 1..4 (не равен прошлому:
+   * 1 — 23_04/23_01, 2 — 23_05/23_02, 3 — 23_06/23_03, 4 — 23_07/23_01), 0.08 с; затем 10 шагов по 0.05 с цветом (0.35, 0.85, 1), альфа 2.7 − 0.3·i (до 1 → 0).
+   * В конце цикла Transform_ObjBullet (корень луча, вместе с хитбоксом) получает случайный поворот 0..360° — луч каждый цикл в новую сторону.
+   */
+  private visE(b: OBullet) {
+    const d = b.data, cyc = Math.floor(b.t / 0.58 + 1e-9), u = b.t - cyc * 0.58;
+    if (cyc !== d.cyc4pic) {
+      d.cyc4pic = cyc;
+      let k = 1 + Math.floor(Math.random() * 4); while (k === d.k) k = 1 + Math.floor(Math.random() * 4);
+      d.k = k;
+    }
+    b.img.setRotation(b.ang);
+    const k = d.k as number;
+    setBeam(b.img, `Incinerate23_${N2(3 + k)}`);
+    d.dot.setTexture(R(`Incinerate23_${N2(k === 4 ? 1 : k)}`));
+    b.img.setScale(PX, PX * (d.sy as number));
+    let col: number, a: number;
+    if (u < 0.08) { col = (204 << 16) | (230 << 8) | 255; a = 1; }
+    else { const i = Math.min(9, Math.floor((u - 0.08) / 0.05 + 1e-9)); col = (89 << 16) | (217 << 8) | 255; a = Math.max(0, Math.min(1, 2.7 - 0.3 * i)); }
+    b.img.setTint(col).setAlpha(a); d.dot.setTint(col).setAlpha(a);
   }
 }
 

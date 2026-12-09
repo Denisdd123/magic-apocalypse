@@ -13,12 +13,14 @@ const CELL_X = [-2, 0, 2], CELL_Y = [4.5, 2, -2, -4.5];
 // ——— кадры оригинала (холсты Unity, PPU 100: масштаб = localScale × PX на px холста) ———
 const seq = (pre: string, n: number, w = 1) => Array.from({ length: n }, (_, i) => `${pre}${String(i + 1).padStart(w, '0')}`);
 const EXP = seq('mt_Explosion9_', 10, 2);   // Explosion9_01..10 (11–15 пустые)
+const EX25 = seq('mt_Explosion25_', 11, 2), EX93 = seq('mt_Explosion93_', 12, 2), EX97 = seq('mt_Explosion97_', 13, 2);
+const RD = seq('mt_MeteorD', 3);
 const RA = seq('mt_MeteorA', 3), RC = seq('mt_MeteorC', 5), RE = seq('mt_MeteorE', 5);
 const LAND2 = ['mt_MeteorLand2A', 'mt_MeteorLand2B', 'mt_MeteorLand2C'];
 const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6' };
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
-  ...EXP, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
+  ...EXP, ...EX25, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
 ].map((k): [string, string] => [k, `vfx/meteor/orig/${k.slice(3)}.webp`]);
 /** TrailRenderer: картинка MeteorA1, ширина 1 ед., цвет материала; time — по ID взрыва (C_Battle_AllyExplosion) */
 interface Trail { time: number; color: number }
@@ -27,6 +29,7 @@ const TR_D: Trail = { time: 0.3, color: 0xff1601 };    // Material_MeteorD (1,0.
 /** камень: кадры, пауза кадра, поворот (по траектории) */
 interface Rock { fr: string[]; dt: number; rot: 'ang' | 'up' | 0 }
 const ROCK_A: Rock = { fr: RA, dt: 0.04, rot: 'ang' };    // MeteorA_AnimationA 0.04 с
+const ROCK_D: Rock = { fr: RD, dt: 0.04, rot: 'ang' };    // MeteorD_AnimationA 0.04 с (C_Battle_AllyExplosion.c:20551, Z+0x398, кадры 1..3)
 const ROCK_C: Rock = { fr: RC, dt: 0.06, rot: 0 };        // MeteorC_AnimationA 0.06 с
 const ROCK_E: Rock = { fr: RE, dt: 0.06, rot: 'up' };     // MeteorE_AnimationA 0.06 с (кадр смотрит вниз)
 /** Визуальный объект с временной шкалой: step(t) вернул false — убрать */
@@ -34,13 +37,14 @@ interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: num
 interface Job { t: number; fn: () => void }
 
 /** параметры взрыва ExplosionAttack: scale = Area·base + plus; коллайдер cw×ch × scale */
-interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number }
+interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number; fr?: string[]; dt0?: number; dt?: number }
 const EX9: Expl = { base: 0.95, plus: 0.25, cw: 3, ch: 2.5 };          // ID 9 (база, 444)
 const EX32: Expl = { base: 1.05, plus: 0, cw: 3.15, ch: 2.65 };       // 443 (Plus по умолчанию 0 — C_Battle_AllyExplosion.c, ExplosionAttack)
 const EX54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6 };          // 445
-const EX25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4 };           // слияние 5
-const EX93: Expl = { base: 0.23, plus: 0, cw: 7.5, ch: 6, cy: 0.5 };  // слияние 35 (первый: Plus 0.9, урон ×1.5)
-const EX97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03 }; // слияние 41
+// Explosion9_Animation берёт кадры Explosion{ID}_NN (SpriteList_Explosion01..15[Apply_ExplosionID], c:18186-18300), паузы Delay_BoxCollider (кадр 1) / Delay_ExplosionAni (остальные)
+const XP25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4, fr: EX25, dt0: 0.04, dt: 0.04 };   // слияние 5: Explosion25 ×11, 0.04/0.04 (case 0x19, c:25469+)
+const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 };  // слияние 35: Explosion93 ×12, 0.06; Area_Plus 0x3f0ccccd = 0.55 (первый: 0.9, урон ×1.5), c:26194
+const XP97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03, fr: EX97, dt0: 0.03, dt: 0.04 }; // слияние 41: Explosion97 ×13, 0.03/0.04 (case 0x61, c:26272; 0x366c0/c4)
 
 /**
  * #10 Метеорит — 1:1 по коду оригинала (docs/orig/spells/meteor.md, карточка tasks/meteor.md):
@@ -253,7 +257,7 @@ class Meteor extends DataSpell {
     const th = Math.floor(rnd(15, 22)) * DEG;
     // up Unity (−sin θ, cos θ) → экран (−sin θ, −cos θ); полёт — обратно
     const ang = Math.atan2(Math.cos(th), Math.sin(th));
-    const dmg = this.dmg * (first ? 1.5 : 1) * pw, ex = first ? { ...EX93, plus: 0.9 } : EX93;
+    const dmg = this.dmg * (first ? 1.5 : 1) * pw, ex = first ? { ...XP93, plus: 0.9 } : XP93;
     this.fall(x, y, ang, 11, 0.48, 22, TICK, (first ? 0.45 : 0) + area * 0.3 + 0.2, () => {
       this.explode(x, y, area * pw, dmg, ex);
       // MeteorLand 6: Size = ApplyExplosionArea·0.38 (0x7360fc), scale = Size·1.45, спрайт MeteorLand03
@@ -289,9 +293,9 @@ class Meteor extends DataSpell {
   private warFall(x: number, y: number) {
     const area = this.area, dmg = this.dmg * (7 / 6);   // данные ×6, код ×7
     this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {
-      this.explode(x, y, area, dmg, EX25);
+      this.explode(x, y, area, dmg, XP25);
       this.scorch(x, y, area * 1.1, T.land1);
-    }, ROCK_A, TR_D);
+    }, ROCK_D, TR_D);
   }
 
   /** 41 Пламенный шторм (Com03, ID 97): лучи 360/AddNum от 90°, шаг 1.84 ед., центр маг + 0.5 ед. вверх, ряд за рядом через 0.2 с */
@@ -307,7 +311,7 @@ class Meteor extends DataSpell {
         const a = (90 - step * j) * DEG;
         // Bullet_Create 97 (C_Battle_AllyUnit.c:41253): разброс Random(−0.2, 0.2) ед. по обеим осям
         const x = cx + (1.84 * row * Math.cos(a) + rnd(-0.2, 0.2)) * U, y = cy - (1.84 * row * Math.sin(a) + rnd(-0.2, 0.2)) * U;
-        this.explode(x, y, A, dmg, EX97);
+        this.explode(x, y, A, dmg, XP97);
         this.scorch(x, y, A * 0.9, T.land6, 0xffffff, 0xffffff);   // MeteorLand 7 — без урона
       }
       yield 0.2;
@@ -322,7 +326,7 @@ class Meteor extends DataSpell {
     const oy = -(ex.cy ?? 0) * sc * U;
     this.after(ex.delay ?? 0, () => boxDamage(x, y + oy, 0, hl, hw, dmg, this.def.id));
     // Explosion9_01..10 по 0.06 с, localScale = Area·base + plus
-    W.fx.anim(x, y, EXP, 0.06, 0.06, sc * PX);
+    W.fx.anim(x, y, ex.fr ?? EXP, ex.dt0 ?? 0.06, ex.dt ?? 0.06, sc * PX);
   }
 
   /** MeteorLand_DurationA: тинт (0.1)·, alpha 1 − 0.1·i, 10 шагов по 0.06 с; scale = Size·k × PX на px холста; без урона. tint0 — первый шаг (тип 3/6: 0.2) */

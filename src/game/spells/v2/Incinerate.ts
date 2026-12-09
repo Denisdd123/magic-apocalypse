@@ -115,7 +115,9 @@ class Incinerate extends DataSpell {
       if (!this.hasProp(490)) k = { ...k, px: 0.15, py: 0.15 };
     }
     if (c19) { const st = INFERNO.find((s) => i >= s[0])!; pw *= st[1]; sz = st[2]; k = { ...k, c: [0.6, 0.85, 1], d: [0.02, 0.05, 0.01] }; }
-    const ang = dir + rnd(-AIM, AIM) * DEG;
+    // case 65 (Пламя Цербера / слияние 11): AccuracyAim = C_Battle_Manager.TestAim (static +0x250, пишется только в .cctor/Start = 0) → разброса нет
+    // (C_Battle_AllyUnit.c:39802-39890; у case 15 — константа 80 → ±16°). Раньше облачка дёргались от случайных ±16°
+    const ang = c11 || this.hasProp(490) ? dir : dir + rnd(-AIM, AIM) * DEG;
     const c = Math.cos(ang), s = Math.sin(ang);
     const fwd = (S * 0.125 + (c11 ? 0.25 : 0)) * U;
     const sx0 = (S * k.kx + k.px) * sz, sy0 = (S * k.ky + k.py) * sz;

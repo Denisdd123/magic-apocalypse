@@ -32,6 +32,8 @@ export const TSUNAMI_LOAD: [string, string][] = [
 
 /** кадр по циклу 01 → 02 → 03 → 02 */
 const CYCLE = [0, 1, 2, 1];
+/** AnimationC (C_Battle_AllyBullet.c:17004): счётчик кадров 0→1→2→3, на 3-м ставится 02 и счётчик сбрасывается в 1 → 01, 02, 03, затем 02, 02, 03 по кругу (01 больше не возвращается); n — номер показа с 0 */
+const seqC = (n: number) => (n < 3 ? n : [1, 1, 2][(n - 3) % 3]);
 
 interface WaveData { kind: Kind; fd: number; i: number; nextT: number; phase: number; freeze: boolean; gone?: boolean; boom?: number }
 
@@ -218,7 +220,7 @@ class Tsunami extends DataSpell {
       d.i++; d.nextT += d.fd;
       const f = d.i <= 4 ? d.i : d.i - 4;
       const a = d.i <= 4 ? 0.25 * f : 1 - 0.078 * f;
-      b.img.setTexture(texKey(d.kind, CYCLE[d.i % 4]));
+      b.img.setTexture(texKey(d.kind, seqC(d.i - 1)));
       b.alpha = () => a;
       if (d.i === 2) { b.hits.clear(); b.hl = hl; }
       if (d.i > 4 && f >= 9) b.hl = 0;

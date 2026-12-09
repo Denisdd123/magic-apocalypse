@@ -20,10 +20,12 @@ const EX7 = seq('Explosion7', 8), EX38 = seq('Explosion38', 8), EX58 = seq('Expl
 const bolts = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}`);
 const E_BOLT = bolts('ThunderE', 5), F_BOLT = bolts('ThunderF', 5), G_BOLT = bolts('ThunderG', 3), H_BOLT = bolts('ThunderH', 7);
 const EX21 = seq('Explosion21', 9), EX79 = seq('Explosion79', 10), EX82 = seq('Explosion82', 8), EX106 = seq('Explosion106', 10);
+/** Explosion106_AnimationB: кольцо-волна — Z_Database.SpriteList_Explosion10[83] / Explosion11[83] (Explosion83_10 / _11, 720²) */
+const RING106 = ['Explosion83_10', 'Explosion83_11'];
 /** список загрузки (GameScene.preload): [ключ, путь] */
 export const THUNDER_LOAD: [string, string][] = [
   A0, ...B_BOLT, ...D_BOLT, ...EX7, ...EX38, ...EX58,
-  ...E_BOLT, ...F_BOLT, ...G_BOLT, ...H_BOLT, ...EX21, ...EX79, ...EX82, ...EX106,
+  ...E_BOLT, ...F_BOLT, ...G_BOLT, ...H_BOLT, ...EX21, ...EX79, ...EX82, ...EX106, ...RING106,
 ].map((k): [string, string] => [k, `${O}${k}.webp`]);
 /** Explosion79_Animation: сторона коллайдера по кадрам (0.05 с), на 8-м кадре коллайдер выключен */
 const C79 = [2.0, 2.8, 3.2, 3.5, 3.5, 3.5, 4.0];
@@ -250,9 +252,33 @@ class Thunder extends DataSpell {
     this.addBoom(x, y, [[5 * 0.065, 2.5 * s / 2 * U, d]]);
     this.addBoom(x, y, [[0.03, 5.8 * s / 2 * U, d]], 0.2);
     this.bolt(x, y, 'H');
+    this.shock106(x, y, area);
     // Explosion106_AnimationA: кадры по 0.065 с, масштаб +0.02 за кадр
     W.fx.anim(x, y, EX106, 0.065, 0.065, s * PX, s * PX, {
       hook: (img, _t, n) => { const k = (s + 0.02 * n) * PX; img.setScale(k, k); },
+    });
+  }
+
+  /**
+   * Explosion106_AnimationB (второй взрыв 106, SV01 = 1; decomp C_Battle_AllyExplosion.c:4779): растущее кольцо.
+   * Масштаб спрайта сразу 0.6, затем каждый шаг += Expand (= 0.05·Area), Expand ×0.88 при шагах 0–11 (пауза 0.04 с, Explosion83_10),
+   * далее ×0.8 при шагах 12–20 (пауза 0.03 с, Explosion83_11); альфа шага i = 1.8 − 0.09·i (кроп до 1; шаг 20 — 0).
+   */
+  private shock106(x: number, y: number, area: number) {
+    const st: { end: number; sc: number; a: number; f: number }[] = [];
+    let e = 0.05 * area, sc = 0.6, t = 0;
+    for (let i = 0; i <= 20; i++) {
+      sc += e; e *= i < 12 ? 0.88 : 0.8;
+      t += unityWait(i < 12 ? 0.04 : 0.03);
+      st.push({ end: t, sc, a: Math.max(0, Math.min(1, 1.8 - 0.09 * i)), f: i < 12 ? 0 : 1 });
+    }
+    W.fx.anim(x, y, [RING106[0], RING106[0]], 0.01, 0.01, st[0].sc * PX, st[0].sc * PX, {
+      last: t - 0.01,
+      hook: (img, tt) => {
+        let i = st.findIndex((q) => tt < q.end - 1e-9); if (i < 0) i = st.length - 1;
+        const q = st[i];
+        img.setTexture(RING106[q.f]).setScale(q.sc * PX).setAlpha(q.a);
+      },
     });
   }
 
@@ -269,10 +295,34 @@ class Thunder extends DataSpell {
     const by = y - 7.2 * U, sx = 1.1 * PX, sy = 1.4 * PX;
     const fx = W.fx;
     // слияния: E (21) — ThunderE0..4 по 0.05 с, наклон ±15°; F (79) — ThunderF0..4 по 0.08 с; H (106) — ThunderH0..6 по 0.07 с
-    if (kind === 'E' || kind === 'F' || kind === 'H') {
-      const keys = kind === 'E' ? E_BOLT : kind === 'F' ? F_BOLT : H_BOLT, dt = kind === 'E' ? 0.05 : kind === 'F' ? 0.08 : 0.07;
-      const tilt = kind === 'E' ? (Math.random() * 31 - 15) * DEG : 0;
-      fx.anim(x, by, keys, dt, dt, sx, sy, { hook: (img) => img.setRotation(tilt) });
+    // E (21, Гнев небес) — ThunderE_Animation (C_Battle_AllyExplosion.c:23616): E0 белая 0.05 с; с шансом 1/2 пустой кадр 0.03 с;
+    // затем E1..E4 по 0.05 с цветом (1, 1, 0.87), E4 ещё 3 шага по 0.05 с с альфой 0.6 / 0.4 / 0.2. Transform_ThunderField (поворот −15..+15°)
+    // — родитель разряда, стоит в центре взрыва: разряд (0, 7.2) поворачивается вокруг точки удара, а не вокруг своего центра.
+    if (kind === 'E') {
+      const th = (Math.random() * 31 - 15) * DEG, r = -th;        // Unity z против часовой; Phaser — по часовой
+      const bx = x + Math.sin(r) * 7.2 * U, byy = y - Math.cos(r) * 7.2 * U;
+      type Step = { tex: number; a: number; tint: boolean; w: number };
+      const stp: Step[] = [{ tex: 0, a: 1, tint: false, w: 0.05 }];
+      if (Math.random() < 0.5) stp.push({ tex: -1, a: 1, tint: false, w: 0.03 });
+      stp.push({ tex: 1, a: 1, tint: true, w: 0.05 }, { tex: 2, a: 1, tint: true, w: 0.05 }, { tex: 3, a: 1, tint: true, w: 0.05 },
+        { tex: 4, a: 1, tint: true, w: 0.05 }, { tex: 4, a: 0.6, tint: true, w: 0.05 }, { tex: 4, a: 0.4, tint: true, w: 0.05 }, { tex: 4, a: 0.2, tint: true, w: 0.05 });
+      const ends: number[] = []; let tt0 = 0; for (const q of stp) { tt0 += unityWait(q.w); ends.push(tt0); }
+      fx.anim(bx, byy, [E_BOLT[0], E_BOLT[0]], 0.01, 0.01, sx, sy, {
+        last: tt0 - 0.01,
+        hook: (img, tt) => {
+          let i = ends.findIndex((e) => tt < e - 1e-9); if (i < 0) i = ends.length - 1;
+          const q = stp[i];
+          img.setRotation(r).setAlpha(q.tex < 0 ? 0 : q.a);
+          if (q.tex >= 0) img.setTexture(E_BOLT[q.tex]);
+          if (q.tint) img.setTint(0xffffde); else img.clearTint();
+        },
+      });
+      return;
+    }
+    // слияния: F (79) — ThunderF0..4 по 0.08 с; H (106) — ThunderH0..6 по 0.07 с
+    if (kind === 'F' || kind === 'H') {
+      const keys = kind === 'F' ? F_BOLT : H_BOLT, dt = kind === 'F' ? 0.08 : 0.07;
+      fx.anim(x, by, keys, dt, dt, sx, sy);
       return;
     }
     // G (82) — ThunderG0–2 случайный, гаснет как B
