@@ -579,7 +579,7 @@ export class ArtifactSet {
     if (n.has(102)) { if (this.sHydra[i] < 65535) this.sHydra[i]++; if (this.sHydra[i] <= 25) amount += e.hp * 0.01; } // Гидра
     if (y.has(38)) amount *= 1 + 0.01 * this.sHydra[i];                                           // Медуза
     if (src === 'satellite') {
-      if (n.has(147)) { if (this.sSaw[i] < 50) this.sSaw[i]++; amount *= 1 + 0.005 * this.sSaw[i]; }   // Пильный диск: Unit_Damage, min(n+1, 50), ×(1+0.005·n) — макс. +25%
+      if (n.has(147)) { if (this.sSaw[i] < 100) this.sSaw[i]++; amount *= 1 + 0.005 * this.sSaw[i]; }   // Пильный диск: ×(1+0.005·n); потолок 100 ударов = +50% по описанию (решение Дениса; в коде оригинала min 50 = +25%)
       if (n.has(113) && this.boomDepth === 0) {                                                  // Энергия ядра
         this.boomDepth++;
         areaDamage(e.x, e.y, 28, amount, 0, 'Энергия ядра');
