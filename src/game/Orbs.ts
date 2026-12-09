@@ -134,7 +134,8 @@ export class Orbs {
     for (let i = 0; i < FIELD.slots; i++) {
       if (Math.random() >= ch) continue;
       const r = 1 + ((Math.random() * 188) | 0);
-      const kind: OrbKind = r === 1 ? 'l' : r <= 18 ? 'm' : 's';
+      // Специфика (116, AllManaBall_S_GradeNum = 1): CreateItem_Field @0x10cbbb0 — малая сразу рождается средней (только сферы поля)
+      const kind: OrbKind = r === 1 ? 'l' : r <= 18 || W.stats.artFx[63] ? 'm' : 's';
       const o = this.drop(cx * T + (Math.random() * 2 - 1) * FIELD.spread, cy * T + (Math.random() * 2 - 1) * FIELD.spread, kind, 1, true);
       if (o) { o.tx = cx; o.ty = cy; }
     }
@@ -190,8 +191,8 @@ export class Orbs {
       if (A.orbFx) A.onLifeOrb(v); // Жизненный щит, Глаз смотрящего
       W.player.heal(v);
     } else {
-      // Специфика (artFx[63]): малые сферы считаются средними; Фонарь/Ртуть (artFx[45]): опыт от сфер +N%
-      const kind = o.kind === 's' && s.artFx[63] ? 'm' : o.kind;
+      // Фонарь/Ртуть (artFx[45]): опыт от сфер +N%
+      const kind = o.kind;
       // мана-валюта (торговец): малая/средняя +1, большая +5; опыт — по формуле оригинала
       // Obtain_Item: MoneyNum += (1 + ManaBallObtainRatio·0.01) × {1, 1, 5} — у всех трёх сфер (C_Battle_Item.c:2253/2299/2342)
       W.mana += (kind === 'l' ? 5 : 1) * o.value * (1 + (s.artFx[45] ?? 0) / 100);

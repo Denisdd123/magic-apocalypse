@@ -241,6 +241,18 @@ function gravityWave() {
   W.artifacts.gravityWaves.push(tick);
 }
 
+/** Коса жнеца: Unit_InstantDeath @0x119aa2c → BulletHitStart(DeadlyAttackID). ID 11 (Start_Unit) — BulletHit11_Animation:
+ *  спрайт BulletHit 11 (221 px, 100 px/ед.), масштаб 1, без поворота; белый 0.05 с, затем красный (1, 0, 0) альфа 1/0.75/0.5/0.25 по 0.05 с.
+ *  С «Некромантом» (синергия 9) ID = 11 + 1 = 12 — в BulletHitStart такого нет, анимации нет */
+function reaperHit(x: number, y: number) {
+  const sc = W.scene, img = sc.add.image(x, y, 'Bullet11Hit').setScale(ORIG_U / 100).setDepth(DEPTH.fx);
+  let i = 0;
+  sc.time.addEvent({ delay: 50, repeat: 4, callback: () => {
+    if (++i > 4) { img.destroy(); return; }
+    img.setTint(0xff0000).setAlpha(1 - 0.25 * (i - 1));
+  } });
+}
+
 /** Разовые эффекты при получении */
 const ON_GET: Record<number, () => void> = {
   66: () => { for (let i = 0; i < 50; i++) { const p = around(2 * ORIG_U, 10 * ORIG_U); W.orbs.drop(p.x, p.y, 'l'); } }, // Камень мудреца: CreateItem_Character(−3, 50)
@@ -548,7 +560,7 @@ export class ArtifactSet {
       // Загробный мир: заряженные враги гибнут от удара
       if (this.underCharges > 0 && !e.elite) { this.underCharges--; this.killedByUnder = e; return e.hp + 1; }
       // Коса жнеца: мгновенная смерть при первом ударе
-      if (first && n.has(98) && Math.random() < 0.08) { this.reaped = e; return e.hp + 1; }
+      if (first && n.has(98) && Math.random() < 0.08) { this.reaped = e; if (!y.has(9)) reaperHit(e.x, e.y); return e.hp + 1; }
     }
     if (!crit && src) { const sc = s.spellCrit[src]; if (sc && Math.random() < sc) crit = true; } // Сюрикен
     if (!crit && first && n.has(60)) crit = true;                                                // Убийство
@@ -648,15 +660,27 @@ export class ArtifactSet {
     this.bellN += k;
     if (this.bellN < 444) return;
     this.bellN = 0;
-    const P = W.player, hw = 3.6 * ORIG_U, hh = 6.4 * ORIG_U;
-    // Obj_EnemyDeathBellGround_Destroy: коробка 7.2 × 12.8 ед.; Unit_Destroy_DeathBell — элитки и боссы (эффект 6) не задеваются
-    this.boomDepth += 2;                                     // IsDestroySimple: без взрывов при смерти
+    const P = W.player, hw = 3.6 * ORIG_U, hh = 6.4 * ORIG_U, sc = W.scene;
+    // Play_DeathBellEffect @0x11661ec: Obj_EnemyDeathBellGround_Destroy (коробка 7.2 × 12.8 ед.) на 0.08 с;
+    // C_DestroyEnemy_DeathBell → Unit_Destroy_DeathBell: кроме особого эффекта 6 (элитки, боссы) — Play_Unit_Disappear_DeathBell:
+    // коллайдер выкл., альфа 1 − 0.1·i, 10 шагов по 0.08 с, затем Play_Unit_Death (IsDestroy — без взрывов; награда у нас сразу)
+    this.boomDepth += 2;
     W.enemies.grid.query(P.x, P.y, Math.hypot(hw, hh), (e) => {
       if (e.elite || e.cat >= 3 || e.type.id === 'boss') return;
-      if (Math.abs(e.x - P.x) <= hw && Math.abs(e.y - P.y) <= hh) W.enemies.kill(e, false, true);
+      if (Math.abs(e.x - P.x) > hw || Math.abs(e.y - P.y) > hh) return;
+      const g = e.img, ghost = sc.add.image(g.x, g.y, g.texture.key, g.frame.name).setScale(g.scaleX, g.scaleY).setFlipX(g.flipX)
+        .setOrigin(g.originX, g.originY).setDepth(g.depth).setRotation(g.rotation);
+      let i = 0;
+      sc.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++i >= 10) ghost.destroy(); else ghost.setAlpha(1 - 0.1 * i); } });
+      W.enemies.kill(e, true, true, true);
     });
     this.boomDepth -= 2;
-    W.fx.burst(P.x, P.y, hw, 0xcfc6ff, 0.6, 'ring');
+    // SpriteRenderer_EffectGround_DeathBell: UI_WhiteGround × 2 (14.4 × 25.6 ед. — весь экран), z −9 — поверх юнитов,
+    // цвет (0.3, 0.9, 1), альфа 0.2, затем 0.2 − 0.02·i, i = 1..10 по 0.08 с
+    const cam = sc.cameras.main;
+    const r = sc.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0x4de6ff, 0.2).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.top);
+    let j = 0;
+    sc.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++j > 10) r.destroy(); else r.setAlpha(0.2 - 0.02 * j); } });
   }
 
   private genieN = 0;
@@ -807,7 +831,8 @@ export class ArtifactSet {
     for (const k in this.dynSpell) { s.addSpellDmg(k, -this.dynSpell[k]); this.dynSpell[k] = 0; }
     if (this.dynArmor) { s.dmgTaken = (s.dmgTaken - this.dynArmor) / (1 - this.dynArmor); this.dynArmor = 0; }
 
-    const manaRatio = P.xpNeed > 0 ? Math.min(1, P.xp / P.xpNeed) : 0;
+    // Unit_StatBuff (Мантия 109, Магический щит 104): уровень < предела → мана / нужно, иначе 1 (на пределе полоса полная)
+    const manaRatio = P.level >= P.levelMax && P.levelAdd >= P.levelAddMax ? 1 : P.xpNeed > 0 ? Math.min(1, P.xp / P.xpNeed) : 0;
     // 2. враги, здоровье
     if (syn(4)) this.add1('enemyHpRed', s.enemyHpRed * 0.15);                      // Веном ×1,15
     if (has(216)) this.add1('hpPct', s.enemyHpRed);                                // Оккультный

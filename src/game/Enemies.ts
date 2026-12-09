@@ -701,7 +701,8 @@ export class Enemies {
   }
 
   /** simple — IsDestroySimple («Колокол смерти»): всё как при обычной смерти, но без взрыва трупа */
-  kill(e: Enemy, destroyed = false, simple = false) {
+  /** quiet — без DUnit-анимации смерти (Колокол смерти рисует своё таяние) */
+  kill(e: Enemy, destroyed = false, simple = false, quiet = false) {
     if (!e.alive) return;
     e.alive = false;
     if (!simple) this.tryDetonate(e);
@@ -721,7 +722,7 @@ export class Enemies {
       return;
     }
     // DUnit-анимация смерти (Unit_DeathMotion), цвет DeathColor
-    mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size, W.waves.zone);
+    if (!quiet) mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size, W.waves.zone);
     if (e.elite) {
       // Play_Unit_Death, tag "99": счёт проклятой руны, затем Random(1, 400): ≤270 средняя, ≤395 большая, 396–399 руны 31–34
       W.pickups.eliteKilled(e.x, e.y);
