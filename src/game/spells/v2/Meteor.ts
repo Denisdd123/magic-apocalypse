@@ -113,8 +113,8 @@ class Meteor extends DataSpell {
   // ———— Play_Meteor ————
   private *loop(): Generator<number, void, unknown> {
     if (this.once) { yield* this.pandora(); this.castDone = true; return; }
-    yield this.pSpeed;
     if (this.hasCombo(5)) { yield* this.warClimate(); return; }
+    yield this.pSpeed;
     for (;;) {
       if (this.hasCombo(41)) yield* this.flameStorm();
       else {
@@ -261,12 +261,27 @@ class Meteor extends DataSpell {
     }, ROCK_E, null);   // ExplosionAttack 93: Trail выключен
   }
 
-  /** 5 Военный климат (Com01, ID 25, MeteorD): поток в ±4.6 × ±5.8 ед., пауза PSpeed'·Random(0.2, 1.0) */
+  /**
+   * 5 Военный климат (Com01, ID 25, MeteorD; без ульты 5), C_Battle_AllyUnit.c:16873-17010.
+   * Залп = MeteorNum метеоров в ±4.6 × ±5.8 ед., пауза между ними PSpeed'·Random(0.2, 1.0) (после последнего паузы нет).
+   * Конец залпа: 140 Портал (эффект 338 = %) — с шансом весь залп повторяется после 0.03 с (IsMeteorAddCast, без цепочки,
+   * «пятый элемент» на допкасте не вызывается); иначе пауза PSpeed'·fifth()·Random(0.7, 1.0).
+   */
   private *warClimate(): Generator<number, void, unknown> {
+    const ps = () => Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
+    yield ps();   // состояние 0: WaitForSeconds(UnitApply_MeteorPSpeed)
     for (;;) {
-      this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U);
-      const ps = Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
-      yield ps * rnd(0.2, 1.0) * this.fifth();
+      for (let i = 1; i <= this.count; i++) {
+        this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U);
+        if (i < this.count) yield ps() * rnd(0.2, 1.0);
+      }
+      if (!this.extraCast && (W.stats.artFx[338] ?? 0) >= 1 + Math.floor(Math.random() * 100)) {
+        this.extraCast = true;
+        yield 0.03;
+        continue;
+      }
+      this.extraCast = false;
+      yield ps() * this.fifth() * rnd(0.7, 1.0);
     }
   }
 

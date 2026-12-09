@@ -174,8 +174,9 @@ class Cyclone extends DataSpell {
       if (this.hasCombo(25)) {
         // Повелитель тайфуна: 3 залпа ×Num через 0.25 с, направления AimPlus = i
         const a0 = Math.atan2(list[0].e.y - P.y, list[0].e.x - P.x);
+        const pw = this.power('typhoon');   // Com03: счётчик Опахала раз на серию из 3 залпов, Power общий
         for (let x = 0; x < 3; x++) {
-          for (let i = 0; i < this.num; i++) this.make('typhoon', a0 + (i / this.num) * Math.PI * 2 + rnd(-25, 25) * DEG);
+          for (let i = 0; i < this.num; i++) this.make('typhoon', a0 + (i / this.num) * Math.PI * 2 + rnd(-25, 25) * DEG, pw);
           if (x < 2) yield 0.25;
         }
         yield (this.pSpeed + 0.03) * this.fifth();
@@ -236,13 +237,16 @@ class Cyclone extends DataSpell {
     }
   }
 
-  /** 141 Опахало (эффект 410 = 5): каждый 6-й вихрь — урон ×2, размер ×1.75 (в коде; Пустоты и слияние 50 — ×1.5) */
+  /** 141 Опахало (эффект 410): каждый (N+1)-й вихрь — урон ×2 (PowerVar01), размер ×PowerVar02 (множит размер S до формул; Bullet_Create asm).
+   *  PowerVar02: Play_Tornado (a/c/neutron 80) 1.75; Play_Void (b, orbit 76) 1.5; Com03 (typhoon 88) 1.65 (0x636ae0);
+   *  Com04 (super 95) 1.6; Com05 (hole 104) 1.75 (asm 0x1086c08) */
   private power(kind: Kind): [number, number] {
     const n = W.stats.artFx[410] ?? 0;
-    if (this.once || n < 1 || (kind !== 'a' && kind !== 'c' && kind !== 'b' && kind !== 'hole' && kind !== 'super')) return [1, 1];
+    if (this.once || n < 1) return [1, 1];
     if (this.powerN < n) { this.powerN++; return [1, 1]; }
     this.powerN = 0;
-    return [2, kind === 'a' || kind === 'c' ? 1.75 : kind === 'super' ? 1.6 : 1.5];   // Com04: PowerVar (2.0, 1.6)
+    const PS: Record<Kind, number> = { a: 1.75, c: 1.75, neutron: 1.75, b: 1.5, orbit: 1.5, typhoon: 1.65, super: 1.6, hole: 1.75 };
+    return [2, PS[kind]];
   }
 
   /** 50: StartInformation_B @0x11dea90 — урон% = 100 + %урона + 3·(%длительности: MTimeU 0xdec + общий), × (TornadoNum·3 + 8) вместо ×8 из данных */
@@ -252,10 +256,11 @@ class Cyclone extends DataSpell {
   }
 
   // ———— создание (TornadoAttack) ————
-  private make(kind: Kind, ang: number) {
+  private make(kind: Kind, ang: number, pw?: [number, number]) {
     const P = W.player;
-    // 39: размер +20 % за каждый объединённый вихрь, урон ×4 (StartInformation_B @0x11ddb38)
-    const S = this.size + (kind === 'super' ? 0.2 * (this.num - 1) : 0);
+    const [pd, ps] = pw ?? this.power(kind);   // typhoon: общий pw на серию из 3 залпов
+    // 39: размер +20 % за каждый объединённый вихрь, урон ×4 (StartInformation_B @0x11ddb38); ×ps — PowerVar02 множит размер S
+    const S = (this.size + (kind === 'super' ? 0.2 * (this.num - 1) : 0)) * ps;
     let x = P.x, y = P.y, tex = T.a, sc = S * 0.375, coll = 2.5, v = 3.0 * 0.026 / TA, grow = S * 0.375 * 0.0075, expand = 0;
     let life = this.durSec, fade = 3, fadeA = 0.1875, tint = 0xffffff;
     switch (kind) {
@@ -271,14 +276,12 @@ class Cyclone extends DataSpell {
       case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC; break;
       // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
       // 14: StartInformation_B @0x11dabe4 — TornadoSize = база·(100 + бонусы + 25·(Num − 1))% → S + 0.25·(Num − 1), затем масштаб S·0.12 + 0.3
-      case 'neutron': { const Sn = S + 0.25 * (this.num - 1); sc = Sn * 0.12 + 0.3; coll = 5; v = 2.5; grow = 0; expand = Sn * 0.05625; } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
+      case 'neutron': { const Sn = S + 0.25 * (this.num - 1) * ps; sc = Sn * 0.12 + 0.3; coll = 5; v = 2.5; grow = 0; expand = Sn * 0.05625; } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
       // 25 (ID 88): Expand 0.01 (×0.998), скорость Speed·CulVar·0.06 за тик, CulVar ×0.99 (AnimationF); угасание 4 тика
       case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0; expand = 0.01; v = 3.0 * 0.06 / TC; fade = 4; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
       // 39 (ID 95): Expand 0.008; DurationG стартует на 13-м тике появления (AnimationG)
       case 'super': sc = S * 0.18 + 0.25; coll = 7; v = 0; grow = 0; expand = 0.008; life += 13 * TC; fade = 10; break;
     }
-    const [pd, ps] = this.power(kind);
-    sc *= ps; grow *= ps; expand *= ps;
     const img = (this.pool.pop() ?? W.scene.add.image(0, 0, tex)).setTexture(tex).setVisible(true)
       .setDepth(DEPTH.zone).setBlendMode(kind === 'a' || kind === 'c' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setTint(tint).setAlpha(0.75).setRotation(ang);
