@@ -37,7 +37,7 @@ const ARROW = seq('Incinerate3', 3), SM3 = ['BulletSmoke3_04'];
 const BARROW = seq('Incinerate3', 4, '_s'), BARROW_K = 4;   // _s: обрезка по центру + сглаженный ×4 (масштаб /4)
 const B8 = 'Bullet8_01', SM8 = seq('BulletSmoke8', 3), EX8 = seq('Explosion8', 8);
 const B10 = 'Bullet10_01', SM10 = seq('BulletSmoke10', 3), HIT10 = seq('Bullet10Hit', 6);
-const EX98 = seq('Explosion98', 11), BEAM = seq('Incinerate20', 10, '_s'), BEAM_KX = 1, BEAM_KY = 3;   // _s: обрезка по центру, сглаженный ×1 по X, ×3 по Y (по X растяжение мало; ×2/×4 — 90 МБ видеопамяти)
+const EX98 = seq('Explosion98', 11), BEAM = seq('Incinerate20', 10, '_s'), BEAM_KX = 1, BEAM_KY = 3;   // _s: обрезка по центру, ядро сглажено по Y (Гаусс 1.6 px — отступление: тонкая линия 1–2 px при растяжении ×4.45 давала ступеньки), ×1 по X, ×3 по Y
 /** список загрузки (GameScene.preload): [ключ, путь] */
 export const BOLT_LOAD: [string, string][] = [
   ...[B1, ...SM1, ...ARROW, ...BARROW, ...SM3, B8, ...SM8, ...EX8, B10, ...SM10, ...HIT1, ...HIT10, ...EX98, ...BEAM].map((k): [string, string] => [k, `${O}${k}.webp`]),
