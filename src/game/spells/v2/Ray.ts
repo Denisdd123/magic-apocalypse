@@ -96,7 +96,7 @@ class Ray extends DataSpell {
   private spawnTrail(ang: number, sv: number, sy: number, t0: number) {
     let s = this.trail.find((x) => !x.on);
     if (!s) {
-      if (this.trail.length >= 240) return;   // пул оригинала — 120; отступление по просьбе Дениса: 240 (больше остаточных образов)
+      if (this.trail.length >= 120) return;   // пул оригинала — 120
       s = { img: W.scene.add.image(0, 0, R('Incinerate36_02')).setDepth(DEPTH.projectile), t: 0, sv, ang, sy, on: false };
       this.trail.push(s);
     }
@@ -259,16 +259,13 @@ class Ray extends DataSpell {
         if (i < 6) {
           d.rz += Math.max(d.plus + d.way, -2.31); d.plus += d.way * 0.33;
           this.spawnTrail(d.base - d.rz * DEG, 0, csy, te);   // J_Duration: по отрезку за тик, SV01 = 0
-          this.spawnTrail(d.base - (d.rz - 0.5 * Math.max(d.plus + d.way, -2.31)) * DEG, 0, csy, te);   // отступление по просьбе Дениса: +промежуточный отрезок
         } else if (i < 6 + J) {
           // J_Animation: до 9 отрезков за тик (RotZ += Plus перед каждым), SV01 = 8 − номер в тике
-          // отступление по просьбе Дениса: между отрезками оригинала — ещё по одному на полшаге (след вдвое гуще, хитбокс не меняется)
-          for (let m = 0; m < 9; m++) { this.spawnTrail(d.base - (d.rz + d.plus * 0.5) * DEG, 8 - m, csy, te); d.rz += d.plus; this.spawnTrail(d.base - d.rz * DEG, 8 - m, csy, te); }
+          for (let m = 0; m < 9; m++) { d.rz += d.plus; this.spawnTrail(d.base - d.rz * DEG, 8 - m, csy, te); }
           if (i === 6) { d.h58 = 5; d.cy58 = -2 * d.way; } else { d.h58 = 8; d.cy58 = -3.3 * d.way; }
         } else if (i < len) {
           d.plus += d.way * -0.005; d.rz += d.plus;
           this.spawnTrail(d.base - d.rz * DEG, 0, csy, te);   // состояние 2: по отрезку за тик, SV01 = 0
-          this.spawnTrail(d.base - (d.rz - 0.5 * d.plus) * DEG, 0, csy, te);   // отступление по просьбе Дениса: +промежуточный отрезок
           if (i - 6 - J === 1) { d.h58 = 2; d.cy58 = 0; }
         } else d.rz += d.way * 1.2;
       }
@@ -362,8 +359,8 @@ class Ray extends DataSpell {
   private visJ(b: OBullet) {
     const d = b.data, t = b.t, Tj = 0.18 + (d.J58 as number) * TICK, tailAt = Tj + 0.33;
     const beam = t < tailAt ? 'Incinerate36_02' : t < tailAt + TICK ? 'Incinerate31_10' : t < tailAt + 2 * TICK ? 'Incinerate31_11' : 'Incinerate31_12';
-    setBeam(b.img, beam); // отступление по просьбе Дениса: главный луч тоньше на 30 % (только вид; хитбокс считается по d.sy и не меняется)
-    b.img.setScale(PX, PX * (d.sy as number) * 0.7).clearTint().setAlpha(1);
+    setBeam(b.img, beam);
+    b.img.setScale(PX, PX * (d.sy as number)).clearTint().setAlpha(1);
     d.dot.setTexture(R('Incinerate31_03')).clearTint().setAlpha(1);
     let a: number;
     if (t < Tj) a = 0.05 * Math.min(5, Math.floor(t / TICK + 1e-6));
