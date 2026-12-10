@@ -23,7 +23,7 @@ export class Effects {
   private get(tex: string) {
     let img = this.pool.pop();
     if (!img) img = this.scene.add.image(0, 0, tex).setDepth(DEPTH.fx);
-    img.setTexture(tex).setVisible(true).setAlpha(1).setRotation(0).clearTint().setBlendMode(Phaser.BlendModes.ADD);
+    img.setTexture(tex).setOrigin(0.5).setVisible(true).setAlpha(1).setRotation(0).clearTint().setBlendMode(Phaser.BlendModes.ADD);
     return img;
   }
 

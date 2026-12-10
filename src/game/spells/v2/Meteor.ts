@@ -310,6 +310,9 @@ class Meteor extends DataSpell {
 
   /** 41 Пламенный шторм (Com03, ID 97): лучи 360/AddNum от 90°, шаг 1.84 ед., центр маг + 0.5 ед. вверх, ряд за рядом через 0.2 с */
   private *flameStorm(pw = 1): Generator<number, void, unknown> {
+    // Phaser при zoom ≠ 1 (мы рисуем в dpr-разрешении) включает pixelArt → ВСЕ текстуры NEAREST; сглаженные ×2 кадры огня/подложки без LINEAR
+    // уменьшаются «лесенкой». Включаем билинейный фильтр только этим текстурам (экранное увеличение ≤ 1: ×2 · Area·0.55…)
+    for (const k of [...EX97, T.land6]) W.scene.textures.get(k)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     const A = this.area;
     const k = A >= 1.99 ? 3 : A >= 1.66 ? 2 : A >= 1.33 ? 1 : 0;
     const rays = 5 + k, dmg = this.dmg * pw * (10 + 5 * k) / 10;   // данные ×10

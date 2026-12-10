@@ -287,9 +287,13 @@ class Ezone extends DataSpell {
       const k = RING[f].endsWith('_s') ? 0.25 : 1;
       HEX.forEach(([hx, hy, rot], j) => {
         sp[j].setTexture(RING[f]).setOrigin(RING_PIV[f][0], 1 - RING_PIV[f][1]).setPosition(px + hx * sc * U, py - hy * sc * U)
-          .setRotation(-rot * DEG).setScale(sc * PX * k).setVisible(true);
+          .setRotation(-rot * DEG).setScale(sc * PX * k).setVisible(true).setAlpha(1);
       });
     };
+    // отступление по просьбе Дениса: в оригинале последний кадр (FireRing34) держится до следующего залпа, не гаснет;
+    // здесь след после круга плавно гаснет сам за FADE мс (новый залп рисует новый круг поверх)
+    const FADE = 2500;
+    let fade: Phaser.Tweens.Tween | null = null;
     let n = 0;
     // до первого залпа в сцене стоит FireRing33; корень Start_FrozenHeart: localScale = Cul − 0.2
     this.park = { x: W.player.x, y: W.player.y };
@@ -298,6 +302,7 @@ class Ezone extends DataSpell {
       yield this.aDelay + 0.25;
       c.hits.clear(); c.on = true;
       this.park = { x: W.player.x, y: W.player.y };
+      fade?.stop(); fade = null;
       if (n > 3) n = 0;
       n++;
       c.dmg = this.dmg * n;
@@ -309,6 +314,7 @@ class Ezone extends DataSpell {
         yield ICE_WAIT[f];
       }
       c.on = false; c.hl = 0;
+      fade = W.scene.tweens.add({ targets: sp, alpha: 0, duration: FADE, ease: 'Sine.easeIn', onComplete: () => sp.forEach((im) => im.setVisible(false)) });
     }
   }
 }

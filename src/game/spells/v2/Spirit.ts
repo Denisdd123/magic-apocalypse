@@ -63,6 +63,12 @@ const SPEAR = seq('sp_inc20', 10);
 /** Сверхновая 53: SpriteList_Explosion01…09[107] = Explosion107_01..09 (512 px, PPU 100) */
 const NOVA = seq('sp_nova', 9);
 const SM19 = seq('sp_smoke19', 4), SM31 = seq('sp_smoke31', 4), SM43 = seq('sp_smoke43', 4);
+/** Сверхновая 107: Sprite_Bullet01 = SpriteList_Incinerate00[35] (BulletAttack @0x1135xxx: list +0x2c0, элемент +0x138 = [35]) — Incinerate35_00, 156×62 px, pivot (0.237, 0.5) */
+const NOVA_SHOT = 'sp_inc35';
+const NOVA_SHOT_PIVOT: [number, number] = [0.23708935, 1 - 0.50051045];
+/** дымок снаряда 107: Apply_BulletSmokeID = 5 → BulletSmoke5_01..03 (полоски; pivot каждого кадра свой), цвет (1, 1, 1) */
+const SM5 = seq('sp_smoke5', 3);
+const SM5_PIVOT: [number, number][] = [[0.16023408, 1 - 0.50124055], [-0.1762373, 1 - 0.49954122], [-0.7421597, 1 - 0.4680934]];
 /** Мечи 22: 5 шагов взмаха → кадры клинка 1, 2, 3, 4 и 8 (коллайдер шагов 1–4 совпадает с кадрами 1–4 клинка, шаг 5 — OFF = кадр 8) */
 const SWORD_FR = [0, 1, 2, 3, 7];
 /** пауза кадра D «выстрел» (SpiritMotionFirstDelay 0xC70): база 0.2 (не найдено — как было), Ракета 0.18, Клинок 0.5, Фамильяр 0.1 */
@@ -76,6 +82,8 @@ export const SPIRIT_LOAD: [string, string][] = [
   ['sp_inc5', `${D}Incinerate5_00.webp`],
   ['sp_inc10', `${D}Incinerate10_00.webp`],
   ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.webp`]),
+  [NOVA_SHOT, `${D}Incinerate35_00.webp`],
+  ...SM5.map((k, i): [string, string] => [k, `${D}BulletSmoke5_0${i + 1}.webp`]),
   ...seq('Incinerate18', 8).map((k, i): [string, string] => [BLADE[i], `${D}${k}.webp`]),
   ...seq('Incinerate20', 10).map((k, i): [string, string] => [SPEAR[i], `vfx/bolt/orig/${k}.webp`]),
   ...([19, 31, 43] as const).flatMap((n) => seq(`BulletSmoke${n}`, 4).map((k, i): [string, string] => [`sp_smoke${n}_0${i + 1}`, `${D}${k}.webp`])),
@@ -108,6 +116,7 @@ class Spirit extends DataSpell {
    * scale (1.85, 1.75), кадры Explosion107; на шаге 20 (t = 0.63 с; Fast — на шаге 9, 0.30 с) возврат в Obj_UnitSpiritMid, localPosition (0, 0.6),
    * scale 1, затем Play_SuperNova_Motion. Лучи 107 вылетают из мирового положения духа (Bullet_Create(..., Transform_ObjPGUnit = дух [1])).
    */
+  private dim: Phaser.GameObjects.Rectangle | null = null;
   private nv = { t: 1e9, fast: false, x: 0, y: 0, det: false, back: false };
 
   mods(): Mod[] {
@@ -181,6 +190,10 @@ class Spirit extends DataSpell {
       u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : this.novaMode ? PX * 0.95 * NOVA_SCALE : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
     });
     if (!this.co) this.co = new Co(this.attackLoop());
+    if (this.novaMode) {
+      // zoom ≠ 1 → Phaser pixelArt → NEAREST у всех текстур; кадры Сверхновой растут >1× на экране — включаем билинейный фильтр только им
+      for (const k of [...NOVA, NOVA_SHOT, ...SM5, ...unitFrames(12)]) W.scene.textures.get(k)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
     if (this.familiar && (!this.famCo || this.famNova !== this.hasCombo(53))) {
       this.famNova = this.hasCombo(53);
       this.famCo = new Co(this.famNova ? this.novaLoop() : this.familiarLoop());
@@ -189,6 +202,7 @@ class Spirit extends DataSpell {
 
   destroy() {
     this.bullets.destroy();
+    this.dim?.destroy(); this.dim = null;
     for (const u of this.units) u.img.destroy();
     this.units = []; this.co = null; this.famCo = null;
   }
@@ -252,7 +266,12 @@ class Spirit extends DataSpell {
   }
 
   /** SpiritPSpeed ветки 53 (StartInformation_B @0x11ded64…0x11ded98): 2·P + 0.2 (const @0x636248), P = UnitApply_SpiritPSpeed (0xC5C) до ветки — пауза Фамильяра */
-  private get novaPS() { return 2 * this.rhythm[1] + 0.2; }
+  private get novaPS() {
+    // P — UnitApply_SpiritPSpeed уже с ×5 Фамильяра, но БЕЗ «×2» слияния: оно и есть «2·P» этой ветки (в данных мод cd ×2 дублирует — снимаем, иначе 17 с вместо 8)
+    const N = this.num, D = Math.max(0.01, 0.135 * 15 / (N + 14));
+    const P = Math.max((this.cdOrig(0.9) / 10) * this.cdGlobal - D, 0.05) * 5;
+    return 2 * P + 0.2;
+  }
   /** SpiritMotionFirstDelay ветки 53 (@0x11ded94): 1.8 (0x635a74) / (SpiritPSpeed / 0.32 (0x635bf0)) — приращение масштаба духа в Play_SuperNova_Motion */
   private get novaD() { return (1.8 * 0.32) / this.novaPS; }
 
@@ -289,6 +308,11 @@ class Spirit extends DataSpell {
     const ret = nv.fast ? 0.30 : 0.63;
     if (nv.det && nv.t >= ret) { nv.det = false; nv.back = true; }
     const P = W.player;
+    // Sprite_EffectGround_Spirit (UI_WhiteGround 720×1280, scale 2, на весь экран) — чёрное затемнение: альфа 0.4 − 0.02·i (Fast: 0.2 − 0.02·i), i каждые 0.03 с, 21 (Fast 11) шагов
+    if (!this.dim) this.dim = W.scene.add.rectangle(0, 0, 4000, 4000, 0x000000).setScrollFactor(0).setDepth(DEPTH.projectile - 1).setVisible(false);
+    const di = Math.floor(nv.t / TICK + 1e-6), dn = nv.fast ? 11 : 21;
+    const da = (nv.fast ? 0.2 : 0.4) - 0.02 * di;
+    this.dim.setVisible(nv.t < 1e8 && di < dn && da > 0).setAlpha(Math.max(0, da));
     if (nv.t < ret) {
       const t = nv.t;
       const trans = nv.fast ? 0.27 : 0.51;
@@ -297,19 +321,21 @@ class Spirit extends DataSpell {
       return;
     }
     const tm = nv.t - ret, d = this.novaD;
-    const s1 = Math.max(0, Math.min(2.8, 0.3 + d)), s2 = Math.max(0, Math.min(2.8, s1 + d));
+    // Play_SuperNova_Motion: состояние 5 попадает в default (switch) → цикл вечный: A (+d), B, C (+d), D, A (+d), … по 0.08 с; ApplySpiritScale = clamp(0.3 + d·шаги, 0, 2.8)
     const fr = UNITS[UNIT_SET.nova];
-    const k = tm < 0.38 ? 0 : tm < 0.46 ? 1 : tm < 0.54 ? 2 : 3;
-    u.img.setPosition(P.x, P.y - 0.6 * NOVA_SCALE * U).setVisible(tm >= 0.3).setTexture(fr[k]).setScale(PX * (k < 2 ? s1 : s2) * NOVA_SCALE);
+    const j = Math.max(0, Math.floor((tm - 0.3) / 0.08 + 1e-6));
+    const s = Math.max(0, Math.min(2.8, 0.3 + d * (Math.floor(j / 2) + 1)));
+    u.img.setPosition(P.x, P.y - 0.6 * NOVA_SCALE * U).setVisible(tm >= 0.3).setTexture(fr[j % 4]).setScale(PX * s * NOVA_SCALE);
   }
 
   /** Снаряд 107: скорость BulletSpeed·Random(0.01, 0.025) за тик, масштаб Size·0.3 + 0.6, 34 тика, с 30-го — без коллайдера и гаснет */
   private novaRay(x: number, y: number, ang: number) {
     const sc = this.bSize * 0.3 + 0.6;
     const v = (this.mSpeed * (0.01 + Math.random() * 0.015) / TICK) * U;
-    this.bullets.fire({
-      x, y, ang, tex: SHOT_FAM, scaleX: sc, normal: true, sp: v, life: 34 * TICK, dmg: this.shotDmg, pierce: 999,
-      hl: 0.2 * sc * U, hw: 0.005 * sc * U, cx: 0.4 * sc * U, smokeDt: TICK, smokeTint: 0xffe2a8, src: this.def.id,
+    const b = this.bullets.fire({
+      x, y, ang, tex: NOVA_SHOT, scaleX: sc, normal: true, sp: v, life: 34 * TICK, dmg: this.shotDmg, pierce: 999,
+      hl: 0.2 * sc * U, hw: 0.005 * sc * U, cx: 0.4 * sc * U, smokeDt: TICK, src: this.def.id,
+      smokeFrames: SM5, smokeScale: PX, smokePivot: SM5_PIVOT,
       step: (b) => {
         const i = Math.floor(b.t / TICK);
         if (i >= 30) { b.hl = 0; b.img.setAlpha(Math.max(0, 3.3 - 0.1 * i)); return; }
@@ -317,6 +343,7 @@ class Spirit extends DataSpell {
         b.hl = (cx / 2) * sc * U; b.hw = (cy / 2) * sc * U;
       },
     });
+    b.img.setOrigin(NOVA_SHOT_PIVOT[0], NOVA_SHOT_PIVOT[1]);   // pivot спрайта (0.237, 0.5): голова у позиции снаряда
   }
 
   // ———————— снаряды ————————
