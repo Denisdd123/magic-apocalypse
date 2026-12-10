@@ -56,8 +56,8 @@ const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFra
 const SPEAR_SCALE = 1.28;
 /** Сверхновая 53 (StartInformation_B @0x11dee2c, const 0x6360f4 = 1.28): Obj_UnitSpiritMid.localScale = (1.28, 1.28, 1); спрайты духа — индекс 12 (@0x11dee58: массив +0x570, элемент [12], cmp #0xc), UnitSpirit12Motion A–D, холст 128 px */
 const NOVA_SCALE = 1.28;
-/** кратность сглаженных кадров духа 12 (_s6) */
-const NOVA_UP = 6;
+/** кадры духа 12 — родные 128 px (апскейл _s6 убран: мылил и давал блоки), LINEAR как у Unity; NOVA_UP = 1 */
+const NOVA_UP = 1;
 const SHOT = 'sp_inc5', SHOT_FAM = 'sp_inc10';
 const BLADE = seq('sp_inc18', 8);
 /** кадры копья Incinerate20_01..10 — те же файлы, что у луча Бластера */
@@ -80,8 +80,8 @@ const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 export const SPIRIT_LOAD: [string, string][] = [
   ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
   ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u13${l}`, `${D}UnitSpirit13Motion${l}.webp`]),
-  // дух Сверхновой (звезда + свечение): 128 px → ×6 (768 px, smooth_nova_spirit.py) — отступление по просьбе Дениса: при росте до 2.8·1.28 родной размер пикселился; масштаб делится на NOVA_UP
-  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u12${l}`, `${D}UnitSpirit12Motion${l}_s6.webp`]),
+  // дух Сверхновой (звезда + свечение): родные 128 px, без апскейла
+  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u12${l}`, `${D}UnitSpirit12Motion${l}.webp`]),
   ['sp_inc5', `${D}Incinerate5_00.webp`],
   ['sp_inc10', `${D}Incinerate10_00.webp`],
   ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.webp`]),
