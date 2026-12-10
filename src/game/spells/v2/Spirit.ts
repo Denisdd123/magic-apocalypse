@@ -102,6 +102,13 @@ class Spirit extends DataSpell {
   private co: Co | null = null;
   private famCo: Co | null = null;
   private famNova = false;
+  /**
+   * Сверхновая 53: единственный дух (List_Transform_ObjSpirit[1]) и есть вспышка. Play_SuperNova_Effect (@01182b5c) на старте залпа
+   * SetParent(Field_Battle) БЕЗ worldPositionStays-флага (одноаргументный вызов = true) — дух остаётся в мире там, где стоял, пока маг уходит;
+   * scale (1.85, 1.75), кадры Explosion107; на шаге 20 (t = 0.63 с; Fast — на шаге 9, 0.30 с) возврат в Obj_UnitSpiritMid, localPosition (0, 0.6),
+   * scale 1, затем Play_SuperNova_Motion. Лучи 107 вылетают из мирового положения духа (Bullet_Create(..., Transform_ObjPGUnit = дух [1])).
+   */
+  private nv = { t: 1e9, fast: false, x: 0, y: 0, det: false, back: false };
 
   mods(): Mod[] {
     const m = super.mods();
@@ -191,10 +198,12 @@ class Spirit extends DataSpell {
     if (!this.co) this.onChange();
     if (this.familiar) this.famCo?.update(dt); else this.co!.update(dt);
     const P = W.player;
+    if (this.novaMode) { this.novaVisual(dt); this.bullets.update(dt); return; }
+    this.nv.t = 1e9; this.nv.det = false; this.nv.back = false;
     for (const u of this.units) {
       // духи — дочерние объекты мага: стоят на месте относительно него, лёгкое покачивание кадров A–C (0.2 с)
       const x = P.x + u.ox, y = P.y + u.oy;
-      u.img.setPosition(x, y);
+      u.img.setPosition(x, y).setVisible(true);
       u.shotT += dt;
       // кадр D (выстрел) держится SpiritMotionFirstDelay, затем Play_SpiritNN_Motion: A → B → C по 0.2 с (дальше по кругу)
       const fr = UNITS[this.unitSet];
@@ -242,28 +251,56 @@ class Spirit extends DataSpell {
     }
   }
 
-  /** Play_SuperNova_Attack: Rotation = Random(0,180), шаг 360/FireNum; эффект, wait 0.06, круг лучей 107, wait 0.15, wait PSpeed */
+  /** SpiritPSpeed ветки 53 (StartInformation_B @0x11ded64…0x11ded98): 2·P + 0.2 (const @0x636248), P = UnitApply_SpiritPSpeed (0xC5C) до ветки — пауза Фамильяра */
+  private get novaPS() { return 2 * this.rhythm[1] + 0.2; }
+  /** SpiritMotionFirstDelay ветки 53 (@0x11ded94): 1.8 (0x635a74) / (SpiritPSpeed / 0.32 (0x635bf0)) — приращение масштаба духа в Play_SuperNova_Motion */
+  private get novaD() { return (1.8 * 0.32) / this.novaPS; }
+
+  /** Play_SuperNova_Attack: Rotation = Random(0,180), шаг 360/FireNum; эффект, wait 0.06, круг лучей 107 из положения духа, wait 0.15, wait PSpeed */
   private *novaLoop(): Generator<number, void, unknown> {
     for (;;) {
       if (!this.familiar || !this.hasCombo(53)) { yield 0.1; continue; }
       const n = Math.max(1, Math.floor(this.num * 15 * 0.25));
       let rot = Math.random() * 180;
-      const step = 360 / n;
-      this.units[0].shotT = 0;
-      const o0 = this.pos(0);
-      // Play_SuperNova_Effect: дух ×(1.85, 1.75) со спрайтом Explosion107; 21 шаг по 0.03 с (_Fast — 11); 9 кадров растянуты на всё время (раскладка шаг→кадр — оценка, HOLES)
-      const dur = (this.pSpeed <= 0.65 ? 11 : 21) * TICK, fdt = dur / NOVA.length;
-      W.fx.anim(o0.x, o0.y, NOVA, fdt, fdt, PX * 0.95 * NOVA_SCALE * 1.85, PX * 0.95 * NOVA_SCALE * 1.75);   // вспышка — дочерний дух: ×Mid 1.28
+      const step = 360 / n, nv = this.nv, P = W.player;
+      // Play_SuperNova_Effect: дух отцепляется от мага там, где стоит (если уже отцеплен — остаётся на месте), перезапуск t = 0
+      if (!nv.det) {
+        if (nv.back) { nv.x = P.x; nv.y = P.y - 0.6 * NOVA_SCALE * U; } else { const u = this.units[0]; nv.x = P.x + u.ox; nv.y = P.y + u.oy; }
+      }
+      nv.det = true; nv.t = 0; nv.fast = this.novaPS <= 0.65;
       yield 0.06;
-      const o = this.pos(0);
       for (let k = 0; k < n; k++) {
         rot += step;
-        this.novaRay(o.x, o.y, (-rot * Math.PI) / 180); // Unity: угол против часовой, экран y вниз
+        this.novaRay(nv.x, nv.y, (-rot * Math.PI) / 180); // Unity: угол против часовой, экран y вниз
       }
       yield 0.15;
-      // SpiritPSpeed ветки 53 = 2·PSpeed + 0.2 (StartInformation_B @0x11ded80, слагаемое = константа @0x636248)
-      yield Math.max(0.05, this.rhythm[1] + 0.2) * this.fifth();
+      yield Math.max(0.05, this.novaPS) * this.fifth();
     }
+  }
+
+  /**
+   * Вид духа 53: Play_SuperNova_Effect (кадры Explosion107_01..09: 1 — 0..0.03 с, 2 — 0.03, далее каждые 0.06 с (i = 2, 4 … 14), с 0.51 с Sprite_Trans, возврат на 0.63 с;
+   * Fast: кадры каждые 0.03 с, Trans с 0.27, возврат 0.30), затем Play_SuperNova_Motion: 0.3 с пусто, A (scale 0.3 + d), B, C (+ d), D, каждый 0.08 с; d = SpiritMotionFirstDelay.
+   */
+  private novaVisual(dt: number) {
+    const u = this.units[0], nv = this.nv;
+    if (!u) return;
+    nv.t += dt;
+    const ret = nv.fast ? 0.30 : 0.63;
+    if (nv.det && nv.t >= ret) { nv.det = false; nv.back = true; }
+    const P = W.player;
+    if (nv.t < ret) {
+      const t = nv.t;
+      const trans = nv.fast ? 0.27 : 0.51;
+      const f = nv.fast ? Math.floor(t / 0.03 + 1e-6) : t < 0.03 ? 0 : Math.min(8, 1 + Math.floor((t - 0.03) / 0.06 + 1e-6));
+      u.img.setPosition(nv.x, nv.y).setVisible(t < trans).setTexture(NOVA[Math.min(8, f)]).setScale(PX * 1.85, PX * 1.75);
+      return;
+    }
+    const tm = nv.t - ret, d = this.novaD;
+    const s1 = Math.max(0, Math.min(2.8, 0.3 + d)), s2 = Math.max(0, Math.min(2.8, s1 + d));
+    const fr = UNITS[UNIT_SET.nova];
+    const k = tm < 0.38 ? 0 : tm < 0.46 ? 1 : tm < 0.54 ? 2 : 3;
+    u.img.setPosition(P.x, P.y - 0.6 * NOVA_SCALE * U).setVisible(tm >= 0.3).setTexture(fr[k]).setScale(PX * (k < 2 ? s1 : s2) * NOVA_SCALE);
   }
 
   /** Снаряд 107: скорость BulletSpeed·Random(0.01, 0.025) за тик, масштаб Size·0.3 + 0.6, 34 тика, с 30-го — без коллайдера и гаснет */

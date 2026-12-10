@@ -140,11 +140,13 @@ class Tsunami extends DataSpell {
       } else if (this.hasCombo(48)) {
         // подложка: проявление 6 × 0.05 с (α 0.05·i, i = 0..5) до волн, затухание 11 × 0.05 с (0.25 − 0.025·i) после — C_Battle_AllyUnit.c:29129, 29953
         for (let i = 0; i < 6; i++) { this.setGround(0.05 * i); yield 0.05; }
-        const ang = this.joy();
+        // итерация 0 (C_Battle_AllyUnit.c:29472): Tsunami_PosX/Y = ТЕКУЩАЯ позиция мага (после проявления подложки, не Base), курс = джойстик (или последнее направление);
+        // Bullet_Create case 0x66 (c:41495) ставит волну в Tsunami_Pos, BulletAttack берёт курс = (маг + джойстик) − Tsunami_Pos + веер. Врага не выбирает, за спиной не создаётся.
+        const ang = this.joy(), fx = P.x, fy = P.y;
         for (let x = 0; x < n; x++) {
           if (!this.fan.length) this.fan = PHOENIX_FAN.slice();
           const a = this.fan.splice((Math.random() * this.fan.length) | 0, 1)[0];
-          this.phoenix(bx, by, ang - a * DEG);
+          this.phoenix(fx, fy, ang - a * DEG);
           yield 0.18;
         }
         for (let i = 0; i <= 10; i++) { this.setGround(0.25 - 0.025 * i); yield 0.05; }
@@ -286,9 +288,14 @@ class Tsunami extends DataSpell {
     b.img.setBlendMode(Phaser.BlendModes.NORMAL);
   }
 
-  /** ID 123 (Глейсиум): scale (S·0.6 + 0.6, S·0.5 + 0.5), коллайдер (3, 2.8) центр (1.5, 0), MovingE 0.28, AnimationE */
+  /**
+   * ID 123 (Глейсиум): scale (S·0.6 + 0.6, S·0.5 + 0.5), коллайдер (3, 2.8) центр (1.5, 0), MovingE 0.28, AnimationE.
+   * Tsunami_AnimationE (C_Battle_AllyBullet.c:17430): пауза Random(0.03, 0.09), коллайдер ON, i = 1; затем шаг ApplyDuration = Random(0.06, 0.08) — ОДИН раз на волну;
+   * на шаге i < 21: i++, иначе коллайдер OFF, i++ и при i > 25 — уничтожение; кадр — счётчик 0→1→2→3 (на 3-м ставится 02 и счётчик = 1): 01, 02, 03, 02, 02, 03, 02, 02, 03… (01 больше не возвращается —
+   * тот же seqC, что у AnimationC), alpha = 1.5 − 0.06·i.
+   */
   private glacium(bx: number, by: number, ang: number) {
-    const S = this.size, sx = S * 0.6 + 0.6, sy = S * 0.5 + 0.5, wait0 = rnd(0.03, 0.09);
+    const S = this.size, sx = S * 0.6 + 0.6, sy = S * 0.5 + 0.5, wait0 = rnd(0.03, 0.09), dur = rnd(0.06, 0.08);
     const hl = 1.5 * sx * U, sp0 = (0.28 * this.flow / TICK) * U;
     const b = this.bullets.fire({
       x: bx, y: by, ang, sp: sp0, life: 99,
@@ -300,13 +307,13 @@ class Tsunami extends DataSpell {
         // Tsunami_MovingE (C_Battle_AllyBullet.c:18293): шаг FlowSpeed·0.28, со 2-го тика ×0.985 за тик (0x6363cc) — волна тормозит
         bb.sp = sp0 * Math.pow(0.985, Math.floor(bb.t / TICK));
         while (bb.t >= d.nextT) {
-          if (d.i >= 25) { this.bullets.end(bb); return; }
-          d.i++;
-          d.nextT += rnd(0.06, 0.08);
+          if (d.i === 0) { d.i = 1; bb.hl = hl; }
+          else if (d.i < 21) d.i++;
+          else { bb.hl = 0; d.i++; if (d.i > 25) { this.bullets.end(bb); return; } }
+          d.nextT += dur;
           const a = Math.min(1, 1.5 - 0.06 * d.i);
-          bb.img.setTexture(texKey('glacium', CYCLE[d.i % 4]));
+          bb.img.setTexture(texKey('glacium', seqC(d.i - 1)));
           bb.alpha = () => a;
-          bb.hl = d.i >= 21 ? 0 : hl;
         }
       },
     });

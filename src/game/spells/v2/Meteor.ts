@@ -14,11 +14,11 @@ const CELL_X = [-2, 0, 2], CELL_Y = [4.5, 2, -2, -4.5];
 const seq = (pre: string, n: number, w = 1) => Array.from({ length: n }, (_, i) => `${pre}${String(i + 1).padStart(w, '0')}`);
 const EXP = seq('mt_Explosion9_', 10, 2);   // Explosion9_01..10 (11–15 пустые)
 const EX32 = seq('mt_Explosion32_', 14, 2), EX54 = seq('mt_Explosion54_', 15, 2);   // 443 / 445: SpriteList_Explosion01..15[Apply_ExplosionID] (холсты 600 / 720 px, pivot по центру)
-const EX25 = seq('mt_Explosion25_', 11, 2), EX93 = seq('mt_Explosion93_', 12, 2), EX97 = seq('mt_Explosion97_', 13, 2);
+const EX25 = seq('mt_Explosion25_', 11, 2), EX93 = seq('mt_Explosion93_', 12, 2), EX97 = seq('mt_Explosion97_', 13, 2).map((k) => k + '_s');   // 41: кадры сглажены ×2 (research/tools/smooth_meteor.py), масштаб /2
 const RD = seq('mt_MeteorD', 3);
 const RA = seq('mt_MeteorA', 3), RC = seq('mt_MeteorC', 5), RE = seq('mt_MeteorE', 5);
 const LAND2 = ['mt_MeteorLand2A', 'mt_MeteorLand2B', 'mt_MeteorLand2C'];
-const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6' };
+const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6_s' };   // land6 — подложка слияния 41, сглажена ×2
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
   ...EXP, ...EX32, ...EX54, ...EX25, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
@@ -38,14 +38,14 @@ interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: num
 interface Job { t: number; fn: () => void }
 
 /** параметры взрыва ExplosionAttack: scale = Area·base + plus; коллайдер cw×ch × scale */
-interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number; fr?: string[]; dt0?: number; dt?: number }
+interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number; fr?: string[]; dt0?: number; dt?: number; k?: number }
 const EX9: Expl = { base: 0.95, plus: 0.25, cw: 3, ch: 2.5 };          // ID 9 (база, 444)
 const XP32: Expl = { base: 1.05, plus: 0, cw: 3.15, ch: 2.65, fr: EX32 };       // 443: Explosion32 ×14 по 0.06 (MeteorB_Animation → Explosion9_Animation, c:19944) (Plus по умолчанию 0 — C_Battle_AllyExplosion.c, ExplosionAttack)
 const XP54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6, cy: 0.5, fr: EX54 };          // 445: Explosion54 ×15 по 0.06; коллайдер center (0, 0.5) (c:25888)
 // Explosion9_Animation берёт кадры Explosion{ID}_NN (SpriteList_Explosion01..15[Apply_ExplosionID], c:18186-18300), паузы Delay_BoxCollider (кадр 1) / Delay_ExplosionAni (остальные)
 const XP25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4, fr: EX25, dt0: 0.04, dt: 0.04 };   // слияние 5: Explosion25 ×11, 0.04/0.04 (case 0x19, c:25469+)
 const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 };  // слияние 35: Explosion93 ×12, 0.06; Area_Plus 0x3f0ccccd = 0.55 (первый: 0.9, урон ×1.5), c:26194
-const XP97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03, fr: EX97, dt0: 0.03, dt: 0.04 }; // слияние 41: Explosion97 ×13, 0.03/0.04 (case 0x61, c:26272; 0x366c0/c4)
+const XP97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03, fr: EX97, dt0: 0.03, dt: 0.04, k: 2 }; // слияние 41: Explosion97 ×13, 0.03/0.04 (case 0x61, c:26272; 0x366c0/c4)
 
 /**
  * #10 Метеорит — 1:1 по коду оригинала (docs/orig/spells/meteor.md, карточка tasks/meteor.md):
@@ -256,7 +256,8 @@ class Meteor extends DataSpell {
     const L = Math.hypot(4.88, 9.76), dmg = this.dmg * pw; // урон — при Bullet_Create
     this.fall(x, y, ang, L, Math.hypot(0.22, 0.44), 22, TICK, area * 0.38, () => {
       this.explode(x, y, area * pw, dmg, XP54);
-      this.scorch(x, y, area * pw * 1.1, T.land3, 0x333333);
+      // MeteorC_AnimationB (c:20235, @0x12b26e0): Start_MeteorLand(тип 3, Size = ApplyExplosionArea·0.38 — то же число, что масштаб камня), тип 3: scale = Size·1.1
+      this.scorch(x, y, area * pw * 0.38 * 1.1, T.land3, 0x333333);
     }, ROCK_C);
   }
 
@@ -321,7 +322,7 @@ class Meteor extends DataSpell {
         // Bullet_Create 97 (C_Battle_AllyUnit.c:41253): разброс Random(−0.2, 0.2) ед. по обеим осям
         const x = cx + (1.84 * row * Math.cos(a) + rnd(-0.2, 0.2)) * U, y = cy - (1.84 * row * Math.sin(a) + rnd(-0.2, 0.2)) * U;
         this.explode(x, y, A * pw, dmg, XP97);
-        this.scorch(x, y, A * pw * 0.9, T.land6, 0xffffff, 0xffffff);   // MeteorLand 7 — без урона
+        this.scorch(x, y, A * pw * 0.9 / 2, T.land6, 0xffffff, 0xffffff);   // MeteorLand 7 — без урона
       }
       yield 0.2;
     }
@@ -335,7 +336,7 @@ class Meteor extends DataSpell {
     const oy = -(ex.cy ?? 0) * sc * U;
     this.after(ex.delay ?? 0, () => boxDamage(x, y + oy, 0, hl, hw, dmg, this.def.id));
     // Explosion9_01..10 по 0.06 с, localScale = Area·base + plus
-    W.fx.anim(x, y, ex.fr ?? EXP, ex.dt0 ?? 0.06, ex.dt ?? 0.06, sc * PX);
+    W.fx.anim(x, y, ex.fr ?? EXP, ex.dt0 ?? 0.06, ex.dt ?? 0.06, sc * PX / (ex.k ?? 1));
   }
 
   /** MeteorLand_DurationA: тинт (0.1)·, alpha 1 − 0.1·i, 10 шагов по 0.06 с; scale = Size·k × PX на px холста; без урона. tint0 — первый шаг (тип 3/6: 0.2) */

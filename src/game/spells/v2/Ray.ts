@@ -14,7 +14,7 @@ const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
 
 // ——— кадры оригинала (PNG из Resources/spritedata/sprite_bullet, PPU 100, pivot 0.5; холсты: кружок 88², луч 1000×128, 36_03 950×80) ———
 const R = (n: string) => 'ry_' + n;
-const FILES = ['Incinerate13_01', 'Incinerate13_02', 'Incinerate13_03', 'Incinerate13_04', 'Incinerate36_03',
+const FILES = ['Incinerate13_01', 'Incinerate13_02', 'Incinerate13_03', 'Incinerate13_04', 'Incinerate36_03', 'Incinerate36_02',
   'Incinerate14_01', 'Incinerate14_02', 'Incinerate14_03', 'Incinerate14_04', 'Incinerate14_05', 'Incinerate14_06',
   // комбо 4 (ID 23): Incinerate23_01..07; комбо 38 (ID 94): Incinerate31_01..12 + стартовый луч Incinerate36_04
   ...Array.from({ length: 7 }, (_, i) => `Incinerate23_${String(i + 1).padStart(2, '0')}`),
@@ -54,6 +54,11 @@ class Ray extends DataSpell {
   private rotAcc = 0;
   /** 16: постоянные лучи (Start_ArcaneRay_Com01 создаёт их один раз, дальше они только вращаются) */
   private c16: OBullet[] = [];
+  /** 58: отрезки-след ArcaneRayJ_Effect (BulletAttack 111, SpecialVar02 = 1; пул Manager+0x150 — 120 штук) */
+  private trail: { img: Phaser.GameObjects.Image; t: number; sv: number; ang: number; sy: number; on: boolean }[] = [];
+  /** 58: подложка Sprite_EffectGround_ArcaneRay (UI_WhiteGround × 2 — весь экран, чёрная, цвет (0,0,0,a)) */
+  private ground: Phaser.GameObjects.Rectangle | null = null;
+  private gA = 0;
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100 * 0.5; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
@@ -69,6 +74,8 @@ class Ray extends DataSpell {
     this.beams.destroy();
     for (const d of this.dots) d.destroy();
     this.dots = []; this.co = null;
+    for (const t of this.trail) t.img.destroy();
+    this.trail = []; this.ground?.destroy(); this.ground = null;
   }
 
   update(dt: number) {
@@ -79,7 +86,44 @@ class Ray extends DataSpell {
       this.rotAcc += dt;
       while (this.rotAcc >= TICK) { this.rotAcc -= TICK; this.rot -= 2 * DEG; }
     }
+    this.gA = 0;
     this.beams.update(dt);
+    this.updTrail(dt);
+  }
+
+  /** ArcaneRayJ_Effect (C_Battle_AllyArcaneRay.c:4274): отрезок живёт 10 шагов по 0.03 с; шаг 0 — (1, 1, 1, 1 − 0.05·SV), шаги i = 1..9 —
+   *  (1 − 0.0035·SV − 0.035·i, 1 − 0.0025·SV − 0.025·i, 1, 0.45 − 0.005·SV − 0.05·i); i = 10 — SetActive(false). SV = SpecialVar01. */
+  private spawnTrail(ang: number, sv: number, sy: number, t0: number) {
+    let s = this.trail.find((x) => !x.on);
+    if (!s) {
+      if (this.trail.length >= 120) return;   // пул оригинала — 120 объектов
+      s = { img: W.scene.add.image(0, 0, R('Incinerate36_02')).setDepth(DEPTH.projectile), t: 0, sv, ang, sy, on: false };
+      this.trail.push(s);
+    }
+    s.on = true; s.t = t0; s.sv = sv; s.ang = ang; s.sy = sy;
+    setBeam(s.img, 'Incinerate36_02');
+    s.img.setBlendMode(Phaser.BlendModes.NORMAL).setScale(PX, PX * sy).setRotation(ang).setVisible(true);
+  }
+
+  private updTrail(dt: number) {
+    const P = W.player, k = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+    for (const s of this.trail) {
+      if (!s.on) continue;
+      s.t += dt;
+      const i = Math.floor(s.t / TICK + 1e-6);
+      if (i >= 10) { s.on = false; s.img.setVisible(false); continue; }
+      let r = 1, g = 1, a: number;
+      if (i === 0) a = 1 - 0.05 * s.sv;
+      else { r = 1 - 0.0035 * s.sv - 0.035 * i; g = 1 - 0.0025 * s.sv - 0.025 * i; a = 0.45 - 0.005 * s.sv - 0.05 * i; }
+      s.img.setPosition(P.x + Math.cos(s.ang) * RING_OFF * U, P.y + Math.sin(s.ang) * RING_OFF * U)
+        .setTint((k(r) << 16) | (k(g) << 8) | 255).setAlpha(Math.max(0, Math.min(1, a)));
+    }
+    // подложка: рисуем после всех лучей кадра (gA — максимум по живым лучам 58)
+    if (this.gA > 0.0001) {
+      if (!this.ground) this.ground = W.scene.add.rectangle(0, 0, 1, 1, 0x000000).setOrigin(0).setDepth(DEPTH.zone);
+      const v = W.scene.cameras.main.worldView;
+      this.ground.setVisible(true).setPosition(v.x, v.y).setSize(v.width, v.height).setFillStyle(0x000000, this.gA);
+    } else this.ground?.setVisible(false);
   }
 
   // ———— корутины ————
@@ -183,9 +227,9 @@ class Ray extends DataSpell {
     if (b58) vlife = life + 4 * TICK;
     const bb = this.beams.fire({
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: vlife,
-      tex: R('Incinerate36_03'), scaleX: 1, scaleY: vsy, normal: true,
+      tex: R(b58 ? 'Incinerate36_02' : 'Incinerate36_03'), scaleX: 1, scaleY: vsy, normal: true,
       hl, hw, cx: b58 ? (2.9 - RING_OFF) * U : hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
-      data: { hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0, J58 },
+      data: { hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0, J58, S },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),
     });
@@ -209,14 +253,19 @@ class Ray extends DataSpell {
       const J = d.J58 as number, Tj = 0.18 + J * TICK, len = 6 + J + 8;
       const evT = (i: number) => i < 6 ? (i + 1) * TICK : i < 6 + J ? 0.18 + (i - 5) * TICK : i < len ? Tj + (i - 5 - J) * TICK : i === len ? Tj + 0.33 : Infinity;
       if (!d.h58) { d.h58 = 1.5; d.cy58 = 0; }
+      const csy = (d.S as number) * 0.5 + 0.75;   // BulletAttack 111, SpecialVar02 ≠ 0: scale.y отрезка = BulletSize·0.5 + 0.75
       while (evT(d.k58) <= b.t + 1e-9) {
-        const i = d.k58++;
-        if (i < 6) { d.rz += Math.max(d.plus + d.way, -2.31); d.plus += d.way * 0.33; }
-        else if (i < 6 + J) {
-          d.rz += 9 * d.plus;
+        const i = d.k58++, te = b.t - evT(i);
+        if (i < 6) {
+          d.rz += Math.max(d.plus + d.way, -2.31); d.plus += d.way * 0.33;
+          this.spawnTrail(d.base - d.rz * DEG, 0, csy, te);   // J_Duration: по отрезку за тик, SV01 = 0
+        } else if (i < 6 + J) {
+          // J_Animation: до 9 отрезков за тик (RotZ += Plus перед каждым), SV01 = 8 − номер в тике
+          for (let m = 0; m < 9; m++) { d.rz += d.plus; this.spawnTrail(d.base - d.rz * DEG, 8 - m, csy, te); }
           if (i === 6) { d.h58 = 5; d.cy58 = -2 * d.way; } else { d.h58 = 8; d.cy58 = -3.3 * d.way; }
         } else if (i < len) {
           d.plus += d.way * -0.005; d.rz += d.plus;
+          this.spawnTrail(d.base - d.rz * DEG, 0, csy, te);   // состояние 2: по отрезку за тик, SV01 = 0
           if (i - 6 - J === 1) { d.h58 = 2; d.cy58 = 0; }
         } else d.rz += d.way * 1.2;
       }
@@ -232,6 +281,7 @@ class Ray extends DataSpell {
     while (d.acc + 0.06 <= b.t) { d.acc += 0.06; d.n++; }
     if (mode === 'c38') this.visH(b);
     else if (mode === 'c4') this.visE(b);
+    else if (mode === 'c58') this.visJ(b);
     else if (!em) {
       // 0–0.06 с: 36_03 + кружок 13_01; дальше шаги 0.06 с: n нечётный — 13_03/13_01, чётный — 13_04/13_02
       const n = d.n;
@@ -271,7 +321,7 @@ class Ray extends DataSpell {
     // затухание: коллайдер OFF, 4 шага alpha 1 − 0.2·i (у c4 / c38 хвост рисуют visE / visH по кадрам оригинала)
     if (b.t >= d.life) {
       if (mode !== 'c4' && mode !== 'c58') b.hl = 0;
-      if (mode !== 'c4' && mode !== 'c38') {
+      if (mode !== 'c4' && mode !== 'c38' && mode !== 'c58') {
         const i = Math.floor((b.t - d.life) / TICK) + 1;
         b.img.setAlpha(Math.max(0, 1 - 0.2 * i)); d.dot.setAlpha(Math.max(0, 1 - 0.2 * i));
       }
@@ -297,6 +347,24 @@ class Ray extends DataSpell {
     }
     setBeam(b.img, beam); b.img.setScale(PX, PX * k).clearTint().setAlpha(1);
     d.dot.setTexture(R(dot)).clearTint().setAlpha(1);
+  }
+
+  /**
+   * Вид главного луча 58 (BulletAttack 111, SpecialVar02 = 0; C_Battle_AllyArcaneRay.c:4991, 3652, 4060): луч SpriteList_Incinerate02[36] = Incinerate36_02,
+   * кружок SpriteList_Incinerate03[31] = Incinerate31_03; цвет луча (1, 1, 1, 1) (ArcaneRayJ_Duration) — без тонировки и без затухания альфы.
+   * Хвост (Animation, состояния 3–5): после RotZ += 1.2·Way луч 31_10 (SpriteList_Incinerate10[31]), +0.03 с — 31_11, +0.06 с — 31_12, +0.09 с — SetActive(false).
+   * Подложка (Sprite_EffectGround_ArcaneRay): цвет (0, 0, 0, a): Duration — a = 0.05·i (i = 0..5, шаг 0.03 с); когда ApplyTimeON сброшен —
+   * a = 0.25 − 0.04·k (k = 0..7, шаг 0.03 с), затем выключена.
+   */
+  private visJ(b: OBullet) {
+    const d = b.data, t = b.t, Tj = 0.18 + (d.J58 as number) * TICK, tailAt = Tj + 0.33;
+    const beam = t < tailAt ? 'Incinerate36_02' : t < tailAt + TICK ? 'Incinerate31_10' : t < tailAt + 2 * TICK ? 'Incinerate31_11' : 'Incinerate31_12';
+    setBeam(b.img, beam); b.img.setScale(PX, PX * (d.sy as number)).clearTint().setAlpha(1);
+    d.dot.setTexture(R('Incinerate31_03')).clearTint().setAlpha(1);
+    let a: number;
+    if (t < Tj) a = 0.05 * Math.min(5, Math.floor(t / TICK + 1e-6));
+    else { const k = Math.floor((t - Tj) / TICK + 1e-6); a = k >= 8 ? 0 : Math.max(0, 0.25 - 0.04 * k); }
+    this.gA = Math.max(this.gA, a);
   }
 
   /**
