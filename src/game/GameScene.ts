@@ -265,15 +265,18 @@ export class GameScene extends Phaser.Scene {
     const scr = random ? W.book.buildRandomScreen() : special ? W.book.buildSpecialScreen() : W.book.buildScreen();
     if (random) P.pendingRandom--; else if (special) P.pendingSpecial--;
     if (!scr.choices.length) { this.afterChoice(true); return; }
-    showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
-      const attr = W.book.pick(c, special);
+    const present = () => showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
       const done = () => this.afterChoice(special);
-      if (c.kind === 'enchant') { showEnhance((id) => { W.book.enchant(id); done(); }); return; }
+      // Button_SelectAbility (type 1) ничего не применяет до Decision: 329, уровень и усиление — в Decision;
+      // Button_MagicUpgrade_OUT @0x11301e4 лишь закрывает окно очарования — снова экран выбора, выбор не потрачен
+      if (c.kind === 'enchant') { showEnhance((id) => { W.book.pick(c, special); W.book.enchant(id); done(); }, false, present); return; }
+      const attr = W.book.pick(c, special);
       if (attr && attr.options.length) {
         showAttrPick(attr.spell, attr.options, (a) => { W.book.chooseAttr(attr.spell, a); done(); });
       } else done();
     }, () => { if (!random) W.book.refund(scr); this.afterChoice(special); },
     (combo) => { W.book.learnMerge(combo); this.afterChoice(); });
+    present();
   }
 
   private afterChoice(special = false) {
@@ -423,6 +426,8 @@ export class GameScene extends Phaser.Scene {
         const c = W.artifacts.cdFrac(n);
         if (c) this.hud!.cd('art' + n, c.icon, c.frac); else this.hud!.clearCd('art' + n);
       }
+      const bb = W.artifacts.bellBar();   // Колокол смерти: полоса 444 сфер
+      if (bb) this.hud!.cd('art87', bb.icon, bb.frac); else this.hud!.clearCd('art87');
       // значки справа сверху (Display_StateBar); руны атаки и притяжения — там же, неуязвимость — слева (откат Divine)
       const states = W.artifacts.stateIcons();
       for (const r of Object.keys(RUNES) as (keyof typeof RUNES)[]) {

@@ -49,11 +49,13 @@ const NOVA_COL: [number, number][] = [[0.4, 0.01], [0.4, 0.01], [0.5, 0.02], [0.
 /** кадры оригинала (холсты Unity). Духи 64 px сглажены ×4 (smooth_small.py, суффикс _s) → в игре масштаб /4 */
 const D = 'vfx/spirit/orig/';
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
-const UNIT_SET = { base: 1, missile: 2, familiar: 3, blade: 8, spear: 13 } as const;
+const UNIT_SET = { base: 1, missile: 2, familiar: 3, blade: 8, nova: 12, spear: 13 } as const;
 const unitFrames = (n: number) => ['A', 'B', 'C', 'D'].map((l) => `sp_u${n}${l}`);
-const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8), 13: unitFrames(13) };
+const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8), 12: unitFrames(12), 13: unitFrames(13) };
 /** Магическое копьё 43 (StartInformation_B @0x11de080): спрайты духа — индекс 13 (UnitSpirit13Motion A–D, холсты 64/88 px, без сглаживания), Obj_UnitSpiritMid.localScale = 1.28 (0x6360f4) — и размер духов, и их отступ от мага */
 const SPEAR_SCALE = 1.28;
+/** Сверхновая 53 (StartInformation_B @0x11dee2c, const 0x6360f4 = 1.28): Obj_UnitSpiritMid.localScale = (1.28, 1.28, 1); спрайты духа — индекс 12 (@0x11dee58: массив +0x570, элемент [12], cmp #0xc), UnitSpirit12Motion A–D, холст 128 px */
+const NOVA_SCALE = 1.28;
 const SHOT = 'sp_inc5', SHOT_FAM = 'sp_inc10';
 const BLADE = seq('sp_inc18', 8);
 /** кадры копья Incinerate20_01..10 — те же файлы, что у луча Бластера */
@@ -70,6 +72,7 @@ const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 export const SPIRIT_LOAD: [string, string][] = [
   ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
   ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u13${l}`, `${D}UnitSpirit13Motion${l}.webp`]),
+  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u12${l}`, `${D}UnitSpirit12Motion${l}.webp`]),
   ['sp_inc5', `${D}Incinerate5_00.webp`],
   ['sp_inc10', `${D}Incinerate10_00.webp`],
   ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.webp`]),
@@ -114,8 +117,10 @@ class Spirit extends DataSpell {
     // StartInformation_B (@0x11c8260 / @0x11c8730): ⌊(база + Σ+N) × (100 + Σ%U)% × clamp((100 − Σ%D)%)⌋ — % от ВСЕГО числа, вниз
     return Math.max(1, Math.floor((n + W.stats.sc(this.def.id)) * Math.max(0, 1 + this.pctOf('count') / 100) + 1e-6));
   }
-  private get unitSet(): 1 | 2 | 3 | 8 | 13 { return this.familiar ? UNIT_SET.familiar : this.blade ? UNIT_SET.blade : this.spearMode ? UNIT_SET.spear : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8 | 13; }
+  private get unitSet(): 1 | 2 | 3 | 8 | 12 | 13 { return this.familiar && this.hasCombo(53) ? UNIT_SET.nova : this.familiar ? UNIT_SET.familiar : this.blade ? UNIT_SET.blade : this.spearMode ? UNIT_SET.spear : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8 | 12 | 13; }
   /** слияние 43 (Копьё) действует вместе с Заколдованной ракетой 380 */
+  /** слияние 53 действует вместе с Фамильяром 382 */
+  private get novaMode() { return this.familiar && this.hasCombo(53); }
   private get spearMode() { return this.missile && this.hasCombo(43); }
   private get familiar() { return this.hasProp(382); }
   private get missile() { return this.hasProp(380); }
@@ -163,10 +168,10 @@ class Spirit extends DataSpell {
     // Unit_Spirit: scale 0.95 (спрайт 64 px, видимая часть ~22×28); Фамильяр — набор 3 (крупнее кадр D)
     this.units.forEach((u, i) => {
       const [x, y] = L[i];
-      const k = this.spearMode ? SPEAR_SCALE : 1;   // Obj_UnitSpiritMid.localScale (1.28 у Копья): положения тоже растягиваются
+      const k = this.spearMode ? SPEAR_SCALE : this.novaMode ? NOVA_SCALE : 1;   // Obj_UnitSpiritMid.localScale (1.28 у Копья и Сверхновой): положения тоже растягиваются
       u.ox = x * U * k; u.oy = -y * U * k;
       // духи 64 px сглажены ×4 (масштаб /4); у Копья (набор 13) текстура родная — без сглаживания
-      u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
+      u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : this.novaMode ? PX * 0.95 * NOVA_SCALE : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
     });
     if (!this.co) this.co = new Co(this.attackLoop());
     if (this.familiar && (!this.famCo || this.famNova !== this.hasCombo(53))) {
@@ -248,7 +253,7 @@ class Spirit extends DataSpell {
       const o0 = this.pos(0);
       // Play_SuperNova_Effect: дух ×(1.85, 1.75) со спрайтом Explosion107; 21 шаг по 0.03 с (_Fast — 11); 9 кадров растянуты на всё время (раскладка шаг→кадр — оценка, HOLES)
       const dur = (this.pSpeed <= 0.65 ? 11 : 21) * TICK, fdt = dur / NOVA.length;
-      W.fx.anim(o0.x, o0.y, NOVA, fdt, fdt, PX * 0.95 * 1.85, PX * 0.95 * 1.75);
+      W.fx.anim(o0.x, o0.y, NOVA, fdt, fdt, PX * 0.95 * NOVA_SCALE * 1.85, PX * 0.95 * NOVA_SCALE * 1.75);   // вспышка — дочерний дух: ×Mid 1.28
       yield 0.06;
       const o = this.pos(0);
       for (let k = 0; k < n; k++) {

@@ -153,6 +153,8 @@ export interface OBullet {
   dmg: number; pierce: number; hitN: number;
   /** коллайдер: половины длины/ширины и сдвиг центра вдоль направления (наших ед.); hl = 0 — выключен */
   hl: number; hw: number; cx: number;
+  /** боковой сдвиг центра коллайдера (экран, по нормали (−sin, cos) к направлению), наших ед.; нет — 0 */
+  cy?: number;
   hits: Set<number>;
   img: Phaser.GameObjects.Image;
   /** прозрачность от времени полёта (null — 1) */
@@ -240,10 +242,11 @@ export class OrigBullets {
   /** прямоугольник (центр сдвинут на cx вдоль полёта) против круга врага */
   private collide(b: OBullet, c: number, s: number) {
     const ox = b.x + c * b.cx, oy = b.y + s * b.cx;
-    W.enemies.grid.query(ox, oy, Math.hypot(b.hl, b.hw), (e) => {
+    const cy = b.cy ?? 0;
+    W.enemies.grid.query(ox, oy, Math.hypot(b.hl, b.hw) + Math.abs(cy), (e) => {
       if (b.hits.has(e.id)) return;
       const dx = e.x - ox, dy = e.y - oy;
-      const lx = dx * c + dy * s, ly = -dx * s + dy * c;
+      const lx = dx * c + dy * s, ly = -dx * s + dy * c - cy;
       const qx = Math.max(-b.hl, Math.min(b.hl, lx)), qy = Math.max(-b.hw, Math.min(b.hw, ly));
       if ((lx - qx) ** 2 + (ly - qy) ** 2 > e.r * e.r) return;
       b.hits.add(e.id);

@@ -13,6 +13,7 @@ const CELL_X = [-2, 0, 2], CELL_Y = [4.5, 2, -2, -4.5];
 // ——— кадры оригинала (холсты Unity, PPU 100: масштаб = localScale × PX на px холста) ———
 const seq = (pre: string, n: number, w = 1) => Array.from({ length: n }, (_, i) => `${pre}${String(i + 1).padStart(w, '0')}`);
 const EXP = seq('mt_Explosion9_', 10, 2);   // Explosion9_01..10 (11–15 пустые)
+const EX32 = seq('mt_Explosion32_', 14, 2), EX54 = seq('mt_Explosion54_', 15, 2);   // 443 / 445: SpriteList_Explosion01..15[Apply_ExplosionID] (холсты 600 / 720 px, pivot по центру)
 const EX25 = seq('mt_Explosion25_', 11, 2), EX93 = seq('mt_Explosion93_', 12, 2), EX97 = seq('mt_Explosion97_', 13, 2);
 const RD = seq('mt_MeteorD', 3);
 const RA = seq('mt_MeteorA', 3), RC = seq('mt_MeteorC', 5), RE = seq('mt_MeteorE', 5);
@@ -20,7 +21,7 @@ const LAND2 = ['mt_MeteorLand2A', 'mt_MeteorLand2B', 'mt_MeteorLand2C'];
 const T = { land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6' };
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
-  ...EXP, ...EX25, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
+  ...EXP, ...EX32, ...EX54, ...EX25, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
 ].map((k): [string, string] => [k, `vfx/meteor/orig/${k.slice(3)}.webp`]);
 /** TrailRenderer: картинка MeteorA1, ширина 1 ед., цвет материала; time — по ID взрыва (C_Battle_AllyExplosion) */
 interface Trail { time: number; color: number }
@@ -39,8 +40,8 @@ interface Job { t: number; fn: () => void }
 /** параметры взрыва ExplosionAttack: scale = Area·base + plus; коллайдер cw×ch × scale */
 interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number; fr?: string[]; dt0?: number; dt?: number }
 const EX9: Expl = { base: 0.95, plus: 0.25, cw: 3, ch: 2.5 };          // ID 9 (база, 444)
-const EX32: Expl = { base: 1.05, plus: 0, cw: 3.15, ch: 2.65 };       // 443 (Plus по умолчанию 0 — C_Battle_AllyExplosion.c, ExplosionAttack)
-const EX54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6 };          // 445
+const XP32: Expl = { base: 1.05, plus: 0, cw: 3.15, ch: 2.65, fr: EX32 };       // 443: Explosion32 ×14 по 0.06 (MeteorB_Animation → Explosion9_Animation, c:19944) (Plus по умолчанию 0 — C_Battle_AllyExplosion.c, ExplosionAttack)
+const XP54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6, cy: 0.5, fr: EX54 };          // 445: Explosion54 ×15 по 0.06; коллайдер center (0, 0.5) (c:25888)
 // Explosion9_Animation берёт кадры Explosion{ID}_NN (SpriteList_Explosion01..15[Apply_ExplosionID], c:18186-18300), паузы Delay_BoxCollider (кадр 1) / Delay_ExplosionAni (остальные)
 const XP25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4, fr: EX25, dt0: 0.04, dt: 0.04 };   // слияние 5: Explosion25 ×11, 0.04/0.04 (case 0x19, c:25469+)
 const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 };  // слияние 35: Explosion93 ×12, 0.06; Area_Plus 0x3f0ccccd = 0.55 (первый: 0.9, урон ×1.5), c:26194
@@ -68,6 +69,15 @@ class Meteor extends DataSpell {
   /** артефакт 129: счётчик залпов; артефакт 140: идёт дополнительный залп */
   private powerN = 0;
   private extraCast = false;
+
+  /** 129 Небесный календарь (эффект 336 = N): начало каждого каста (Play_Meteor, Com01, Com03: Apply_MeteorCastNum / MeteorCastPowerNum) —
+   *  N залпов ×1, следующий ×1.5 (урон и площадь), затем счётчик с нуля */
+  private calPower(): number {
+    const calN = W.stats.artFx[336] ?? 0;
+    if (calN < 1) return 1;
+    if (this.powerN < calN) { this.powerN++; return 1; }
+    this.powerN = 0; return 1.5;
+  }
 
   /** Area = (100 + AreaU)% */
   private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
@@ -120,12 +130,10 @@ class Meteor extends DataSpell {
     if (this.hasCombo(5)) { yield* this.warClimate(); return; }
     yield this.pSpeed;
     for (;;) {
-      if (this.hasCombo(41)) yield* this.flameStorm();
+      // 129 Небесный календарь (эффект 336 = 3): каждый 4-й залп — урон и взрыв ×1.5 (и у Com01/Com03 — C_Battle_AllyUnit.c:16928, :17230)
+      const pw = this.calPower();
+      if (this.hasCombo(41)) yield* this.flameStorm(pw);
       else {
-        // 129 Небесный календарь (эффект 336 = 3): каждый 4-й залп — урон и взрыв ×1.5
-        const calN = W.stats.artFx[336] ?? 0;
-        let pw = 1;
-        if (calN >= 1) { if (this.powerN < calN) this.powerN++; else { this.powerN = 0; pw = 1.5; } }
         const big = this.hasProp(445) || this.hasCombo(35);
         const n = this.hasCombo(35) ? 3 : this.hasProp(445) ? 1 : this.count;
         const ds = this.hasCombo(35) ? 0.3 : this.hasProp(444) ? 0.1 : 0.15;
@@ -162,7 +170,7 @@ class Meteor extends DataSpell {
    */
   private *pandora(): Generator<number, void, unknown> {
     yield 0.5;
-    if (this.hasCombo(41)) { yield* this.flameStorm(); return; }
+    if (this.hasCombo(41)) { yield* this.flameStorm(1); return; }
     const n = this.hasCombo(35) ? 3 : this.hasProp(445) ? 1 : this.count;
     const area = this.hasProp(445) && !this.hasCombo(35) ? this.area + this.count * 0.5 : this.area;
     for (let i = 0; i < n; i++) {
@@ -237,7 +245,7 @@ class Meteor extends DataSpell {
   private volcano(x: number, y: number, area: number, i: number, pw: number) {
     const dmg = this.dmg * pw;
     this.after(i * 0.15, () => {
-      this.explode(x, y, area * pw, dmg, EX32);
+      this.explode(x, y, area * pw, dmg, XP32);
       this.crater(x, y + 0.92 * U, area * pw, dmg * 0.25);
     });
   }
@@ -247,7 +255,7 @@ class Meteor extends DataSpell {
     const ang = Math.atan2(0.44, 0.22);   // экран: вниз-вправо, наклон 2:1
     const L = Math.hypot(4.88, 9.76), dmg = this.dmg * pw; // урон — при Bullet_Create
     this.fall(x, y, ang, L, Math.hypot(0.22, 0.44), 22, TICK, area * 0.38, () => {
-      this.explode(x, y, area * pw, dmg, EX54);
+      this.explode(x, y, area * pw, dmg, XP54);
       this.scorch(x, y, area * pw * 1.1, T.land3, 0x333333);
     }, ROCK_C);
   }
@@ -275,8 +283,9 @@ class Meteor extends DataSpell {
     const ps = () => Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
     yield ps();   // состояние 0: WaitForSeconds(UnitApply_MeteorPSpeed)
     for (;;) {
+      const pw = this.calPower();   // 129: Bullet_Create(..., Apply_MeteorPower) у Com01 (C_Battle_AllyUnit.c:16928, :16990)
       for (let i = 1; i <= this.count; i++) {
-        this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U);
+        this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U, pw);
         if (i < this.count) yield ps() * rnd(0.2, 1.0);
       }
       if (!this.extraCast && (W.stats.artFx[338] ?? 0) >= 1 + Math.floor(Math.random() * 100)) {
@@ -290,8 +299,8 @@ class Meteor extends DataSpell {
   }
 
   /** один метеор ID 25 (MeteorD) */
-  private warFall(x: number, y: number) {
-    const area = this.area, dmg = this.dmg * (7 / 6);   // данные ×6, код ×7
+  private warFall(x: number, y: number, pw = 1) {
+    const area = this.area * pw, dmg = this.dmg * (7 / 6) * pw;   // данные ×6, код ×7
     this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {
       this.explode(x, y, area, dmg, XP25);
       this.scorch(x, y, area * 1.1, T.land1);
@@ -299,10 +308,10 @@ class Meteor extends DataSpell {
   }
 
   /** 41 Пламенный шторм (Com03, ID 97): лучи 360/AddNum от 90°, шаг 1.84 ед., центр маг + 0.5 ед. вверх, ряд за рядом через 0.2 с */
-  private *flameStorm(): Generator<number, void, unknown> {
+  private *flameStorm(pw = 1): Generator<number, void, unknown> {
     const A = this.area;
     const k = A >= 1.99 ? 3 : A >= 1.66 ? 2 : A >= 1.33 ? 1 : 0;
-    const rays = 5 + k, dmg = this.dmg * (10 + 5 * k) / 10;   // данные ×10
+    const rays = 5 + k, dmg = this.dmg * pw * (10 + 5 * k) / 10;   // данные ×10
     const n = this.count, step = 360 / rays;
     // Play_Meteor_Com03: centerX/centerY берутся один раз в начале каста (центр не едет за магом)
     const cx = W.player.x, cy = W.player.y - 0.5 * U;
@@ -311,8 +320,8 @@ class Meteor extends DataSpell {
         const a = (90 - step * j) * DEG;
         // Bullet_Create 97 (C_Battle_AllyUnit.c:41253): разброс Random(−0.2, 0.2) ед. по обеим осям
         const x = cx + (1.84 * row * Math.cos(a) + rnd(-0.2, 0.2)) * U, y = cy - (1.84 * row * Math.sin(a) + rnd(-0.2, 0.2)) * U;
-        this.explode(x, y, A, dmg, XP97);
-        this.scorch(x, y, A * 0.9, T.land6, 0xffffff, 0xffffff);   // MeteorLand 7 — без урона
+        this.explode(x, y, A * pw, dmg, XP97);
+        this.scorch(x, y, A * pw * 0.9, T.land6, 0xffffff, 0xffffff);   // MeteorLand 7 — без урона
       }
       yield 0.2;
     }

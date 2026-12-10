@@ -78,10 +78,12 @@ class Ezone extends DataSpell {
   private get cul(): number {
     const A = this.area;
     if (this.hasCombo(20)) return (0.4 * A + 0.2) * 1.35;
-    if (this.hasCombo(36)) return 0.5 * A + 0.5;
+    // 36 (StartInformation_B @0x11dd59c–0x11dd5d0): CulElectricZoneArea (static +0x16c, = 0.4·A + 0.2) → Cul·0.5 + 0.5
+    if (this.hasCombo(36)) return (0.4 * A + 0.2) * 0.5 + 0.5;
     // 37 (StartInformation_B @0x11dd6f0–0x11dd758): localScale = текущий localScale (= Cul = 0.4·A + 0.2) · 0.55 + 0.55, а не Area
     if (this.hasCombo(37)) return (0.4 * A + 0.2) * 0.55 + 0.55;
-    if (this.hasCombo(57)) return 0.7 * A + 0.3;
+    // 57 (@0x11df470–0x11df4a4): get_localScale (= Cul, задан @0x11cf1e4) · 0.7 + 0.3
+    if (this.hasCombo(57)) return (0.4 * A + 0.2) * 0.7 + 0.3;
     if (this.hasProp(427)) return (0.4 * A + 0.2) * 1.33;
     return 0.4 * A + 0.2;
   }
@@ -125,7 +127,7 @@ class Ezone extends DataSpell {
   }
 
   private coll(withImg = true): Coll {
-    const img = withImg ? W.scene.add.image(0, 0, T.zone[0]).setDepth(DEPTH.zone + 0.2).setBlendMode(Phaser.BlendModes.ADD) : null;
+    const img = withImg ? W.scene.add.image(0, 0, T.zone[0]).setDepth(DEPTH.zone + 0.2).setBlendMode(Phaser.BlendModes.NORMAL) : null;   // материал EffectSprite_Mat — обычная альфа (не ADD)
     const c: Coll = { on: false, x: 0, y: 0, a: 0, hl: 0, hw: 0, hits: new Set(), dmg: 0, img };
     this.colls.push(c);
     return c;
@@ -194,7 +196,6 @@ class Ezone extends DataSpell {
     const P = W.player, x = this.park ? this.park.x : P.x, y = this.park ? this.park.y : P.y;
     c.x = x; c.y = y; c.a = 0; c.hl = c.hw = side / 2 * U;
     c.img?.setTexture(tex).setPosition(x, y).setVisible(this.zoneOn).setTint(tint)
-      .setBlendMode(this.hasCombo(37) ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD)
       .setDisplaySize(texPx * PX * scale, texPx * PX * scale);
   }
 

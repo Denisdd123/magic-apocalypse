@@ -80,7 +80,7 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
  *  «Выбрать» внизу. Координаты — от центра холста 720×1280. */
 /** nexus — «Связь» (202): MagicUpgradeEffect_Start(2) (V_Artifact_Manager.c:17671) — тот же экран, все карточки активны
  *  (c:927: interactable = 1 у всех), кнопки выхода нет; эффект — урон +240% */
-export function showEnhance(onPick: (oid: number) => void, nexus = false) {
+export function showEnhance(onPick: (oid: number) => void, nexus = false, onCancel?: () => void) {
   clearModals();
   const m = div('modal enhance', `<i class="en-bg"></i><h1>Выберите заклинание для усиления</h1><div class="en-name"></div><div class="en-eff"></div>`);
   const title = m.querySelector('h1')!, name = m.querySelector('.en-name')!, eff = m.querySelector('.en-eff')!;
@@ -117,6 +117,13 @@ export function showEnhance(onPick: (oid: number) => void, nexus = false) {
   if (none) { take.disabled = false; take.textContent = 'Закрыть'; }
   take.addEventListener('click', () => { if (!sel && !none) return; clearModals(); onPick(sel); });
   m.appendChild(take);
+  // Button_MagicUpgrade_OUT @0x11301e4 (только type 1, у «Связи» скрыта): окно закрывается без усиления, выбор не тратится
+  if (!nexus && onCancel) {
+    const out = document.createElement('button');
+    out.className = 'en-out'; out.setAttribute('aria-label', 'Отказаться');
+    out.addEventListener('click', () => { clearModals(); onCancel(); });
+    m.appendChild(out);
+  }
   root().appendChild(m);
 }
 

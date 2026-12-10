@@ -263,7 +263,7 @@ class Tsunami extends DataSpell {
     const b = this.bullets.fire({
       x: bx, y: by, ang, sp: (0.48 / TICK) * U, life: 43 * TICK,
       tex: texKey('phoenix', 0), scaleX: sx, scaleY: sy,
-      hl: 3.75 * sx * U, hw: 3.25 * sy * U, pierce: 999, dmg: this.dmg, src: this.def.id,
+      hl: 3.75 * sx * U, hw: 3.25 * sy * U, pierce: 999, dmg: this.dmg * this.sumDmg, src: this.def.id,   // 146: Bullet_Create case 0x66: Attack × Power01a (C_Battle_AllyUnit.c:41495)
       data: { kind: 'phoenix', fd: 0.05, i: 0, nextT: 0.05, phase: 0, freeze: false, boom: 0 } as WaveData,
       alpha: (bb) => (bb.t < 35 * TICK ? 0.85 : 0.8 - 0.1 * Math.floor((bb.t - 35 * TICK) / TICK)),
       step: (bb) => {
@@ -278,7 +278,7 @@ class Tsunami extends DataSpell {
           for (let j = 0; j < k; j++) {
             const a = Math.random() * Math.PI * 2;
             const ex = bb.x + Math.cos(a) * rnd(1, rr) * U, ey = bb.y + Math.sin(a) * rnd(1, rr) * U;
-            this.booms.push({ x: ex, y: ey, t: -0.2 * d.i, shown: false, hits: new Set(), dmg: this.dmg * 0.25 });
+            this.booms.push({ x: ex, y: ey, t: -0.2 * d.i, shown: false, hits: new Set(), dmg: this.dmg * this.sumDmg * 0.25 });
           }
         }
       },
@@ -293,7 +293,7 @@ class Tsunami extends DataSpell {
     const b = this.bullets.fire({
       x: bx, y: by, ang, sp: sp0, life: 99,
       tex: texKey('glacium', 0), scaleX: sx, scaleY: sy,
-      hl: 0, hw: 1.4 * sy * U, cx: 1.5 * sx * U, pierce: 999, dmg: this.dmg, src: this.def.id,
+      hl: 0, hw: 1.4 * sy * U, cx: 1.5 * sx * U, pierce: 999, dmg: this.dmg * this.sumDmg, src: this.def.id,   // 146: case 0x7b: Attack × Power01a (C_Battle_AllyUnit.c:42277)
       data: { kind: 'glacium', fd: 0, i: 0, nextT: wait0, phase: 0, freeze: false } as WaveData,
       step: (bb) => {
         const d = bb.data as WaveData;

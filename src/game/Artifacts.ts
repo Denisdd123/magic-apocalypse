@@ -709,6 +709,13 @@ export class ArtifactSet {
     if (this.nums.has(87)) this.bell(value);                                                      // Колокол смерти
   }
 
+  /** Img_ProgressBar_DeathBell (Play_DeathBellEffect-счётчик): fillAmount = (444 − N) / 444, круглый значок среди откатов */
+  bellBar(): { icon: string; frac: number } | null {
+    const id = KEY_BY_NUM.get(87);
+    if (!this.nums.has(87) || !id) return null;
+    return { icon: artifactById(id).icon, frac: (444 - this.bellN) / 444 };
+  }
+
   private bell(k: number) {
     this.bellN += k;
     if (this.bellN < 444) return;
@@ -731,7 +738,7 @@ export class ArtifactSet {
     // SpriteRenderer_EffectGround_DeathBell: UI_WhiteGround × 2 (14.4 × 25.6 ед. — весь экран), z −9 — поверх юнитов,
     // цвет (0.3, 0.9, 1), альфа 0.2, затем 0.2 − 0.02·i, i = 1..10 по 0.08 с
     const cam = sc.cameras.main;
-    const r = sc.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0x4de6ff, 0.2).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.top);
+    const r = sc.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0x4de6ff, 1).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.top).setAlpha(0.2);
     let j = 0;
     sc.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++j > 10) r.destroy(); else r.setAlpha(0.2 - 0.02 * j); } });
   }

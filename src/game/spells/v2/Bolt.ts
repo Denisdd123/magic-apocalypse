@@ -289,8 +289,8 @@ class Bolt extends DataSpell {
     this.bullets.fire({
       x: o.x + cs * fwd * U, y: o.y + sn * fwd * U, ang, tex: blaster ? fr[0] : ARROW[0], scaleX: sx / K, scaleY: sy / K, tint, sp: v, normal: true,
       moveAt: grow, life: grow + 66 * TICK, dmg, pierce: 999, hw: 0.15 * sy * U, src: this.def.id,
-      // Бластер (case 0x6c, C_Battle_AllyBullet.c:22345): Play_BulletSmoke не запускается (у кейса 3 тоже) — дымка нет
-      ...(blaster ? {} : { smokeDt: 0.06, smokeTint: tint, smokeFrames: SM3, smokeScale: PX }),
+      // Play_BulletSmoke не запускается ни у Бластера (case 0x6c, C_Battle_AllyBullet.c:22345), ни у Стрелы 362 (case 3, c:18790–18846 →
+      // MagicBulletB_Animation → BulletBaseColor_Moving, обе без StartCoroutine(Play_BulletSmoke)) — дымки нет
       alpha: blaster ? (b) => (b.t < grow ? 1 : 2.4 - (b.t - grow)) : (b) => (b.t < TICK ? 0 : 2.4 - (b.t - grow)),
       step: (b) => {
         const f = Math.min(3, Math.floor(b.t / TICK)); // 0..3

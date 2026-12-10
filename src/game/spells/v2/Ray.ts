@@ -154,12 +154,19 @@ class Ray extends DataSpell {
       case 'c30': len = 10.5; thick = 0.08; break;
       case 'c38': len = 10.5; thick = 1.2; sy = 0.75; life = Math.max(0.3, life); break;
       // ArcaneRayJ_Duration: 6 тиков по 0.03 с поворота, затем wait Time·0.2 + 0.24 и ApplyTimeON = false
-      case 'c58': len = 10.5; thick = 2; sy = 0.5; life = 6 * TICK + Math.max(0.1, this.durSec) * 0.2 + 0.24; break;
+      case 'c58': {
+        // BulletAttack 111 (asm 0x10e4378): scale.y = BulletSize·0.3 + 0.1, кружок BulletSize·0.5 + 0.3. Коллайдер J_Duration: 10.5 × 1.5
+        // (дальше меняется в beamStep по J_Animation: 5 → 8 → 2); живёт до SetActive(false) в состоянии 6 (C_Battle_AllyArcaneRay.c:4060, 3652)
+        len = 10.5; thick = 1.5; sy = S * 0.3 + 0.1;
+        const J = Math.ceil((Math.max(0.1, this.durSec) * 0.2 + 0.24) / TICK - 1e-6);
+        life = 0.18 + J * TICK + 0.42 - 4 * TICK; break;
+      }
     }
     // ВИД (механику хитбокса не трогаем: hw считается по sy выше).
     // c4: BulletAttack 23 (C_Battle_AllyArcaneRay.c:4624) не задаёт localScale — луч и кружок остаются по умолчанию (1, 1).
     // c38: BulletAttack 94 (:4905): луч scale.y = ((Size − 0.5)·0.85 + 0.5)·1.15 + 0.75, кружок ((Size − 0.5)·0.85 + 0.5).
     let vsy = sy, dotK = ((S - 0.5) * 0.8 + 0.5) * 0.7;
+    if (mode === 'c58') dotK = S * 0.5 + 0.3;
     if (mode === 'c4') { vsy = 1; dotK = 1; }
     if (mode === 'c38') { vsy = ((S - 0.5) * 0.85 + 0.5) * 1.15 + 0.75; dotK = (S - 0.5) * 0.85 + 0.5; }
     const rotating = mode === 'hyper' || mode === 'c16';
@@ -171,14 +178,18 @@ class Ray extends DataSpell {
     let vlife = life + 4 * TICK;
     if (mode === 'c4') vlife = Math.ceil(life / 0.58 - 1e-9) * 0.58;
     if (mode === 'c38') vlife = 0.05 + 0.06 * Math.ceil((life - 0.05) / 0.06 - 1e-9) + 0.18;
-    return this.beams.fire({
+    const b58 = mode === 'c58';
+    const J58 = b58 ? Math.ceil((Math.max(0.1, this.durSec) * 0.2 + 0.24) / TICK - 1e-6) : 0;
+    if (b58) vlife = life + 4 * TICK;
+    const bb = this.beams.fire({
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: vlife,
       tex: R('Incinerate36_03'), scaleX: 1, scaleY: vsy, normal: true,
-      hl, hw, cx: hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
-      data: { hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0 },
+      hl, hw, cx: b58 ? (2.9 - RING_OFF) * U : hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
+      data: { hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0, J58 },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),
     });
+    return bb;
   }
 
   /** ArcaneRayA/B_Animation: шаги 0.06 с (цвет, смена спрайтов), мерцание 517, затухание */
@@ -189,12 +200,29 @@ class Ray extends DataSpell {
     // 516/C16: луч — дочерний объект вращающейся группы: поворачиваем и картинку, а не только хитбокс
     if (rotating) { b.ang = d.base + this.rot; b.img.setRotation(b.ang); }
     if (mode === 'c58') {
-      // ArcaneRayJ_Duration: Plus = ±0.33 (Way ±1); за тик RotZ += max(Plus + Way, −2.31)°, Plus += Way·0.33 — рывок с ускорением, 6 тиков
+      // ArcaneRayJ_Duration / J_Animation (C_Battle_AllyArcaneRay.c:3652, 4060): Plus = ±0.33 (Way ±1).
+      // 1) 6 тиков по 0.03 с: RotZ += max(Plus + Way, −2.31), Plus += Way·0.33; коллайдер 10.5 × 1.5, центр (−2.05, 0);
+      // 2) J тиков (пока ApplyTimeON, до Time·0.2 + 0.24 с): до 9 раз за тик RotZ += Plus (пул 120 лучей не кончается); коллайдер 1-й тик 10.5 × 5, центр y = Way·(−2),
+      //    со 2-го 10.5 × 8, центр y = Way·(−3.3); 3) 8 тиков: Plus += −0.005·Way, RotZ += Plus; на 2-м тике коллайдер 10.5 × 2, центр 0;
+      // 4) +0.09 с: RotZ += 1.2·Way; через 3 тика SetActive(false). Список попаданий не сбрасывается. Коллайдер сдвинут по local y (× scale.y спрайта).
       if (!d.k58) d.plus = 0.33 * d.way;
-      for (const n = Math.min(6, Math.floor(b.t / TICK)); d.k58 < n; d.k58++) {
-        d.rz += Math.max(d.plus + d.way, -2.31); d.plus += d.way * 0.33;
+      const J = d.J58 as number, Tj = 0.18 + J * TICK, len = 6 + J + 8;
+      const evT = (i: number) => i < 6 ? (i + 1) * TICK : i < 6 + J ? 0.18 + (i - 5) * TICK : i < len ? Tj + (i - 5 - J) * TICK : i === len ? Tj + 0.33 : Infinity;
+      if (!d.h58) { d.h58 = 1.5; d.cy58 = 0; }
+      while (evT(d.k58) <= b.t + 1e-9) {
+        const i = d.k58++;
+        if (i < 6) { d.rz += Math.max(d.plus + d.way, -2.31); d.plus += d.way * 0.33; }
+        else if (i < 6 + J) {
+          d.rz += 9 * d.plus;
+          if (i === 6) { d.h58 = 5; d.cy58 = -2 * d.way; } else { d.h58 = 8; d.cy58 = -3.3 * d.way; }
+        } else if (i < len) {
+          d.plus += d.way * -0.005; d.rz += d.plus;
+          if (i - 6 - J === 1) { d.h58 = 2; d.cy58 = 0; }
+        } else d.rz += d.way * 1.2;
       }
       b.ang = d.base - d.rz * DEG; b.img.setRotation(b.ang);   // Unity против часовой → экран (y вниз) угол уменьшается
+      b.hw = (d.h58 * d.sy / 2) * U;
+      b.cy = -(d.cy58 * d.sy) * U;   // local y Unity → экранная нормаль (−sin, cos) со знаком минус
     }
     const c = Math.cos(b.ang), s = Math.sin(b.ang);
     // луч начинается у кружка (0.35 ед. от мага): изображение с началом в левом крае
@@ -242,7 +270,7 @@ class Ray extends DataSpell {
     if (mode === 'c16') { const k = Math.floor(b.t / 0.25); if (k !== d.flick) { d.flick = k; b.hits.clear(); } }
     // затухание: коллайдер OFF, 4 шага alpha 1 − 0.2·i (у c4 / c38 хвост рисуют visE / visH по кадрам оригинала)
     if (b.t >= d.life) {
-      if (mode !== 'c4') b.hl = 0;
+      if (mode !== 'c4' && mode !== 'c58') b.hl = 0;
       if (mode !== 'c4' && mode !== 'c38') {
         const i = Math.floor((b.t - d.life) / TICK) + 1;
         b.img.setAlpha(Math.max(0, 1 - 0.2 * i)); d.dot.setAlpha(Math.max(0, 1 - 0.2 * i));

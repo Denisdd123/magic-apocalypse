@@ -476,6 +476,7 @@ button:disabled { opacity: 0.38; }
 .ecard.used img { filter: grayscale(1) brightness(0.45); }
 .ecard.sel i { background: rgba(140, 140, 140, 0.39); }
 .enhance > .take { --y: -550; width: calc(var(--u) * 350); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); }
+.enhance > .en-out { --x: 300; --y: 575; width: calc(var(--u) * 65); height: calc(var(--u) * 65); border: none; cursor: pointer; background: url("/art/ui/exit.webp") center / 100% 100% no-repeat; } /* Button_MagicUpgrade_OUT (300,575) 65x65, UI_Exit */
 .enhance > .take:active { transform: translate(-50%, -50%) scale(0.97); }
 
 /* ---------- Уведомления ---------- */
