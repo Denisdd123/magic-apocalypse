@@ -56,6 +56,8 @@ const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFra
 const SPEAR_SCALE = 1.28;
 /** Сверхновая 53 (StartInformation_B @0x11dee2c, const 0x6360f4 = 1.28): Obj_UnitSpiritMid.localScale = (1.28, 1.28, 1); спрайты духа — индекс 12 (@0x11dee58: массив +0x570, элемент [12], cmp #0xc), UnitSpirit12Motion A–D, холст 128 px */
 const NOVA_SCALE = 1.28;
+/** кратность сглаженных кадров духа 12 (_s6) */
+const NOVA_UP = 6;
 const SHOT = 'sp_inc5', SHOT_FAM = 'sp_inc10';
 const BLADE = seq('sp_inc18', 8);
 /** кадры копья Incinerate20_01..10 — те же файлы, что у луча Бластера */
@@ -78,7 +80,8 @@ const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 export const SPIRIT_LOAD: [string, string][] = [
   ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
   ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u13${l}`, `${D}UnitSpirit13Motion${l}.webp`]),
-  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u12${l}`, `${D}UnitSpirit12Motion${l}.webp`]),
+  // дух Сверхновой (звезда + свечение): 128 px → ×6 (768 px, smooth_nova_spirit.py) — отступление по просьбе Дениса: при росте до 2.8·1.28 родной размер пикселился; масштаб делится на NOVA_UP
+  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u12${l}`, `${D}UnitSpirit12Motion${l}_s6.webp`]),
   ['sp_inc5', `${D}Incinerate5_00.webp`],
   ['sp_inc10', `${D}Incinerate10_00.webp`],
   ...NOVA.map((k, i): [string, string] => [k, `${D}Explosion107_0${i + 1}.webp`]),
@@ -187,7 +190,7 @@ class Spirit extends DataSpell {
       const k = this.spearMode ? SPEAR_SCALE : this.novaMode ? NOVA_SCALE : 1;   // Obj_UnitSpiritMid.localScale (1.28 у Копья и Сверхновой): положения тоже растягиваются
       u.ox = x * U * k; u.oy = -y * U * k;
       // духи 64 px сглажены ×4 (масштаб /4); у Копья (набор 13) текстура родная — без сглаживания
-      u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : this.novaMode ? PX * 0.95 * NOVA_SCALE : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
+      u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : this.novaMode ? (PX * 0.95 * NOVA_SCALE) / NOVA_UP : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
     });
     if (!this.co) this.co = new Co(this.attackLoop());
     if (this.novaMode) {
@@ -325,7 +328,7 @@ class Spirit extends DataSpell {
     const fr = UNITS[UNIT_SET.nova];
     const j = Math.max(0, Math.floor((tm - 0.3) / 0.08 + 1e-6));
     const s = Math.max(0, Math.min(2.8, 0.3 + d * (Math.floor(j / 2) + 1)));
-    u.img.setPosition(P.x, P.y - 0.6 * NOVA_SCALE * U).setVisible(tm >= 0.3).setTexture(fr[j % 4]).setScale(PX * s * NOVA_SCALE);
+    u.img.setPosition(P.x, P.y - 0.6 * NOVA_SCALE * U).setVisible(tm >= 0.3).setTexture(fr[j % 4]).setScale((PX * s * NOVA_SCALE) / NOVA_UP);
   }
 
   /** Снаряд 107: скорость BulletSpeed·Random(0.01, 0.025) за тик, масштаб Size·0.3 + 0.6, 34 тика, с 30-го — без коллайдера и гаснет */
