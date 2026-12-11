@@ -51,6 +51,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''):
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** Числа в описаниях подсвечиваются цветом (как в оригинале) */
+/** Текст карточки выбора: [слово] — ключевое (жёлтое FFEB9B, замер оригинала), {слово} — розовое FF76DE, 〈число〉 — число; иначе голые числа подсвечиваются */
+const cardTxt = (s: string) => /[[{〈]/.test(s)
+  ? esc(s).replace(/\[(.*?)\]/g, '<span class="ck">$1</span>').replace(/\{(.*?)\}/g, '<span class="cm">$1</span>').replace(/〈(.*?)〉/g, '<b>$1</b>')
+  : numHl(s);
 const numHl = (s: string) => esc(s).replace(/([+\-−]?\d+(?:[.,]\d+)?\s?%?)/g, '<b>$1</b>');
 
 export function clearModals() { root().querySelectorAll('.modal').forEach((m) => m.remove()); }
@@ -296,7 +300,7 @@ function cardHtml(c: Choice) {
         <div class="badge">Слияние</div>
         <div class="title">${esc(c.title)}</div>
         ${pair ? `<div class="pair">${esc(pair)}</div>` : ''}
-        <div class="eff">${rest.map((l) => `<div class="line">${numHl(l)}</div>`).join('')}</div>
+        <div class="eff">${rest.map((l) => `<div class="line">${cardTxt(l)}</div>`).join('')}</div>
       </div>`;
   }
   let corner = '';
@@ -308,7 +312,7 @@ function cardHtml(c: Choice) {
     <div class="ic">${pic}</div>
     <div class="body">
       <div class="title">${esc(c.title)}</div>
-      <div class="eff">${c.lines.map((l) => `<div class="line ${lineCls}">${numHl(l)}</div>`).join('')}</div>
+      <div class="eff">${c.lines.map((l) => `<div class="line ${lineCls}">${cardTxt(l)}</div>`).join('')}</div>
     </div>
     ${corner}`;
 }
@@ -411,6 +415,14 @@ function comboPart(s: ComboData['base']) {
   return `<span class="cd-part">${comboMini(s)}<span>${esc(sp?.ours ?? ABILITY[s.spell]?.name ?? '?')}<small>${esc(s.propName)}${W.book.learn.includes(s.prop) ? ' ✓' : ''}</small></span></span>`;
 }
 
+/** Строка эффекта слияния: 'up' (голубая) — выгодно игроку, 'down' (красная) — штраф. Определяем по тексту:
+ *  направление (уменьшено / −N / ×0,5 → вниз), у перезарядки и интервала вниз = хорошо, вверх = плохо. */
+function modTone(l: string) {
+  const lowerBetter = /перезар|интервал|задерж/i.test(l);
+  const down = /уменьш|сниж|[-−]\s?\d|[хx]\s?0[,.]/i.test(l);
+  return down === lowerBetter ? 'good' : 'bad';
+}
+
 /** Canvas_MagicCom (ui.md §3): одно слияние за раз — крупная картинка, имя, «А + Б», описание; стрелки листают список.
  *  Координаты — от центра холста 720×1280. Слева сверху (место «!» оригинала) — кнопка списка комбинаций (Ж16). */
 function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: () => void) {
@@ -424,15 +436,20 @@ function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: (
   all.addEventListener('click', () => { m.remove(); showComboList(() => root().appendChild(m)); });
   const pic = el('img', 'mc-pic') as HTMLImageElement;
   const name = el('div', 'mc-name'), pair = el('div', 'mc-pair'), eff = el('div', 'mc-eff'), num = el('div', 'mc-num');
-  const L = el('button', 'mc-l', '◀'), R = el('button', 'mc-r', '▶');
+  const L = el('button', 'mc-l', '<i></i>'), R = el('button', 'mc-r', '<i></i>');
+  L.setAttribute('aria-label', 'Предыдущая'); R.setAttribute('aria-label', 'Следующая');
   let idx = 0;
   const draw = () => {
     const c = list[idx], lines = W.book.comboChoice(c).lines, src = icon(comboIconKey(c));
     pic.hidden = !src;
     if (src) pic.src = src;
     name.textContent = c.name;
-    pair.textContent = c.base.spell ? lines[0] : '';
-    eff.innerHTML = lines.slice(c.base.spell ? 1 : 0).map((l) => `<div>${numHl(l)}</div>`).join('');
+    // как в оригинале («Energy Bolt Unusable»): серая строка — какое заклинание-донор станет недоступно
+    const dn = SPELL_BY_ID[c.donor.spell]?.ours ?? ABILITY[c.donor.spell]?.name;
+    pair.textContent = c.base.spell && dn ? `${dn} станет недоступно` : '';
+    // механика — белым; бонусы — голубым, штрафы — красным (оригинал: 6EDCFF / FF6464)
+    const body = lines.slice(c.base.spell ? 1 : 0), nMech = c.mechanics.length;
+    eff.innerHTML = body.map((l, i) => `<div${i >= nMech ? ` class="${modTone(l)}"` : ''}>${esc(l)}</div>`).join('');
     eff.scrollTop = 0;
     num.textContent = list.length > 1 ? `${idx + 1} / ${list.length}` : '';
     L.hidden = idx === 0; R.hidden = idx >= list.length - 1;
@@ -475,7 +492,7 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
       hint.remove();
       name.style.setProperty('--c', col);
       name.textContent = a.name;
-      eff.innerHTML = a.lines.map((l) => `<div>${numHl(l)}</div>`).join('');
+      eff.innerHTML = a.lines.map((l) => `<div${/\d/.test(l) ? ` class="${modTone(l)}"` : ''}>${esc(l)}</div>`).join(''); // строки с числом — голубые/красные, как в оригинале
       cmb.innerHTML = '';
       for (const c of combos.slice(0, 5)) {
         const src = icon(comboIconKey(c));

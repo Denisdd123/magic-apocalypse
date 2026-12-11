@@ -157,13 +157,14 @@ button:disabled { opacity: 0.38; }
 .card .body { position: absolute; inset: 0; }
 .card .title { position: absolute; left: calc(var(--u) * 209.1); top: calc(var(--u) * 35.6); width: calc(var(--u) * 350); height: calc(var(--u) * 55); line-height: calc(var(--u) * 55); margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font); font-weight: 500; color: #fff; font-size: calc(var(--u) * 25); } /* (45,46) 350x55 size 25 */
 .card .eff { position: absolute; left: calc(var(--u) * 212.1); top: calc(var(--u) * 100.9); width: calc(var(--u) * 430); height: calc(var(--u) * 106.5); overflow: hidden; } /* (88,-45) 430x106.5 */
-.card .line { font-size: max(10.5px, calc(var(--u) * 17)); color: #fff; line-height: 1.25; } /* size 17 */
-.card .line b { font-weight: normal; color: var(--blue); }
-.card .line.attr { color: var(--mint); }
+.card .line { font-size: max(10.5px, calc(var(--u) * 17)); color: #ebebeb; line-height: 1.25; } /* size 17 */
+.card .line b { font-weight: normal; color: #6edcff; }
+.card .line .ck { color: #ffeb9b; } .card .line .cm { color: #ff76de; } /* замеры orig_levelup_enchant_card: текст EBEBEB, число 6EDCFF, ключевое FFEB9B, розовое FF76DE */
+.card .line.attr { color: #6edcff; }
 .card .lv { position: absolute; right: calc(var(--u) * 49); top: calc(var(--u) * 19); height: calc(var(--u) * 50); line-height: calc(var(--u) * 50); color: #ffd07d; font-family: var(--font); font-size: calc(var(--u) * 24); text-align: right; } /* (175,65) 230x50, (1,.817,.49) */
 .card .lv.new { font-size: calc(var(--u) * 20); letter-spacing: 1.5px; padding: 0 7px; height: auto; line-height: 1.6; margin-top: calc(var(--u) * 12); border: 1px solid rgba(255, 208, 125, 0.55); }
 /* пассивки - зелёные цифры (общий стат) */
-.card.k-passive .line b { color: var(--green); }
+.card.k-passive .line b { color: #64ff32; } /* зелёные строки оригинала 64FF32 */
 .card.k-heal .title { color: var(--green); }
 /* особая (красная) пассивка */
 .card .lv.star { font-size: calc(var(--u) * 34); font-family: var(--font); }
@@ -194,21 +195,20 @@ button:disabled { opacity: 0.38; }
 .opt.o0 { --y: 305; } .opt.o1 { --y: 125; left: calc(50% - var(--u) * 150); } .opt.o2 { --y: 125; left: calc(50% + var(--u) * 150); }
 .opt.n2.o0 { --y: 190; left: calc(50% - var(--u) * 150); } .opt.n2.o1 { --y: 190; left: calc(50% + var(--u) * 150); } .opt.n1 { --y: 190; }
 .opt img { width: calc(var(--u) * 170); height: calc(var(--u) * 170); object-fit: contain; transition: transform 0.15s, filter 0.15s; filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8)); }
-.attrpick.has .opt:not(.sel) { opacity: 0.42; }
-.opt.sel img { transform: scale(1.1); filter: drop-shadow(0 0 14px var(--c)); }
+.opt.sel img { filter: brightness(0) invert(0.94); } /* выбранный — белый, остальные остаются цветными (кадр orig_attr_pick_top) */
 /* Field_AbilityChEffect (+105): имя (0,−155) size 32, описание (0,−330) 720×220 size 18; у нас крупнее */
-.ap-hint { --y: -60; width: calc(var(--u) * 640); font-size: calc(var(--u) * 26); line-height: 1.5; color: #fffeeb; } /* (0,−120) size 22 (1,1,.922) */
-.ap-name { --y: -100; width: calc(var(--u) * 680); font-family: var(--font); font-size: calc(var(--u) * 34); color: var(--c); }
-.ap-eff { top: calc(50% + var(--v) * 135); transform: translateX(-50%); width: calc(var(--u) * 620); font-size: calc(var(--u) * 22); line-height: 1.45; color: #fff; }
-.ap-eff b { font-weight: normal; color: var(--blue); }
+.ap-hint { --y: -120; width: calc(var(--u) * 700); font-size: calc(var(--u) * 25); line-height: 2.2; color: #fffeeb; } /* (0,−120) size 22 (1,1,.922) */
+.ap-name { --y: -50; width: calc(var(--u) * 680); font-family: var(--font); font-size: calc(var(--u) * 34); color: #fff; }
+.ap-eff { top: calc(50% + var(--v) * 108); transform: translateX(-50%); width: calc(var(--u) * 680); font-size: calc(var(--u) * 22); line-height: 1.7; color: #fff; }
+.ap-eff .good { color: #6edcff; } .ap-eff .bad { color: #ff6464; }
 /* Field_MagicComPossible: до 5 значков в ряд (y −445+105 = −340); у нас 120 вместо 70, без рамки */
-.ap-combos { --y: -400; display: flex; justify-content: center; gap: calc(var(--u) * 18); }
-.ap-combos button { width: calc(var(--u) * 120); height: calc(var(--u) * 120); padding: 0; background: none; border: none; }
+.ap-combos { --y: -340; display: flex; justify-content: center; gap: calc(var(--u) * 18); }
+.ap-combos button { width: calc(var(--u) * 110); height: calc(var(--u) * 110); padding: 0; background: none; border: none; }
 .ap-combos img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9)); }
 .ap-combos button:active { transform: scale(0.94); }
 /* общее button:active { scale } стирало translate(-50%,-50%) — значок прыгал вправо-вниз */
 .attrpick > button:active, .cdetail > button:active { transform: translate(-50%, -50%) scale(0.97); }
-.attrpick .ap-learn { --y: -535; width: calc(var(--u) * 250); height: calc(var(--u) * 72); padding: 0; font-size: calc(var(--u) * 34); } /* Button_AbilityCh_Decision (0,−485) 250×80 size 42 */
+.attrpick .ap-learn { --y: -495; width: calc(var(--u) * 250); height: calc(var(--u) * 72); padding: 0; font-size: calc(var(--u) * 34); } /* Button_AbilityCh_Decision (0,−485) 250×80 size 42 */
 .attrpick .learn { margin: 0; }
 /* окно комбинации — Field_MagicComDetail: портрет (0,197) 512×.85, имя (0,−88) size 33, состав (0,−148) size 18, черта (0,−183) 455×3, эффект (0,−358) 685×245 size 18; крупнее (Д5) */
 .modal.cdetail { display: block; padding: 0; background: #000; z-index: 50; --v: calc(var(--app-h, 100lvh) / 1280); }
@@ -468,16 +468,16 @@ button:disabled { opacity: 0.38; }
 .enhance h1 { --y: 500; width: calc(var(--u) * 720); font-family: var(--head); font-weight: 500; font-size: calc(var(--u) * 29); color: #ffffeb; }
 .enhance > .en-name { --y: 545; width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 38); color: #fff; }
 .enhance > .en-eff { top: calc(50% - var(--v) * 485); transform: translateX(-50%); width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 23); line-height: 1.35; color: #aad1ff; }
-.enhance > .ecard { width: calc(var(--u) * 134.4); height: calc(var(--u) * 152.7); background: none; border: none; cursor: pointer; }
+.enhance > .ecard { width: calc(var(--u) * 134.4); height: calc(var(--v) * 148); /* плитка 195×270 из 1080×2340 (замер orig_enchant_empty) */ background: none; border: none; cursor: pointer; }
 .ecard i { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.33); -webkit-mask: url("/art/ui/sheet_abilitych.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/sheet_abilitych.webp") 0 0 / 100% 100% no-repeat; }
 .ecard img { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(var(--u) * 84); height: calc(var(--u) * 97); object-fit: contain; }
 .ecard.used { cursor: default; opacity: 1; }
 .ecard.used i { background: rgba(60, 33, 25, 0.34); }
 .ecard.used img { filter: grayscale(1) brightness(0.45); }
-.ecard.sel i { background: rgba(140, 140, 140, 0.39); }
+.ecard.sel i { background: #262423; } /* замер выбранной плитки: (38,36,35) */
 .enhance > .take { --y: -550; width: calc(var(--u) * 350); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); }
 .enhance > .en-out { --x: 300; --y: 575; width: calc(var(--u) * 65); height: calc(var(--u) * 65); border: none; cursor: pointer; background: url("/art/ui/exit.webp") center / 100% 100% no-repeat; } /* Button_MagicUpgrade_OUT (300,575) 65x65, UI_Exit */
-.enhance > .take:active { transform: translate(-50%, -50%) scale(0.97); }
+.enhance > button:active { transform: translate(-50%, -50%) scale(0.97); } /* общее button:active { scale } стирало translate(-50%,-50%) — плитка прыгала вправо-вниз при нажатии */
 
 /* ---------- Уведомления ---------- */
 .toast {
@@ -529,20 +529,24 @@ body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-even
 .combos > * { position: absolute; left: calc(50% + var(--u) * var(--x, 0)); top: calc(50% - var(--v) * var(--y)); transform: translate(-50%, -50%); margin: 0; text-align: center; }
 .combos > button:active { transform: translate(-50%, -50%) scale(0.97); }
 .combos > [hidden] { display: none; }
-.combos h1 { --y: 490; width: calc(var(--u) * 720); font-family: var(--head); font-weight: 500; font-size: calc(var(--u) * 45); color: #ff5587; white-space: nowrap; }
+.combos h1 { --y: 513; width: calc(var(--u) * 720); font-family: var(--head); font-weight: 500; font-size: calc(var(--u) * 40); color: #ff5587; white-space: nowrap; } /* заголовок FF5587 (замер оригинала), центр y=84 из 844 */
 .mc-close, .mc-list, .mc-l, .mc-r { padding: 0; background: none; border: none; color: var(--muted); }
-/* отступление (Денис 2026-12-11: «нет кнопки назад»): крестик и «!» ниже выреза iPhone (safe-top), крестик ярче; внизу «Назад» */
 .mc-close { --x: 300; --y: 575; margin-top: var(--safe-top); width: calc(var(--u) * 96); height: calc(var(--u) * 96); font-size: calc(var(--u) * 56); color: #ebe7df !important; }
 .mc-list { --x: -300; --y: 575; margin-top: var(--safe-top); width: calc(var(--u) * 80); height: calc(var(--u) * 80); background: url("/art/ui/magiccom_a.webp") center / 100% 100% no-repeat; }
-.mc-pic { --y: 145; width: min(calc(var(--u) * 512), calc(var(--v) * 512)); height: min(calc(var(--u) * 512), calc(var(--v) * 512)); object-fit: contain; }
-.mc-name { --y: -158; width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 42); color: #fffaeb; }
-.mc-pair { --y: -206; width: calc(var(--u) * 420); font-family: var(--font); font-size: calc(var(--u) * 23); color: #968787; line-height: 1.2; }
-.mc-num { --y: -250; font-size: calc(var(--u) * 20); color: var(--muted); }
-.mc-l, .mc-r { --y: -195; width: calc(var(--u) * 96); height: calc(var(--u) * 96); font-size: calc(var(--u) * 44); color: var(--gold); }
-.mc-l { --x: -295; }
-.mc-r { --x: 295; }
-.combos > .mc-eff { top: calc(50% + var(--v) * 270); transform: translateX(-50%); width: calc(var(--u) * 670); max-height: calc(var(--v) * 232); overflow-y: auto; scrollbar-width: none; font-family: var(--font); font-size: calc(var(--u) * 24); line-height: 1.4; color: #f5f5e1; }
-.mc-eff b { font-weight: normal; color: #ffeb9b; }
+.mc-pic { --y: 150; width: min(calc(var(--u) * 566), calc(var(--v) * 566)); height: min(calc(var(--u) * 566), calc(var(--v) * 566)); object-fit: contain; }
+.mc-name { --y: -184; width: calc(var(--u) * 560); font-family: var(--font); font-size: calc(var(--u) * 40); color: #fffaeb; } /* FFFAEB */
+.mc-pair { --y: -232; width: calc(var(--u) * 480); font-family: var(--font); font-size: calc(var(--u) * 24); color: #968787; line-height: 1.2; } /* 968787 */
+.mc-num { --y: -270; font-size: calc(var(--u) * 20); color: var(--muted); }
+/* стрелки — серые треугольники 616161, 27×53, на x ±263 (замер: 145/1080 от края) */
+.mc-l, .mc-r { --y: -196; width: calc(var(--u) * 96); height: calc(var(--u) * 120); }
+.mc-l { --x: -263; }
+.mc-r { --x: 263; }
+.mc-l i, .mc-r i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); border-style: solid; border-color: transparent; }
+.mc-l i { border-width: calc(var(--u) * 26.5) calc(var(--u) * 27) calc(var(--u) * 26.5) 0; border-right-color: #616161; }
+.mc-r i { border-width: calc(var(--u) * 26.5) 0 calc(var(--u) * 26.5) calc(var(--u) * 27); border-left-color: #616161; }
+.combos > .mc-eff { top: calc(50% + var(--v) * 278); transform: translateX(-50%); width: calc(var(--u) * 700); max-height: calc(var(--v) * 232); overflow-y: auto; scrollbar-width: none; font-family: var(--font); font-size: calc(var(--u) * 24); line-height: 1.5; color: #fffaeb; }
+.mc-eff .good { color: #6edcff; } /* бонус: 6EDCFF (замер) */
+.mc-eff .bad { color: #ff6464; }  /* штраф: FF6464 (замер) */
 .combos > .mc-back { --x: -170; --y: -540; width: calc(var(--u) * 240); height: calc(var(--u) * 80); font-size: calc(var(--u) * 34); padding: 0; opacity: 0.85; }
 .combos > .mc-learn { --x: 130; --y: -540; width: calc(var(--u) * 300); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); padding: 0; }
 .refund:disabled { opacity: 0.5; }
