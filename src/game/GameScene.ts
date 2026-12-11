@@ -325,18 +325,20 @@ export class GameScene extends Phaser.Scene {
     open(false);
   }
 
-  /** Воскрешение (артефакты/синергии): полное здоровье, очищение экрана и неуязвимость */
+  /** Воскрешение (артефакты/синергии): полное здоровье и неуязвимость; экран НЕ очищается (Play_RevivalON: только Play_Arise + Unit_AriseDivine) */
   private tryRevive() {
     const s = W.stats, P = W.player;
     if (s.revives <= 0) return false;
     s.revives--;
-    P.dead = false; P.hp = s.maxHp; P.invulnT = 3; P.endDeath();
-    W.pickups.activate('cleanse', false);
+    P.dead = false; P.hp = s.maxHp; P.endDeath();
+    this.ariseDivine();
     this.ariseFlash();
     return true;
   }
 
   /** Play_Arise (C_Battle_AllyUnit.c:1525): Img_Fade_White на весь экран, α 0.5 − 0.025·i, i 0..19 по 0.03 с (0.6 с), волны-кольца нет */
+  /** Unit_AriseDivine (C_Battle_AllyUnit.c:43353): DivineTime += 4·(1 + эффект 46 %); эффекта 46 у нас нет → 4 с */
+  private ariseDivine() { W.player.invulnT = Math.max(W.player.invulnT, 0) + 4; }
   private ariseFlash() { W.fx.screenFlash(0xffffff, 0.5, 0.025, 0, 19, 0.03); }
 
   /** Field_Revive: «Возродиться» → Unit_RevivalON (полное HP) + Play_Arise / Unit_AriseDivine, как у артефактного воскрешения */
@@ -346,8 +348,8 @@ export class GameScene extends Phaser.Scene {
     this.joy?.release();
     showRevive(() => {
       const P = W.player;
-      P.dead = false; P.hp = W.stats.maxHp; P.invulnT = 3; P.endDeath();
-      W.pickups.activate('cleanse', false);
+      P.dead = false; P.hp = W.stats.maxHp; P.endDeath();
+      this.ariseDivine();
       this.ariseFlash();
       this.inModal = false; this.paused = false;
     }, () => this.die());
