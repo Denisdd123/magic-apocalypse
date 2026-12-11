@@ -89,6 +89,13 @@ export class Pickups {
   private chestNeed = Math.round(CHEST_DROP[0][0] * (100 + (W.stats?.chestCostRatio ?? 0)) * 0.01);
   /** руна очищения: сколько ещё активно поле */
   private crossT = 0;
+  /** Sprite_EffectGround_Rune (UI_WhiteGround 720×1280 при PPU 100, масштаб 2 → 14.4×25.6 ед., на маге, слой земли):
+   *  Play_Rune_Attack — цвет (1, 0.3, 0.5, 0.15), Play_Rune_Obtain — (1, 0.9, 0.3, 0.15); гаснет, когда не идёт ни одна */
+  private runeGround?: Phaser.GameObjects.Rectangle;
+  private setRuneGround(color: number) {
+    this.runeGround ??= this.scene.add.rectangle(0, 0, 14.4 * ORIG_U, 25.6 * ORIG_U, color, 0.15).setDepth(DEPTH.ground + 1.5);
+    this.runeGround.setFillStyle(color, 0.15).setVisible(true);
+  }
   /** плод Мирового Древа: осталось порций маны (25 × 0.03 с) */
   private treeN = 0; private treeT = 0;
   onChest: ((type: ChestType) => void) | null = null;
@@ -211,6 +218,7 @@ export class Pickups {
   }
 
   update(dt: number) {
+    if (this.runeGround?.visible) this.runeGround.setPosition(W.player.x, W.player.y);
     const P = W.player;
     const view = camViewNow(this.scene);
     for (let i = this.items.length - 1; i >= 0; i--) {
@@ -279,11 +287,11 @@ export class Pickups {
     W.fx.burst(P.x, P.y, 60, RUNES[r].tint, 0.5, 'ring');
     switch (r) {
       // Unit_StatBuff: атака +0.5 к сумме множителя, скорость +25
-      case 'fury': s.runeAmp = 0.5; s.runeSpeed = 0.25; break;
+      case 'fury': s.runeAmp = 0.5; s.runeSpeed = 0.25; this.setRuneGround(0xff4d80); break;
       // Unit_Rune_DefenceDivine: IsDivine
       case 'invuln': P.invulnT = Math.max(P.invulnT, dur); break;
       // масштаб зоны подбора 7 + ItemObtainArea (вместо 0 + …) и Play_Rune_Obtain_AllManaBall
-      case 'greed': s.runePickup = 7; W.orbs.magnetAll(); break;
+      case 'greed': s.runePickup = 7; W.orbs.magnetAll(); this.setRuneGround(0xffe64d); break;
       // Play_Rune_Clear_Active: Obj_EnemyCrossGround_Destroy на 1.25 с — гибнут все, кроме иммунных (эффект 11)
       case 'cleanse': this.crossT = CROSS.t; W.enemies.clearBox(CROSS.hw, CROSS.hh); if (showFx) W.fx.screenFlash(0xb3f2ff, 0.5, 0.05, 1, 10, 0.08); break; // Play_Rune_Clear_Effect: Sprite_EffectGround_Cross (0.7, 0.95, 1), α 0.5−0.05·i, i 1..10 по 0.08 с
     }
@@ -295,6 +303,7 @@ export class Pickups {
     const s = W.stats;
     if (r === 'fury') { s.runeAmp = 0; s.runeSpeed = 0; }
     if (r === 'greed') s.runePickup = 0;
+    if (!this.active.has('fury') && !this.active.has('greed')) this.runeGround?.setVisible(false);
   }
 
   /** Play_Create_UnitEnemy_Transition: кольцо элиток вокруг мага, число — по EnemyLevelNum в момент подбора */

@@ -409,7 +409,6 @@ export class GameScene extends Phaser.Scene {
     W.pickups.update(dt);
     W.artifacts.update(dt);
     W.fx.update(dt);
-    document.body.classList.toggle('fury', W.pickups.active.has('fury') || W.zone.bossFight);
     this.land.vignette(W.player.x, W.player.y); // Vision01 ×6 на маге
 
     this.hudT -= dt;

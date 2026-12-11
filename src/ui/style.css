@@ -532,7 +532,6 @@ button:disabled { opacity: 0.38; }
 .toast.out { opacity: 0; }
 
 /* руна ярости / бой с боссом — красная виньетка */
-body.fury #game::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(255, 30, 30, 0.45); }
 
 /* низкие экраны (iPhone SE, альбомная) — плотнее */
 @media (max-height: 640px) {
