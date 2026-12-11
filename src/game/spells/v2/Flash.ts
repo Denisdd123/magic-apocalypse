@@ -22,15 +22,21 @@ const GROUND = [0.02, 0.03, 0.04, 0.05, 0.04, 0.03, 0.02];
 // ——— кадры оригинала: Incinerate12 (ID 1: Int01 = 12) и Incinerate20 (ID 2 Рагнарок и ID 3 Когти дьявола: Int01 = 20, BulletAttack 0x1030300), холст 848×400, PPU 100 ———
 const seq = (pre: string) => Array.from({ length: 10 }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 const F12 = seq('Incinerate12'), F20 = seq('Incinerate20');
+/** 49 Брандиш (BulletAttack ID 6, Int01 = 0x22): Incinerate34_01..08, без цвета; 59 Эксидиум (ID 7): Incinerate37_01..08 + тёплый градиент (FlashShock_Com04_Animation) */
+const seq8 = (pre: string) => Array.from({ length: 8 }, (_, i) => `${pre}_0${i + 1}`);
+const F34 = seq8('Incinerate34'), F37 = seq8('Incinerate37');
+/** 59: цвет кадров 1–7 (кадр 8 держит цвет 7-го), угасание — (1, 0.6, 0.1, 1 − 0.33·i) */
+const COL59 = [0xfffff0, 0xffffde, 0xffffcc, 0xffffb3, 0xffe699, 0xffcc66, 0xffb333, 0xffb333];
 /** список загрузки (ключ, путь от public) — подключает GameScene.preload */
-export const FLASH_LOAD: [string, string][] = [...F12, ...F20].map((k): [string, string] => [k, `vfx/flash/orig/${k}.webp`]);
+export const FLASH_LOAD: [string, string][] = [...F12, ...F20, ...F34, ...F37].map((k): [string, string] => [k, `vfx/flash/orig/${k}.webp`]);
 /** набор кадров по режиму (слияния в бете выключены: 7/44 — набор 20 по таблице §12.1, 49/59 — пока 12 вместо 34/37) */
-const framesOf = (m: Mode) => (m === 'rag' || m === 'devil' || m === 'c7' || m === 'c44' ? F20 : F12);
+const framesOf = (m: Mode) => (m === 'rag' || m === 'devil' || m === 'c7' || m === 'c44' ? F20 : m === 'c49' ? F34 : m === 'c59' ? F37 : F12);
 function textures() {
   const tx = W.scene.textures;
   void tx; // фильтр по умолчанию (LINEAR): гладкие края по STYLE_GUIDE
 }
 
+const C7_END = [0.03, 0.06, 0.09, 0.12, 0.15, 0.19, 0.24, 0.30, 0.37, 0.45];
 type Mode = 'a' | 'rag' | 'devil' | 'c7' | 'c44' | 'c49' | 'c59';
 
 interface Fl {
@@ -61,6 +67,8 @@ class Flash extends DataSpell {
   private ground: Phaser.GameObjects.Rectangle | null = null;
   private groundT = -1;
   private series = 0;
+  private dark: Phaser.GameObjects.Rectangle | null = null;
+  private darkT = 0;
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 10) * this.cdGlobal); }
@@ -75,7 +83,7 @@ class Flash extends DataSpell {
   destroy() {
     for (const f of this.list) f.img.destroy();
     for (const i of this.spare) i.destroy();
-    this.ground?.destroy();
+    this.ground?.destroy(); this.dark?.destroy(); this.dark = null;
     this.list = []; this.spare = []; this.ground = null; this.co = null;
   }
 
@@ -88,6 +96,12 @@ class Flash extends DataSpell {
         f.img.setVisible(false); this.spare.push(f.img);
         this.list[i] = this.list[this.list.length - 1]; this.list.pop();
       }
+    }
+    // 59: Play_FlashShock_Com04 — тёмная земля на время серии
+    if (this.darkT > 0 || this.dark?.visible) {
+      this.darkT -= dt;
+      if (!this.dark) this.dark = W.scene.add.rectangle(0, 0, 4000, 4000, 0x000000).setScrollFactor(0).setDepth(DEPTH.projectile - 0.5);
+      this.dark.setVisible(this.darkT > 0).setAlpha(0.25);
     }
     // Play_FlashShockEffect
     if (this.groundT >= 0) {
@@ -106,7 +120,7 @@ class Flash extends DataSpell {
     yield this.pSpeed;
     for (;;) {
       const n = this.num;
-      if (this.hasProp(544)) {
+      if (this.hasProp(544) && !this.hasCombo(7)) {   // слияние 7 требует свойство 544, но играет Com01, а не Devil
         // Play_FlashShock_Devil: серии 1, 2, 3, 4, 1, … (Num не используется)
         this.series = (this.series % 4) + 1;
         for (let i = 0; i < this.series; i++) { this.make('devil', i === 0); if (i + 1 < this.series) yield 0.22; }
@@ -114,9 +128,11 @@ class Flash extends DataSpell {
         continue;
       }
       if (this.hasCombo(7)) {
-        // Безумие: серия от Num+3 до Num+7, затем сброс
-        this.series = this.series < 3 || this.series >= 7 ? 3 : this.series + 1;
-        const m = n + this.series;
+        // Play_FlashShock_Com01: серия Cul+3 … Cul+7, затем сброс; Cul = FlashShockCulNum = ⌊clamp(2·(5 − PSpeed), 0, 10)⌋
+        // (StartInformation_B @0x11da2f8, ветка 10007; R — коэффициент бега — у нас не учитывается)
+        const cul = Math.floor(Math.max(0, Math.min(10, (5 - this.pSpeed) * 2)));
+        this.series = this.series < cul + 3 || this.series >= cul + 7 ? cul + 3 : this.series + 1;
+        const m = this.series;
         for (let i = 0; i < m; i++) { this.make('c7', i === 0); if (i + 1 < m) yield 0.125; }
         yield this.pSpeed * this.fifth();
         continue;
@@ -130,7 +146,8 @@ class Flash extends DataSpell {
       if (this.hasCombo(49)) {
         // StartInformation_B @0x11de920: Num += ⌊clamp((5 − КД)·2, 0, 10)⌋
         const m = n + Math.floor(Math.max(0, Math.min(10, (5 - this.pSpeed) * 2)));
-        for (let i = 0; i < m; i++) { this.make('c49', i === 0); if (i + 1 < m) yield 0.08; }
+        for (let i = 0; i < m; i++) { this.make('c49', false);   // Play_FlashShock_Com03 землю не показывает
+           if (i + 1 < m) yield 0.08; }
         yield this.pSpeed * this.fifth();
         continue;
       }
@@ -139,8 +156,9 @@ class Flash extends DataSpell {
         // M = позиция мага на старте серии (один раз); центр — в M, кольцо — M + 1.25·(cos a, sin a); все смотрят по dir
         const angs = Array.from({ length: 18 }, (_, k) => k * 20).sort(() => Math.random() - 0.5);
         const M = { x: W.player.x, y: W.player.y };
+        this.darkT = 7 * 0.04;   // земля (0, 0, 0, 0.25) на время серии
         for (let k = 0; k < 7; k++) {
-          for (let j = 0; j < 2; j++) this.make('c59', k === 0 && j === 0, k === 0 && j === 0 ? -1 : angs[(k * 2 + j) % 18], M);
+          for (let j = 0; j < 2; j++) this.make('c59', false, k === 0 && j === 0 ? -1 : angs[(k * 2 + j) % 18], M);
           yield 0.04;
         }
         yield this.pSpeed * this.fifth();
@@ -175,14 +193,17 @@ class Flash extends DataSpell {
         x += Math.cos(ang) * U + rnd(-3.9, 3.9) * U; y += Math.sin(ang) * U + rnd(-3.9, 3.9) * U;
         ang = rnd(-360, 361) * DEG; rx = S * 2.5; d = 0.04; h = 0.35; center = false; tint = 0xff1f26;
         break;
-      case 'c7': rx = S * 2.5 + 0.1; ry = S * 2.2 + 0.1; d = 0.04; h = 0.32; tint = 0xff3366; break;
+      case 'c7':
+        // Bullet_Create ID 4: место = (маг + _moveVector) ± 3.9 ед., угол Random(−360, 361) — один раз на тройку
+        x += Math.cos(ang) * U + rnd(-3.9, 3.9) * U; y += Math.sin(ang) * U + rnd(-3.9, 3.9) * U;
+        ang = rnd(-360, 361) * DEG; rx = S * 2.5 + 0.1; ry = S * 2.2 + 0.1; d = 0.04; h = 0.32; center = false; tint = 0xff3366; break;
       case 'c44': {
         const off = [0, 0.75, -0.75, 1.5, -1.5][slot] * 2.35;
         x += -Math.sin(ang) * off * U; y += Math.cos(ang) * off * U;
         rx = 4.5 / 1.2; ry = 2.35 / 1.2; d = 0.05; h = 0.52; tint = 0x99ffcc;
         break;
       }
-      case 'c49': ang = Math.random() * Math.PI * 2; rx = 3.3 / 1.2; ry = (S * 0.5 + 1) / 1.2; d = 0.082; h = 0.6; tint = 0xfff0c0; center = false; dmg *= 10; break; // урон ×10 — ветка 49 (@0x11de9ac)
+      case 'c49': ang = Math.random() * Math.PI * 2; rx = 3.3 / 1.2; ry = (S * 0.5 + 1) / 1.2; d = 0.082; h = 0.6; tint = 0xffffff; center = false; dmg *= 10; break; // урон ×10 — ветка 49 (@0x11de9ac)
       case 'c59': {
         rx = 3.5 / 1.2; ry = (S * 0.6 + 2) / 1.2; d = 0.06; h = 1.4; center = false; tint = 0xffffff;
         if (slot >= 0) { x += Math.cos(slot * DEG) * 1.25 * U; y -= Math.sin(slot * DEG) * 1.25 * U; }
@@ -190,10 +211,15 @@ class Flash extends DataSpell {
       }
     }
     const kx = 1.2 * rx, ky = 1.2 * ry;
-    const img = (this.spare.pop() ?? W.scene.add.image(0, 0, framesOf(mode)[0])).setTexture(framesOf(mode)[0]).setVisible(true)
-      .setDepth(DEPTH.projectile).setBlendMode(Phaser.BlendModes.NORMAL).setPosition(x, y).setRotation(ang)
-      .setScale(PX * kx, PX * ky).setTint(tint).setAlpha(1);
-    this.list.push({ mode, x, y, ang, t: 0, kx, ky, d, h, center, dmg, hits: new Set(), hitsC: new Set(), live: mode !== 'c59' || slot < 0, img, frames: framesOf(mode) });
+    // devil / c7: три параллельные полосы (k = 0, 1, 2 → сдвиг поперёк оси 0, +0.75, −0.75 лок. ед. × корень), у каждой свои hits
+    const offs = mode === 'devil' || mode === 'c7' ? [0, 0.75 * ry, -0.75 * ry] : [0];
+    for (const off of offs) {
+      const bx = x - Math.sin(ang) * off * U, by = y + Math.cos(ang) * off * U;
+      const img = (this.spare.pop() ?? W.scene.add.image(0, 0, framesOf(mode)[0])).setTexture(framesOf(mode)[0]).setVisible(true)
+        .setDepth(DEPTH.projectile).setBlendMode(Phaser.BlendModes.NORMAL).setPosition(bx, by).setRotation(ang)
+        .setScale(PX * kx, PX * ky).setTint(tint).setAlpha(1);
+      this.list.push({ mode, x: bx, y: by, ang, t: 0, kx, ky, d, h, center, dmg, hits: new Set(), hitsC: new Set(), live: mode !== 'c59' || slot < 0, img, frames: framesOf(mode) });
+    }
     if (groundFx) this.groundT = 0;
   }
 
@@ -201,9 +227,29 @@ class Flash extends DataSpell {
   private step(f: Fl, dt: number): boolean {
     f.t += dt;
     // 59: первый кадр 0.03 с, остальные по d
-    const fr = f.mode === 'c59' ? (f.t < 0.03 ? 0 : 1 + Math.floor((f.t - 0.03) / f.d)) : Math.floor(f.t / f.d);          // 0..9
-    if (fr >= 10) return false;
-    f.img.setTexture(f.frames[fr]);   // кадры 8–10 уже нарисованы затухающими
+    let fr: number;
+    if (f.mode === 'c49') {
+      // FlashShock_Com03_Animation: кадр 1 — 0.06 с, кадры 2–8 — по BulletSpeed (0.082), затем Bullet_Destroy; цвета нет
+      fr = f.t < 0.06 ? 0 : 1 + Math.floor((f.t - 0.06) / f.d);
+      if (fr >= 8) return false;
+      f.img.setTexture(f.frames[fr]);
+    } else if (f.mode === 'c59') {
+      // FlashShock_Com04_Animation: кадр 1 — 0.03 с, кадры 2–7 по d (цвета — тёплый градиент), кадр 8 (коллайдеры выкл.) — d,
+      // затем 5 шагов угасания: цвет (1, 0.6, 0.1), альфа 1 − 0.33·i, по d, затем Bullet_Destroy
+      fr = f.t < 0.03 ? 0 : 1 + Math.floor((f.t - 0.03) / f.d);
+      if (fr >= 13) return false;
+      if (fr <= 7) f.img.setTexture(f.frames[fr]).setTint(COL59[fr]).setAlpha(1);
+      else f.img.setTexture(f.frames[7]).setTint(0xff991a).setAlpha(Math.max(0, 1 - 0.33 * (fr - 7)));
+    } else if (f.mode === 'c7') {
+      // FlashShock_Com01_Animation: кадры 0.03×5, 0.04, 0.05, 0.06, 0.07, 0.08; цвет (1, 0.07, 0.3) с 4-го кадра
+      fr = 0; while (fr < 10 && f.t >= C7_END[fr]) fr++;
+      if (fr >= 10) return false;
+      f.img.setTexture(f.frames[fr]).setTint(fr >= 3 ? 0xff124d : 0xff3366);
+    } else {
+      fr = Math.floor(f.t / f.d);          // 0..9
+      if (fr >= 10) return false;
+      f.img.setTexture(f.frames[fr]);   // кадры 8–10 уже нарисованы затухающими
+    }
     if (fr < (f.mode === 'c49' ? 6 : 7) && f.live) {
       const c49 = f.mode === 'c49';
       const [cx, w] = (c49 ? RUN49 : f.mode === 'c59' ? RUN59 : RUN)[fr];

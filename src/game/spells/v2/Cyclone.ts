@@ -289,9 +289,9 @@ class Cyclone extends DataSpell {
     const img = (this.pool.pop() ?? W.scene.add.image(0, 0, tex)).setTexture(tex).setVisible(true)
       .setDepth(DEPTH.zone).setBlendMode(kind === 'a' || kind === 'c' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setTint(tint).setAlpha(0.75).setRotation(ang);
-    // слияние 10 (Bullet_Create case 0x4c, asm 0x103a42c): угол Random(0,1)·2π, радиус по X и по Y отдельно Random(1, 2) ед.
-    // (Ghidra показывала «+0.95 / +4.65» — мусор регистров); дочерний к Obj_UnitTornadoMid мага
-    const oa = Math.random() * Math.PI * 2, orad = () => (1 + Math.random()) * U;
+    // слияние 10 (Bullet_Create case 0x4c, C_Battle_AllyUnit.c:40384): угол Random(0,1)·2π, радиус по X и по Y отдельно Random(0.95, 4.65) ед.
+    // (константы 0.95 / 4.65 из кода; замер кадров оригинала research/orig_videos/combos/10_vortex: кружки на 0.8–4.2 ед. от мага, медиана 2.0 — Random(1, 2) этого не даёт); дочерний к Obj_UnitTornadoMid мага
+    const oa = Math.random() * Math.PI * 2, orad = () => (0.95 + Math.random() * 3.7) * U;
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,

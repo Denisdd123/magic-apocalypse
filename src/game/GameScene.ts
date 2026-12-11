@@ -424,7 +424,7 @@ export class GameScene extends Phaser.Scene {
       // откаты утилитарных заклинаний (поля cdLeft/cdTotal/active выставляют сами заклинания)
       for (const k of ['shield', 'cloak', 'mcircle', 'armageddon']) {
         const sp = W.book.spells.get(k) as any;
-        if (!sp) { this.hud!.clearCd(k); continue; }
+        if (!sp || sp.off) { this.hud!.clearCd(k); continue; }   // слилось (донор слияния, напр. Армагеддон в 59) — значка нет
         const act = typeof sp.active === 'number' ? sp.active > 0 : !!sp.active && k !== 'shield';
         this.hud!.cd(k, 'spell_' + k, act ? 1 : (sp.cdLeft ?? 0) / Math.max(0.01, sp.cdTotal ?? 1));
       }

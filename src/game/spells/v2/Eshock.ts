@@ -82,7 +82,7 @@ interface Shock {
  *  34 Сердце грозы — Play_Electric, ID 92 (ElectricF): масштаб ElectricSize, высота 0.18, на 0.13 с заряд делится на 2
  *     (каждый ×0.8 урона и размера), глубина 1–3, урон ×8; ульта «Арка» (ID 114) не делается;
  *  22 Буйство — Play_Electric_Com01: 3–7 залпов через 0.16 с, ID 85 (Incinerate28, масштаб 1.05×0.925·Size, +1.285 ед., ElectricE), урон ×8;
- *  47 Дыхание молнии — Play_Electric_Com03: Num раз по 4 разряда ID 101 по направлению движения (Aim 0) через 0.075 с
+ *  47 Дыхание молнии — Play_Electric_Com03: Num раз по 4 разряда ID 101 по направлению движения, веер Aim 240 (±48°), через 0.075 с
  *     (Incinerate32, масштаб 1.8 × (0.5·Size + 0.8), +1.25 ед., ElectricG), урон ×6 в коде (текст ×7);
  *  63 Дисчардж — Play_Electric, ID 125: молния 471 (0–4 шага по 0.6 ед.) → взрыв 124 + 3 молнии (Random(0,90) + 0/120/240°),
  *     каждая 15 шагов по 1.15 ед. за 0.03 с; урон ×20 в коде (текст ×12).
@@ -205,7 +205,7 @@ class Eshock extends DataSpell {
     for (;;) {
       const n = this.count;
       for (let x = 0; x < n; x++) {
-        const P = W.player, ang = Math.atan2(P.faceY, P.faceX);   // Aim = TestAim 0 → точно по направлению
+        const P = W.player, ang = Math.atan2(P.faceY, P.faceX);   // разброс ±48° — в shockG
         for (let k = 0; k < 4; k++) this.run(this.shockG(P.x, P.y, ang));
         yield 0.075;
       }
@@ -215,7 +215,7 @@ class Eshock extends DataSpell {
 
   /**
    * Bullet_Create(маг, BulletID_Electric, цель) из Unit_DistanceAttack (Фокусник): один разряд текущего вида от мага.
-   * 2/59/124/85 — Aim 900 (цель не важна), 57 Сверхпроводимость — в цель ±12°, 47 — по направлению мага.
+   * 2/59/124/85 — Aim 900 (цель не важна), 57 Сверхпроводимость — в цель ±12°, 47 — по направлению мага ±48°.
    */
   bulletCreate(tx: number, ty: number) {
     const P = W.player, k = this.kind, ang = Math.random() * Math.PI * 2;
@@ -418,7 +418,10 @@ class Eshock extends DataSpell {
   }
 
   /** ElectricG_Animation (47, ID 101): у мага +1.25 ед., масштаб (1.8, 0.5·Size + 0.8), высота 0.42; ползёт по 0.07 ед. */
-  private *shockG(px: number, py: number, ang: number): Generator<number, void, unknown> {
+  private *shockG(px: number, py: number, ang0: number): Generator<number, void, unknown> {
+    // Play_Electric_Com03 передаёт в Bullet_Create Aim = 240 (asm 0x1068088: w28 = 0x43700000; библия ошибочно писала «Aim 0»):
+    // BulletAngle = направление + Random(−Aim, Aim)·0.2° (C_Battle_AllyBullet.c:18638) → веер ±48°, как на кадрах оригинала (47_lightning_breath)
+    const ang = ang0 + rnd(-240, 240) * 0.2 * DEG;
     const sx = 1.8, sy = 0.5 * this.size + 0.8;
     const c = Math.cos(ang), s = Math.sin(ang);
     const sh = this.add(px + c * 1.25 * U, py + s * 1.25 * U, ang, sx, this.damage, 0.42 * sy / 2 * U, I32[0]);

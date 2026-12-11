@@ -150,9 +150,16 @@ class Blizzard extends DataSpell {
     }
   }
 
-  /** Play_Blizzard_Com03 (51): по одной сосульке D, k = 1..3, между ними wait(PSpeed) */
+  /** StartInformation_B, Contains(10051) (VA 0x11debac): BlizzardDamage ×30, BulletID 105, PSpeed = (PSpeed + 2) / (Num·0.5 + 40) в [0.05; ∞) —
+   *  «КД уменьшается пропорционально количеству» (при 20 шт. ≈ 0.12 с между сосульками, а не 4 с) */
+  private get genPSpeed(): number {
+    const p = this.cdOrig(this.data.base.cd ?? 6) * this.cdGlobal;
+    return Math.max(0.05, (p + 2) / (this.count * 0.5 + 40));
+  }
+
+  /** Play_Blizzard_Com03 (51): по одной сосульке D, k = 1..3, между ними wait(PSpeed) — бесконечно, PSpeed см. genPSpeed */
   private *genesis(): Generator<number, void, unknown> {
-    yield this.pSpeed;
+    yield this.genPSpeed;
     for (;;) {
       for (let k = 1; k < 4; k++) {
         const x = W.player.x + rnd(-3.6, 3.6) * U, y = W.player.y - rnd(-5.8, 5.8) * U;
@@ -162,7 +169,7 @@ class Blizzard extends DataSpell {
         // BlizzardD: старт 17.5 ед., 50 тиков × 0.35 ед. (1.5 с); кадры D1..3 по 0.06 с, scale 1; удар — окно 6 кадров × 0.045 с
         const d = this.dmg; // урон фиксируется при Bullet_Create (иначе берёт множитель «5-го каста» следующего цикла)
         this.fall(x, y, rnd(70, 75) * DEG, 17.5, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, d, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
-        yield this.pSpeed * this.fifth();
+        yield this.genPSpeed * this.fifth();
       }
     }
   }

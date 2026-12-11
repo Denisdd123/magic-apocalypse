@@ -125,13 +125,15 @@ class Cloak extends DataSpell {
   private boom(x: number, y: number, small: boolean, mul = 1) {
     const area = 1;
     const dmg = this.dmgOf(50000) * mul;
-    // 18: коллайдер 4 × 1.8·Area = 7.2 ед.; 96: 4.25 × 0.35 × Random(0.85, 1.25)·0.9
-    const half = small ? 4.25 * 0.35 * (0.85 + Math.random() * 0.4) * 0.9 * area * U / 2 : 4 * 1.8 * area * U / 2;
+    // 18: коллайдер 4 × 1.8·Area = 7.2 ед.
+    // 96: localScale = Plus + Area·0.35 (Explosion96_AnimationA @C_Battle_AllyExplosion.c:16884), коллайдер 4.25 — потомок того же transform → 4.25 × localScale (≈5.5 ед.)
+    const plus = (0.85 + Math.random() * 0.4) * 0.9;
+    const half = small ? 4.25 * (plus + 0.35 * area) * U / 2 : 4 * 1.8 * area * U / 2;
     this.booms.push({ x, y, t: 0, hits: new Set(), dmg, half });
     if (small) {
       // Explosion96_Animation (вариант A): 11 кадров по 0.035 с, 1-й белый, со 2-го цвет (0.45, 0.84, 1);
       // localScale = Plus + Area·0.35, Plus = Random(0.85, 1.25)·0.9
-      const sc = (0.35 * area + (0.85 + Math.random() * 0.4) * 0.9) * PX;
+      const sc = (0.35 * area + plus) * PX;
       W.fx.anim(x, y, EX96, 0.035, 0.035, sc, sc, { hook: (img, _t, n) => { if (n >= 1) img.setTint(0x73d6ff); else img.clearTint(); } });
     } else {
       // Explosion18_Animation: 8 кадров по 0.06 с (9–15 пустые), localScale Area·1.8; GhostExplosionA — вспышка земли

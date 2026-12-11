@@ -49,9 +49,9 @@ const NOVA_COL: [number, number][] = [[0.4, 0.01], [0.4, 0.01], [0.5, 0.02], [0.
 /** кадры оригинала (холсты Unity). Духи 64 px сглажены ×4 (smooth_small.py, суффикс _s) → в игре масштаб /4 */
 const D = 'vfx/spirit/orig/';
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
-const UNIT_SET = { base: 1, missile: 2, familiar: 3, blade: 8, nova: 12, spear: 13 } as const;
+const UNIT_SET = { base: 1, missile: 2, familiar: 3, blade: 8, swords: 9, nova: 12, spear: 13 } as const;
 const unitFrames = (n: number) => ['A', 'B', 'C', 'D'].map((l) => `sp_u${n}${l}`);
-const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8), 12: unitFrames(12), 13: unitFrames(13) };
+const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8), 9: unitFrames(9), 12: unitFrames(12), 13: unitFrames(13) };
 /** Магическое копьё 43 (StartInformation_B @0x11de080): спрайты духа — индекс 13 (UnitSpirit13Motion A–D, холсты 64/88 px, без сглаживания), Obj_UnitSpiritMid.localScale = 1.28 (0x6360f4) — и размер духов, и их отступ от мага */
 const SPEAR_SCALE = 1.28;
 /** Сверхновая 53 (StartInformation_B @0x11dee2c, const 0x6360f4 = 1.28): Obj_UnitSpiritMid.localScale = (1.28, 1.28, 1); спрайты духа — индекс 12 (@0x11dee58: массив +0x570, элемент [12], cmp #0xc), UnitSpirit12Motion A–D, холст 128 px */
@@ -64,6 +64,8 @@ const NOVA_SCALE = 1.28;
 const NOVA_HI = 4, NOVA_HI_FROM = 2;
 const SHOT = 'sp_inc5', SHOT_FAM = 'sp_inc10';
 const BLADE = seq('sp_inc18', 8);
+/** Парящие мечи 2 (BulletAttack case 0x16 @0x11350a4: SpriteList_Incinerate01..08[22]) — Incinerate22_01..08, розовые; та же геометрия, что у Incinerate18 */
+const SWORDS = seq('sp_inc22', 8);
 /** кадры копья Incinerate20_01..10 — те же файлы, что у луча Бластера */
 const SPEAR = seq('sp_inc20', 10);
 /** Сверхновая 53: SpriteList_Explosion01…09[107] = Explosion107_01..09 (512 px, PPU 100) */
@@ -92,6 +94,8 @@ export const SPIRIT_LOAD: [string, string][] = [
   [NOVA_SHOT, `${D}Incinerate35_00.webp`],
   ...SM5.map((k, i): [string, string] => [k, `${D}BulletSmoke5_0${i + 1}.webp`]),
   ...seq('Incinerate18', 8).map((k, i): [string, string] => [BLADE[i], `${D}${k}.webp`]),
+  ...seq('Incinerate22', 8).map((k, i): [string, string] => [SWORDS[i], `${D}${k}.webp`]),
+  ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u9${l}`, `${D}UnitSpirit9Motion${l}_s.webp`]),
   ...seq('Incinerate20', 10).map((k, i): [string, string] => [SPEAR[i], `vfx/bolt/orig/${k}.webp`]),
   ...([19, 31, 43] as const).flatMap((n) => seq(`BulletSmoke${n}`, 4).map((k, i): [string, string] => [`sp_smoke${n}_0${i + 1}`, `${D}${k}.webp`])),
 ];
@@ -140,7 +144,7 @@ class Spirit extends DataSpell {
     // StartInformation_B (@0x11c8260 / @0x11c8730): ⌊(база + Σ+N) × (100 + Σ%U)% × clamp((100 − Σ%D)%)⌋ — % от ВСЕГО числа, вниз
     return Math.max(1, Math.floor((n + W.stats.sc(this.def.id)) * Math.max(0, 1 + this.pctOf('count') / 100) + 1e-6));
   }
-  private get unitSet(): 1 | 2 | 3 | 8 | 12 | 13 { return this.familiar && this.hasCombo(53) ? UNIT_SET.nova : this.familiar ? UNIT_SET.familiar : this.blade ? UNIT_SET.blade : this.spearMode ? UNIT_SET.spear : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8 | 12 | 13; }
+  private get unitSet(): 1 | 2 | 3 | 8 | 9 | 12 | 13 { return this.familiar && this.hasCombo(53) ? UNIT_SET.nova : this.familiar ? UNIT_SET.familiar : this.blade && this.hasCombo(2) ? UNIT_SET.swords : this.blade ? UNIT_SET.blade : this.spearMode ? UNIT_SET.spear : this.missile ? UNIT_SET.missile : 1 as 1 | 2 | 3 | 8 | 9 | 12 | 13; }
   /** слияние 43 (Копьё) действует вместе с Заколдованной ракетой 380 */
   /** слияние 53 действует вместе с Фамильяром 382 */
   private get novaMode() { return this.familiar && this.hasCombo(53); }
@@ -343,7 +347,7 @@ class Spirit extends DataSpell {
     const v = (this.mSpeed * (0.01 + Math.random() * 0.015) / TICK) * U;
     const b = this.bullets.fire({
       x, y, ang, tex: NOVA_SHOT, scaleX: sc, normal: true, sp: v, life: 34 * TICK, dmg: this.shotDmg, pierce: 999,
-      hl: 0.2 * sc * U, hw: 0.005 * sc * U, cx: 0.4 * sc * U, smokeDt: TICK, src: this.def.id,
+      hl: 0.2 * sc * U, hw: 0.005 * sc * U, cx: 0.4 * sc * U, box: true, smokeDt: TICK, src: this.def.id,
       smokeFrames: SM5, smokeScale: PX, smokePivot: SM5_PIVOT,
       step: (b) => {
         const i = Math.floor(b.t / TICK);
@@ -435,7 +439,7 @@ class Spirit extends DataSpell {
     const S = this.bSize, sx = S + 0.5, sy = S + 0.2, n = this.swordSwings, sw = 5 * TICK;
     const dmg = this.shotDmg * (this.swordMul / 3);
     this.bullets.fire({
-      x: tx, y: ty, ang: Math.random() * Math.PI * 2, tex: BLADE[0], normal: true, scaleX: sx, scaleY: sy, life: n * sw, dmg, pierce: 999,
+      x: tx, y: ty, ang: Math.random() * Math.PI * 2, tex: SWORDS[0], normal: true, scaleX: sx, scaleY: sy, life: n * sw, dmg, pierce: 999,
       hw: 0.06 * sy * U, src: this.def.id, data: { k: 0 },
       step: (b: OBullet) => {
         const k = Math.floor(b.t / sw);
@@ -448,7 +452,7 @@ class Spirit extends DataSpell {
         }
         const f = Math.floor((b.t - k * sw) / TICK);
         if (f < 4) { b.hl = (SWORD_L[f] / 2) * sx * U; b.cx = SWORD_C[f] * sx * U; } else b.hl = 0;
-        b.img.setTexture(BLADE[SWORD_FR[Math.min(f, 4)]]).setScale(PX * sx * (f === 0 ? 0.3 : 1), PX * sy).setAlpha(f >= 4 ? 0.5 : 1);
+        b.img.setTexture(SWORDS[SWORD_FR[Math.min(f, 4)]]).setScale(PX * sx * (f === 0 ? 0.3 : 1), PX * sy).setAlpha(f >= 4 ? 0.5 : 1);
       },
     });
   }

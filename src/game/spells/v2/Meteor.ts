@@ -270,7 +270,8 @@ class Meteor extends DataSpell {
     this.fall(x, y, ang, 11, 0.48, 22, TICK, (first ? 0.45 : 0) + area * 0.3 + 0.2, () => {
       this.explode(x, y, area * pw, dmg, ex);
       // MeteorLand 6: Size = ApplyExplosionArea·0.38 (0x7360fc), scale = Size·1.45, спрайт MeteorLand03
-      this.scorch(x, y, area * pw * 0.38 * 1.45, T.land3, 0x333333);
+      // MeteorE_AnimationB (@0x12b3e80): MeteorLand ставится в localPosition ObjExplosion + (0, −0.5) — тень на 0.5 ед. НИЖЕ точки удара
+      this.scorch(x, y + 0.5 * U, area * pw * 0.38 * 1.45, T.land3, 0x333333);
     }, ROCK_E, null);   // ExplosionAttack 93: Trail выключен
   }
 

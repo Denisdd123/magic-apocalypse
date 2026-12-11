@@ -28,12 +28,16 @@ const ORB = seq('Incinerate2', 3), BACK = seq('Incinerate17', 3), SPARK = seq('I
 const BOOM28 = seq('Explosion28', 7), BOOM89 = seq('Explosion89', 9);
 /** комбо 3 (ID 20): BulletAttack case 0x14 берёт SpriteList_Incinerate01..03[21] — зелёные сгустки Incinerate21_01..03 (256²) */
 const C3F = seq('Incinerate21', 3);
+/** комбо 29 (ID 89): BulletAttack 0x103097c — SpriteList_Incinerate01..04[30] = белые шарики Incinerate30_01..04 (256²) */
+const C29F = seq('Incinerate30', 4);
+/** комбо 9 (ID 28): BulletAttack case 0x1c берёт SpriteList_Incinerate02..04[24] — белые электрические искры Incinerate24_01..03 (холст 512², PPU 100) */
+const C9F = seq('Incinerate24', 3);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const EBOLT_LOAD: [string, string][] = [
-  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
+  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F, C9F, C29F].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
 ];
 /** кадры пули по режиму (спрайт Sprite_Bullet01..03 / 01..04) */
-const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, c9: ORB, c29: FLARE };
+const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, c9: C9F, c29: C29F };
 
 /**
  * #16 Энергетическая пуля — 1:1 по коду оригинала (docs/orig/spells/ebolt.md, карточка tasks/ebolt.md):
@@ -151,9 +155,9 @@ class Ebolt extends DataSpell {
         // BulletAttack 20 (:19296): позиция += get_right · Random(−0.5, 0.5) — вдоль курса пули (right дочернего объекта повёрнут вместе с корнем)
         const off = rnd(-0.5, 0.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; break;
       }
-      case 'c9': root = 0.85 / CHILD; coll = 1.2; val = 0.96; area = rnd(0.7, 1.0); tint = 0xc8b0ff; break;
+      case 'c9': root = 0.85 / CHILD; coll = 1.2; val = 0.96; area = rnd(0.7, 1.0); break;
       case 'c29': {
-        size = S * rnd(0.5, 1.0); time = this.time * rnd(0.5, 1.5); tint = 0xfff0c0;
+        size = S * rnd(0.5, 1.0); time = this.time * rnd(0.5, 1.5); // MovingD: цвет белый (1, 1, 1, 1)
         const off = rnd(0.25, 4.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; wait = rnd(0.03, 0.4); break;
       }
     }
@@ -164,13 +168,15 @@ class Ebolt extends DataSpell {
     const sc = size * root * CHILD;        // мировой масштаб сгустка
     const half = (coll * sc / 2) * U;      // хитбокс (механику не трогаем)
     // ВИД комбо 3: BulletAttack 20 (C_Battle_AllyBullet.c:19232) — localScale = BulletSize·0.225 + 0.35 (у базы — BulletSize·0.575), коллайдер в оригинале 1.55
-    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : sc;
+    // ВИД комбо 29: BulletAttack 89 (0x103097c) — localScale = Size·0.3 + 0.3 (× дочерний 0.6)
+    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'c29' ? (size * 0.3 + 0.3) * CHILD : sc;
     const dmg = this.dmg;
     const fadeN = mode === 'spark' ? 3 : 4, fadeA = mode === 'spark' ? 0.25 : 0.2;
     this.bullets.fire({
-      x, y, ang, sp: 0, life: mode === 'c29' ? wait + time + fadeN * TK : 99, // остальные гаснут сами (фаза 2)
+      // c29: DurationD идёт с рождения параллельно MovingD → взрыв на max(wait, time), затухания нет (MovingD @0127c4b8)
+      x, y, ang, sp: 0, life: mode === 'c29' ? Math.max(wait, time) + TK : 99, // остальные гаснут сами (фаза 2)
       // Sprite_Bullet03 стоит до начала цикла кадров; холст в px оригинала → масштаб = мировой scale
-      tex: FRAMES[mode][FRAMES[mode].length - 1], scaleX: vsc, tint, normal: true,
+      tex: mode === 'c29' ? C29F[0] : FRAMES[mode][FRAMES[mode].length - 1], scaleX: vsc, tint, normal: true,
       hl: 0, hw: half, pierce: 999, dmg, src: this.def.id,
       data: { acc: 0, n: 0, fn: 0, ratio: 1, up: 0.05, phase: 0, m: 0, half, turnT: 0, speed, val, time, wait, boomT: 0, boomN: 0, area },
       step: (b) => this.move(b, mode, fadeN, fadeA),
@@ -188,10 +194,15 @@ class Ebolt extends DataSpell {
       d.acc += TK; d.n++;
       const t = d.acc;
       if (mode === 'c29') {
-        // MovingD: ждёт, затем константа 5.0 ед/с (0.125 ед/тик), коллайдер выкл.
-        if (t >= d.wait && t < d.wait + d.time) { b.x += Math.cos(b.ang) * 0.125 * U; b.y += Math.sin(b.ang) * 0.125 * U; }
-        if (t >= d.wait + d.time) { const i = Math.floor((t - d.wait - d.time) / TK); b.img.setAlpha(Math.max(0, 1 - fadeA * (i + 1))); }
-        else b.img.setAlpha(t < d.wait ? 0 : 1);
+        // MovingD (@0127c4b8): ждёт Random(0.03, 0.4) (спрайт пустой), сдвиг по курсу; затем пока ApplyTimeON — шаг right·ratio·5.0·0.025,
+        // ratio ×= ApplySpeedRatio_Val 0.95 (путь ≤ 2.5 ед.); кадры по старому ApplyTimeNum: 2 → 02, 4 → 03, 6 → 04 и сброс в 1. Коллайдер выкл.
+        if (t < d.wait) { b.img.setAlpha(0); continue; }
+        b.img.setAlpha(1);
+        if (t >= d.time) continue;
+        b.x += Math.cos(b.ang) * d.ratio * 0.125 * U; b.y += Math.sin(b.ang) * d.ratio * 0.125 * U;
+        d.ratio *= 0.95;
+        const k = d.fn; d.fn = k === 6 ? 1 : k + 1;
+        if (k === 2) b.img.setTexture(C29F[1]); else if (k === 4) b.img.setTexture(C29F[2]); else if (k === 6) b.img.setTexture(C29F[3]);
         continue;
       }
       // фаза вперёд
@@ -220,7 +231,8 @@ class Ebolt extends DataSpell {
         if (d.m >= fadeN) { b.life = 0; return; }
       }
       // смена кадров по ApplyTimeNum (:102): 0→01, 2→02, 4→03 и сброс (период 5 тиков); фазы «вперёд» и «разворот», со 4-го тика
-      if (mode !== 'spark' && d.phase < 2 && d.n > 3) {
+      if (mode === 'c9' && d.phase < 2 && d.n > 3) b.img.setTexture(C9F[Math.floor((t - 3 * TK) / 0.05) % 3]); // MovingE: тик 0.05 с, кадры 01→02→03 по ApplyTimeNum
+      else if (mode !== 'spark' && d.phase < 2 && d.n > 3) {
         const fr = FRAMES[mode], k = d.fn;
         if (k === 0) b.img.setTexture(fr[0]); else if (k === 2) b.img.setTexture(fr[1]); else if (k === 4) b.img.setTexture(fr[2]);
         d.fn = k === 4 ? 0 : k + 1;

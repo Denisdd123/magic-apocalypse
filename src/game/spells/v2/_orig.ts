@@ -155,6 +155,9 @@ export interface OBullet {
   hl: number; hw: number; cx: number;
   /** боковой сдвиг центра коллайдера (экран, по нормали (−sin, cos) к направлению), наших ед.; нет — 0 */
   cy?: number;
+  /** точная проверка «повёрнутая коробка снаряда × BoxCollider моба» (SAT, как триггеры Unity), а не круг e.r:
+   *  у тонких лучей на диагоналях круг, вписанный в коробку моба, пропускает углы (53 Сверхновая) */
+  box?: boolean;
   hits: Set<number>;
   img: Phaser.GameObjects.Image;
   /** прозрачность от времени полёта (null — 1) */
@@ -194,7 +197,7 @@ export class OrigBullets {
     }
     b.alive = true; b.x = o.x; b.y = o.y; b.ang = o.ang; b.sp = o.sp ?? 0; b.t = 0; b.life = o.life ?? 1;
     b.moveAt = o.moveAt ?? 0; b.dmg = o.dmg ?? 0; b.pierce = o.pierce ?? 0; b.hitN = 0;
-    b.hl = o.hl ?? 0; b.hw = o.hw ?? 0; b.cx = o.cx ?? 0; b.hits.clear();
+    b.hl = o.hl ?? 0; b.hw = o.hw ?? 0; b.cx = o.cx ?? 0; b.cy = o.cy; b.box = o.box; b.hits.clear();
     b.alpha = o.alpha ?? null; b.smokeDt = unityWait(o.smokeDt ?? 0); b.smokeT = b.smokeDt; b.smokeTint = o.smokeTint ?? 0xffffff;
     b.src = o.src ?? ''; b.step = o.step; b.onHit = o.onHit; b.onEnd = o.onEnd; b.data = o.data;
     b.frames = o.frames; b.frameDt = unityWait(o.frameDt ?? 0.06);
@@ -222,7 +225,8 @@ export class OrigBullets {
       b.step?.(b, dt);
       if (!b.alive) continue;
       const c = Math.cos(b.ang), s = Math.sin(b.ang);
-      if (b.sp && b.t >= b.moveAt) { b.x += c * b.sp * dt; b.y += s * b.sp * dt; }
+      const mv = b.sp && b.t >= b.moveAt ? b.sp * dt : 0;
+      if (mv) { b.x += c * mv; b.y += s * mv; }
       b.img.setPosition(b.x, b.y);
       if (b.frames) b.img.setTexture(b.frames[Math.floor(b.t / b.frameDt) % b.frames.length]);
       if (b.alpha) b.img.setAlpha(Math.max(0, Math.min(1, b.alpha(b))));
@@ -236,21 +240,32 @@ export class OrigBullets {
           else smoke(b.x, b.y, b.smokeTint);
         }
       }
-      if (b.hl > 0) this.collide(b, c, s);
+      if (b.hl > 0) this.collide(b, c, s, b.box ? mv : 0);
       if (b.alive && b.t >= b.life) this.end(b);
     }
   }
 
   /** прямоугольник (центр сдвинут на cx вдоль полёта) против круга врага */
-  private collide(b: OBullet, c: number, s: number) {
-    const ox = b.x + c * b.cx, oy = b.y + s * b.cx;
+  private collide(b: OBullet, c: number, s: number, sweep = 0) {
+    // sweep (только box): коробка тянется назад на путь за кадр — при низком FPS быстрый тонкий луч не «перепрыгивает» моба
+    const ox = b.x + c * (b.cx - sweep / 2), oy = b.y + s * (b.cx - sweep / 2), hl = b.hl + sweep / 2;
     const cy = b.cy ?? 0;
-    W.enemies.grid.query(ox, oy, Math.hypot(b.hl, b.hw) + Math.abs(cy), (e) => {
+    // box: угол коробки моба дальше e.r (до √2·e.r + oy) — запас 0.5 ед. к кругу поиска
+    W.enemies.grid.query(ox, oy, Math.hypot(hl, b.hw) + Math.abs(cy) + (b.box ? 0.5 * U : 0), (e) => {
       if (b.hits.has(e.id)) return;
       const dx = e.x - ox, dy = e.y - oy;
       const lx = dx * c + dy * s, ly = -dx * s + dy * c - cy;
-      const qx = Math.max(-b.hl, Math.min(b.hl, lx)), qy = Math.max(-b.hw, Math.min(b.hw, ly));
-      if ((lx - qx) ** 2 + (ly - qy) ** 2 > e.r * e.r) return;
+      if (b.box) {
+        // SAT: коробка снаряда (центр ox − s·cy, oy + c·cy; оси (c, s), (−s, c)) против AABB моба (центр x, y + oy; половины hx, hy)
+        const ac = Math.abs(c), as = Math.abs(s);
+        const bx = e.x - (ox - s * cy), by = e.y + e.oy - (oy + c * cy);
+        if (Math.abs(bx) > hl * ac + b.hw * as + e.hx || Math.abs(by) > hl * as + b.hw * ac + e.hy) return;
+        const px = bx * c + by * s, py = -bx * s + by * c;
+        if (Math.abs(px) > hl + e.hx * ac + e.hy * as || Math.abs(py) > b.hw + e.hx * as + e.hy * ac) return;
+      } else {
+        const qx = Math.max(-b.hl, Math.min(b.hl, lx)), qy = Math.max(-b.hw, Math.min(b.hw, ly));
+        if ((lx - qx) ** 2 + (ly - qy) ** 2 > e.r * e.r) return;
+      }
       b.hits.add(e.id);
       if (!b.onHit?.(b, e)) W.enemies.damage(e, b.dmg, 0, 0, b.src);
       b.hitN++;

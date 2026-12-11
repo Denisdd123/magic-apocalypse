@@ -28,6 +28,20 @@ function give(oid: number, props: number[] = []) {
   if (sp) { sp.level = W.book.magicLevel(oid); sp.onChange(); }
 }
 
+/** Свойства слияния + выбранные в бестиарии свойства остальных уровней-свойств: у настоящего заклинания 7 ур. свойство открыто на КАЖДОМ
+ *  уровне-свойстве (levelup.md §5: уровень-свойство без выбора не пройти), условие слияния (availableMerges) требует лишь traitA и макс. уровень. */
+function mergeProps(spell: number, mergeProp: number): number[] {
+  const out = [mergeProp], d = SPELL_BY_ID[spell];
+  if (!d) return out;
+  const sel = testProps(spell);
+  for (const ps of Object.values(d.props)) {
+    if (ps.some((q) => q.id === mergeProp)) continue;   // этот уровень-свойство занят свойством слияния
+    const pick = ps.find((q) => sel.includes(q.id));
+    if (pick) out.push(pick.id);
+  }
+  return out;
+}
+
 /** Заклинания, упомянутые в тексте артефакта (проверка «Метеор +1» без метеора ничего не покажет) */
 const SPELL_WORDS: [RegExp, number][] = [
   [/магическ\S{0,3} пул/, 1], [/огненн\S{0,3} шар/, 2], [/дух/, 3], [/спутник/, 4], [/ледян\S{0,4} игл/, 5], [/молни/, 7],
@@ -51,10 +65,10 @@ export function applyTest(key: string): string {
   if (kind === 'combo') {
     const c = COMBOS.find((x) => x.id === id)!;
     if (id === 60) { // условие 60: «Сверхразум» (26) + ещё одно слияние
-      for (const j of [26, 8]) { const p = COMBOS.find((x) => x.id === j)!; give(p.base.spell, [p.base.prop]); give(p.donor.spell, [p.donor.prop]); W.book.learnMerge(p); }
+      for (const j of [26, 8]) { const p = COMBOS.find((x) => x.id === j)!; give(p.base.spell, mergeProps(p.base.spell, p.base.prop)); give(p.donor.spell, mergeProps(p.donor.spell, p.donor.prop)); W.book.learnMerge(p); }
     }
-    if (c.base.spell) give(c.base.spell, [c.base.prop]);
-    if (c.donor.spell) give(c.donor.spell, [c.donor.prop]);
+    if (c.base.spell) give(c.base.spell, mergeProps(c.base.spell, c.base.prop));
+    if (c.donor.spell) give(c.donor.spell, mergeProps(c.donor.spell, c.donor.prop));
     W.book.learnMerge(c);
     return `Комбинация №${id}: ${c.name}`;
   }

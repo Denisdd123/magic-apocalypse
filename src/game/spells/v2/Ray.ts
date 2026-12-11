@@ -8,6 +8,8 @@ import { Co, OrigBullets, PX, U, type OBullet, TICK } from './_orig';
 const DEG = Math.PI / 180;
 /** ASpeed — пауза между лучами одного каста */
 const ASPEED = 0.2;
+/** слияние 30, BulletAttack 90: Bullet_ColorR/G/B по SpecialVar01 (константы 0x636bf0, 0x636a00, 0x637190, 0x6367c0, 0x637158) */
+const C30: Record<number, [number, number, number]> = { 1: [0.85, 0.5, 1], 2: [0.5, 0.6, 1], 3: [0.5, 0.9, 0.3], 4: [0.9, 0.8, 0.3], 5: [1, 0.35, 0.3] };
 /** кружок у мага: (0.35, 0, 0) вдоль выстрела */
 const RING_OFF = 0.35;
 const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
@@ -18,7 +20,9 @@ const FILES = ['Incinerate13_01', 'Incinerate13_02', 'Incinerate13_03', 'Inciner
   'Incinerate14_01', 'Incinerate14_02', 'Incinerate14_03', 'Incinerate14_04', 'Incinerate14_05', 'Incinerate14_06',
   // комбо 4 (ID 23): Incinerate23_01..07; комбо 38 (ID 94): Incinerate31_01..12 + стартовый луч Incinerate36_04
   ...Array.from({ length: 7 }, (_, i) => `Incinerate23_${String(i + 1).padStart(2, '0')}`),
-  ...Array.from({ length: 12 }, (_, i) => `Incinerate31_${String(i + 1).padStart(2, '0')}`), 'Incinerate36_04'];
+  ...Array.from({ length: 12 }, (_, i) => `Incinerate31_${String(i + 1).padStart(2, '0')}`), 'Incinerate36_04',
+  // комбо 16 (ID 10016): Incinerate25_01..03 — кружок, 04..06 — луч (две сплетённые зелёные молнии)
+  ...Array.from({ length: 6 }, (_, i) => `Incinerate25_${String(i + 1).padStart(2, '0')}`)];
 const N2 = (n: number) => String(n).padStart(2, '0');
 export const RAY_LOAD: [string, string][] = FILES.map((f) => [R(f), `vfx/ray/orig/${f}.webp`]);
 /** ширина холста луча, px */
@@ -139,7 +143,8 @@ class Ray extends DataSpell {
         yield this.pSpeed * this.fifth();
         continue;
       }
-      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2); if (i < 4) yield this.aSpeed; } yield this.pSpeed * this.fifth(); continue; }
+      // Play_ArcaneRay_Com03 (C_Battle_AllyUnit.c:707): 5 лучей подряд (SV01 = 5…1, радуга — BulletAttack 90), между ними ASpeed = 0.22 (StartInformation_B @0x11dc4a4)
+      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2, 5 - i); if (i < 4) yield 0.22; } yield this.pSpeed * this.fifth(); continue; }
       if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield (this.pSpeed + 0.1) * this.fifth(); continue; }
       // Play_ArcaneRay_Com05 (C_Battle_AllyUnit.c:1073): луч в случайную сторону, wait 0.2, затем wait PSpeed + 0.1 (с синергией)
       if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2; yield (this.pSpeed + 0.1) * this.fifth(); continue; }
@@ -189,12 +194,13 @@ class Ray extends DataSpell {
   }
 
   /** Bullet_Create 4 / 51 / 67 / 40 / 23 / 10016 / 90 / 94 / 111 */
-  private ray(mode: Mode, ang: number): OBullet {
+  private ray(mode: Mode, ang: number, sv = 0): OBullet {
     const S = this.size;
     let len = 9.8, thick = 0.1, sy = S * 0.7, life = this.durSec;
     switch (mode) {
       case 'em': case 'c4': len = 10.5; thick = 0.25; sy = S * 0.5 + 0.35; break;
-      case 'c16': len = 10.5; thick = 0.3; life = 1e9; break;
+      // BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5096): localScale луча и кружка (1, 1, 1), коллайдер (10.5, 0.3)
+      case 'c16': len = 10.5; thick = 0.3; sy = 1; life = 1e9; break;
       case 'c30': len = 10.5; thick = 0.08; break;
       case 'c38': len = 10.5; thick = 1.2; sy = 0.75; life = Math.max(0.3, life); break;
       // ArcaneRayJ_Duration: 6 тиков по 0.03 с поворота, затем wait Time·0.2 + 0.24 и ApplyTimeON = false
@@ -211,7 +217,7 @@ class Ray extends DataSpell {
     // c38: BulletAttack 94 (:4905): луч scale.y = ((Size − 0.5)·0.85 + 0.5)·1.15 + 0.75, кружок ((Size − 0.5)·0.85 + 0.5).
     let vsy = sy, dotK = ((S - 0.5) * 0.8 + 0.5) * 0.7;
     if (mode === 'c58') dotK = S * 0.5 + 0.3;
-    if (mode === 'c4') { vsy = 1; dotK = 1; }
+    if (mode === 'c4' || mode === 'c16') { vsy = 1; dotK = 1; }
     if (mode === 'c38') { vsy = ((S - 0.5) * 0.85 + 0.5) * 1.15 + 0.75; dotK = (S - 0.5) * 0.85 + 0.5; }
     const rotating = mode === 'hyper' || mode === 'c16';
     const dot = this.dots.find((d) => !d.visible) ?? (() => { const d = W.scene.add.image(0, 0, R('Incinerate13_01')); this.dots.push(d); return d; })();
@@ -229,7 +235,7 @@ class Ray extends DataSpell {
       x: W.player.x + Math.cos(ang) * RING_OFF * U, y: W.player.y + Math.sin(ang) * RING_OFF * U, ang: rotating ? ang + this.rot : ang, sp: 0, life: vlife,
       tex: R(b58 ? 'Incinerate36_02' : 'Incinerate36_03'), scaleX: 1, scaleY: vsy, normal: true,
       hl, hw, cx: b58 ? (2.9 - RING_OFF) * U : hl, pierce: 1e9, dmg: this.rayDmg(mode), src: this.def.id,
-      data: { hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0, J58, S },
+      data: { sv, hl0: hl, base: ang, n: 0, acc: 0, cyc: -1, k: 0, dot, life, sy: vsy, flick: 0, cyc4: 0, cyc4pic: -1, vlife, way: Math.random() < 0.5 ? 1 : -1, plus: 0, rz: 0, k58: 0, J58, S },
       step: (b) => this.beamStep(b, mode, rotating),
       onEnd: (b) => b.data.dot.setVisible(false),
     });
@@ -282,6 +288,12 @@ class Ray extends DataSpell {
     if (mode === 'c38') this.visH(b);
     else if (mode === 'c4') this.visE(b);
     else if (mode === 'c58') this.visJ(b);
+    else if (mode === 'c16') {
+      // ArcaneRayF_Animation (C_Battle_AllyArcaneRay.c, d__81): луч 25_04 / кружок 25_01 → 25_05 / 25_02 → 25_06 / 25_03, по 0.06 с; цвет (0, 1, 0.4)
+      const k = d.n % 3;
+      setBeam(b.img, `Incinerate25_0${4 + k}`); d.dot.setTexture(R(`Incinerate25_0${1 + k}`));
+      b.img.setTint(0x00ff66); d.dot.setTint(0x00ff66);
+    }
     else if (!em) {
       // 0–0.06 с: 36_03 + кружок 13_01; дальше шаги 0.06 с: n нечётный — 13_03/13_01, чётный — 13_04/13_02
       const n = d.n;
@@ -292,7 +304,8 @@ class Ray extends DataSpell {
         let tint: number[];
         if (mode === 'mirror') tint = [0.9, 0.804, 0.2 + 0.02 * n];
         else if (mode === 'hyper') tint = [1, 0.02 * n, 0];
-        else if (mode === 'c16') tint = [0, 1, 0.4];
+        // ArcaneRayG_Animation (C_Battle_AllyArcaneRay.c:2349): цвет = база по SV01 (BulletAttack 90, :4819) + 0.15 − 0.01·n; радуга 5 → 1
+        else if (mode === 'c30') { const c = C30[d.sv as number] ?? C30[1], q = 0.15 - 0.01 * n; tint = [c[0] + q, c[1] + q, c[2] + q]; }
         else tint = [0.85 + 0.015 * n, 0.3 + 0.03 * n, 1];
         const k = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
         const col = (k(tint[0]) << 16) | (k(tint[1]) << 8) | k(tint[2]);

@@ -226,6 +226,7 @@ class Thunder extends DataSpell {
 
   /** ID 79 (Орбитальная): ждёт 0.02·i + 0.03 с; масштаб (0.6 − 0.02·i) + 0.2·Area; коллайдер растёт 2 → 4 за 7 кадров по 0.05 с (каждый враг — 1 раз) */
   private orbital(cx: number, cy: number, i: number) {
+    // Bullet_Create 0x4f (C_Battle_AllyUnit.c, case 0x4f): радиусы по x и по y — два отдельных Random(1, 4.8), наводки на врагов нет
     const b = Math.random() * 2 * Math.PI;
     const x = cx + Math.cos(b) * (1 + Math.random() * 3.8) * U, y = cy + Math.sin(b) * (1 + Math.random() * 3.8) * U;
     this.later(unityWait(0.02 * i + 0.03), () => {
@@ -245,14 +246,16 @@ class Thunder extends DataSpell {
   }
 
   /** ID 106 (Астрапе): урон ×0.5, квадрат 2.5 × (0.3·Area + 0.35) на 5 кадров по 0.065 с;
-   *  сразу же второй взрыв 106 (SpecialVar01 = 1): квадрат 5.8 × тот же масштаб, тот же урон, оглушение 0.2 с, окно 0.03 с */
+   *  сразу же второй взрыв 106 (SpecialVar01 = 1): коллайдер 5.8 на ObjExplosionSprite — растёт вместе с кольцом (см. shock106), тот же урон, оглушение 0.2 с */
   private astrape(x: number, y: number) {
     const area = this.area(Math.max(0, this.num * 20));
     const s = 0.3 * area + 0.35, d = this.dmg * 0.5;
     this.addBoom(x, y, [[5 * 0.065, 2.5 * s / 2 * U, d]]);
-    this.addBoom(x, y, [[0.03, 5.8 * s / 2 * U, d]], 0.2);
+    const st = this.shock106(x, y, area);
+    // Explosion106_AnimationB (C_Battle_AllyExplosion.c:4779): List_Hit очищается и коллайдер включается в шаге 0, выключается в начале шага 17
+    // (≈0.63 с); всё это время BoxCollider 5.8 × 5.8 стоит на растущем спрайте → бьёт всё внутри квадрата 5.8·scale, каждого врага один раз
+    this.addBoom(x, y, st.slice(0, 17).map((q): [number, number, number] => [q.end, 5.8 * q.sc / 2 * U, d]), 0.2);
     this.bolt(x, y, 'H');
-    this.shock106(x, y, area);
     // Explosion106_AnimationA: кадры по 0.065 с, масштаб +0.02 за кадр
     W.fx.anim(x, y, EX106, 0.065, 0.065, s * PX, s * PX, {
       hook: (img, _t, n) => { const k = (s + 0.02 * n) * PX; img.setScale(k, k); },
@@ -264,7 +267,7 @@ class Thunder extends DataSpell {
    * Масштаб спрайта сразу 0.6, затем каждый шаг += Expand (= 0.05·Area), Expand ×0.88 при шагах 0–11 (пауза 0.04 с, Explosion83_10),
    * далее ×0.8 при шагах 12–20 (пауза 0.03 с, Explosion83_11); альфа шага i = 1.8 − 0.09·i (кроп до 1; шаг 20 — 0).
    */
-  private shock106(x: number, y: number, area: number) {
+  private shock106(x: number, y: number, area: number): { end: number; sc: number }[] {
     const st: { end: number; sc: number; a: number; f: number }[] = [];
     let e = 0.05 * area, sc = 0.6, t = 0;
     for (let i = 0; i <= 20; i++) {
@@ -280,6 +283,7 @@ class Thunder extends DataSpell {
         img.setTexture(RING106[q.f]).setScale(q.sc * PX).setAlpha(q.a);
       },
     });
+    return st;
   }
 
   /** кольцо Explosion7 (1-й кадр dt0, остальные dt), случайный поворот 0..360 (Euler z = Random.Range(0, 361)) */
