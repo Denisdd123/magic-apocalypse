@@ -441,7 +441,9 @@ function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: (
   R.addEventListener('click', () => { if (idx < list.length - 1) { idx++; draw(); } });
   const learn = el('button', 'learn mc-learn', 'Изучить');
   learn.addEventListener('click', () => { m.remove(); onLearn(list[idx]); });
-  m.append(close, all, pic, name, pair, num, L, R, eff, learn);
+  const back = el('button', 'learn mc-back', 'Назад');   // отступление по просьбе Дениса: явный выход без выбора
+  back.addEventListener('click', () => { m.remove(); onBack(); });
+  m.append(close, all, pic, name, pair, num, L, R, eff, back, learn);
   draw();
   root().appendChild(m);
 }
