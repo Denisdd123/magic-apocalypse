@@ -24,7 +24,7 @@ function give(oid: number, props: number[] = []) {
   W.book.learnClass([[oid, Math.max(1, a.maxLevel - props.length)]]);
   if (!props.length) return;
   const sp = W.book.spells.get(SPELL_BY_ID[oid]?.key ?? '');
-  for (const p of props) { W.book.learn.push(p); sp?.attrs.add(String(p)); }
+  for (const p of props) { W.book.learn.push(p); W.book.dropCopy(oid); sp?.attrs.add(String(p)); } // как pick(): выбор свойства тоже тратит копию из пула (иначе уровень 8 при макс. 7)
   if (sp) { sp.level = W.book.magicLevel(oid); sp.onChange(); }
 }
 

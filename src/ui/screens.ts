@@ -4,13 +4,16 @@ import { showBestiary } from './bestiary';
 import { clearModals, fmtTime, icon } from './ui';
 import { RARITY, SYNERGIES, artifactById } from '../game/Artifacts';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
+import { COMBOS } from '../data/spells_data';
+import { CLASS_EN, classIcon } from '../game/Classes';
 
+/** «Ваши артефакты»: сетка карточек 134×238 (рамка по редкости); пусто — бирюзовая подпись по центру панели */
 function artifactsHtml() {
-  if (!W.artifacts.owned.length) return '<div class="empty">Артефактов пока нет.<br>Ищи сундуки — стрелка у края экрана покажет, где он.</div>';
-  return W.artifacts.owned.map((id) => {
+  if (!W.artifacts.owned.length) return '<div class="spempty">Собирайте артефакты в игровой зоне</div>';
+  return `<div class="spgrid">${W.artifacts.owned.map((id) => {
     const a = artifactById(id);
-    return `<div class="artrow"><span class="ae" style="--rc:${RARITY[a.rarity].color}">${artIcon(a, 'aei')}</span><div><b>${a.name}</b><div class="arar" style="color:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</div><div class="atext">${artifactText(a)}</div></div></div>`;
-  }).join('');
+    return `<button class="spcard art" data-a="${id}" style="--bc:${RARITY[a.rarity].frame}">${artIcon(a, 'spi')}</button>`;
+  }).join('')}</div>`;
 }
 
 // Экраны паузы, истории боя и смерти.
@@ -27,31 +30,47 @@ function div(cls: string, html = '') {
   return e;
 }
 
-/** Окно поверх паузы (магия / артефакты / синергии / история) с крестиком */
-function subPanel(title: string, sub: string, body: string) {
-  const s = div('modal subpanel', `<button class="close">✕</button><h1>${esc(title)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}<div class="panel">${body}</div>`);
+/**
+ * Отдельный чёрный экран поверх паузы (Canvas паузы оригинала, кадры orig_pl_*.png 1080×2340):
+ * крестик справа сверху, заголовок, серая рваная панель 866×1812 с содержимым. 1 k = 1 px кадра оригинала.
+ */
+function subPanel(title: string, sub: string, body: string, cls = '') {
+  const s = div(`modal subpanel ${cls}`, `<div class="spc"><button class="close" aria-label="Закрыть"></button><h1>${esc(title)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}<div class="sppanel"><i class="spbg"></i><div class="spscroll">${body}</div></div></div>`);
   s.querySelector('.close')!.addEventListener('click', () => s.remove());
   root().appendChild(s);
   return s;
 }
 
+/** Уровень в точках: 7 (или max) кружков, залитые = уровень; жёлтые, при максимуме зелёные */
+function dots(level: number, max: number) {
+  let h = '';
+  for (let i = 0; i < max; i++) h += `<i${i < level ? ' class="on"' : ''}></i>`;
+  return `<span class="spdots${level >= max ? ' full' : ''}">${h}</span>`;
+}
+
+/** «Ваши заклинания»: карточка класса, заклинания с точками уровня, слияния (бирюзовая рамка), пассивки */
 function spellsHtml() {
   let html = '';
+  const cid = W.book.classId;
+  if (cid >= 1 && CLASS_EN[cid - 1]) html += `<div class="spcard cls"><img class="spi" src="${classIcon(cid)}" alt=""></div>`;
   for (const def of SPELLS) {
     const sp = W.book.spells.get(def.id);
     if (!sp) continue;
-    const attrs = [...sp.attrs].map((id) => Object.values(def.attrs).flat().find((a) => a.id === id)?.name).filter(Boolean).join(', ');
-    html += `<div class="row"><img src="${icon(def.icon, sp.tint)}"><div>${esc(def.name)}${attrs ? `<div class="attrname" style="color:${hex(sp.tint)}">${esc(attrs)}</div>` : ''}</div><span class="lvl">Lv ${sp.level}</span></div>`;
+    html += `<div class="spcard" title="${esc(def.name)}"><img class="spi" src="${icon(def.icon, sp.tint)}" alt="">${dots(sp.level, def.maxLevel)}</div>`;
   }
-  const passives = PASSIVES.filter((p) => W.book.passives.get(p.id));
-  if (passives.length) {
-    html += '<h3>Пассивные</h3>';
-    for (const def of passives) html += `<div class="row"><img src="${icon(def.icon)}"><div>${esc(def.name)}</div><span class="lvl">Lv ${W.book.passives.get(def.id)}</span></div>`;
+  for (const id of W.book.fusions) {
+    const c = COMBOS.find((k) => k.id === id);
+    if (!c) continue;
+    const key = 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); // как карточка слияния в SpellBook
+    html += `<div class="spcard fus" title="${esc(c.name)}"><img class="spi" src="${icon(key)}" alt=""></div>`;
   }
-  return html || '<div class="empty">Пока ничего не изучено</div>';
+  for (const def of PASSIVES.filter((p) => W.book.passives.get(p.id))) {
+    html += `<div class="spcard pas" title="${esc(def.name)}"><img class="spi" src="${icon(def.icon)}" alt="">${dots(W.book.passives.get(def.id)!, def.max)}</div>`;
+  }
+  return html ? `<div class="spgrid">${html}</div>` : '<div class="spempty">Пока ничего не изучено</div>';
 }
 
-/** История боя: урон каждого заклинания за забег */
+/** История боя («Combat Record»): иконка, имя, урон (у лидера жёлтый), зелёная полоса от лидера */
 export function showHistory() {
   const rows = [...W.dmgBy.entries()].sort((a, b) => b[1] - a[1]);
   const max = rows.length ? rows[0][1] : 1;
@@ -60,9 +79,10 @@ export function showHistory() {
     const def = SPELLS.find((s) => s.id === id);
     if (!def) continue;
     const sp = W.book.spells.get(id);
-    html += `<div class="hist"><img src="${icon(def.icon, sp?.tint)}"><div class="hb"><div class="hn"><span>${esc(def.name)}</span><b${v === max ? ' class="top"' : ''}>${Math.round(v).toLocaleString('ru-RU')}</b></div><div class="bar"><div style="width:${((v / max) * 100).toFixed(1)}%"></div></div></div></div>`;
+    const tinted = sp && sp.tint !== 0xffffff ? ` style="color:${hex(sp.tint)}"` : '';
+    html += `<div class="hist"><img src="${icon(def.icon, sp?.tint)}" alt=""><div class="hb"><div class="hn"><span${tinted}>${esc(def.name)}</span><b${v === max ? ' class="top"' : ''}>${Math.round(v).toLocaleString('ru-RU')}</b></div><div class="bar"><div style="width:${((v / max) * 100).toFixed(1)}%"></div></div></div></div>`;
   }
-  subPanel('История боя', 'Разлом : первая зона', html || '<div class="empty">Урона пока нет</div>');
+  subPanel('История боя', 'Разлом <i>:</i> <b>первая зона</b>', html || '<div class="spempty">Урона пока нет</div>', 'sp-hist');
 }
 
 function statsHtml() {
@@ -99,6 +119,17 @@ function statsHtml() {
   return `<div class="stgrid"><div>${col(L)}</div><div>${col(R)}</div></div>`;
 }
 
+/** Нажатие на артефакт в списке: название, редкость, текст (чёрное окно поверх списка) */
+function artifactPopup(a: ReturnType<typeof artifactById>) {
+  const p = div('modal subpanel apop', `<div class="spc"><button class="close" aria-label="Закрыть"></button>
+    <div class="apic" style="--bc:${RARITY[a.rarity].frame}">${artIcon(a, 'spi')}</div>
+    <div class="apname">${esc(a.name)}</div><div class="aprar" style="color:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</div>
+    <div class="aptext">${artifactText(a)}</div></div>`);
+  p.querySelector('.close')!.addEventListener('click', () => p.remove());
+  p.addEventListener('click', (e) => { if (e.target === p) p.remove(); });
+  root().appendChild(p);
+}
+
 // ---------------- Пауза ----------------
 export function showPause(onResume: () => void, onQuit: () => void) {
   clearModals();
@@ -120,11 +151,14 @@ export function showPause(onResume: () => void, onQuit: () => void) {
   m.querySelector('.resume')!.addEventListener('click', () => { clearModals(); onResume(); });
   m.querySelectorAll<HTMLButtonElement>('.rb').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.k;
-    if (k === 'magic') subPanel('Магия', '', spellsHtml());
-    if (k === 'art') subPanel('Артефакты', `${W.artifacts.owned.length} шт.`, artifactsHtml());
+    if (k === 'magic') subPanel('Ваши заклинания', '', spellsHtml(), 'sp-spells');
+    if (k === 'art') {
+      const panel = subPanel('Ваши артефакты', '', artifactsHtml(), 'sp-arts');
+      panel.querySelectorAll<HTMLElement>('.spcard.art').forEach((el) => el.addEventListener('click', () => artifactPopup(artifactById(el.dataset.a!))));
+    }
     if (k === 'syn') {
-      // Е11+Е12: все синергии значками с кольцом прогресса; нажатие — то же окно, что из сундука
-      const panel = subPanel('Синергии', `Активно: ${W.artifacts.synergies.size} из ${SYNERGIES.length}`, `<div class="syngrid">${SYNERGIES.map((s) => synChip(s, 0)).join('')}</div>`);
+      // Е11+Е12: все синергии значками с кольцом прогресса, 5 колонок; нажатие — то же окно, что из сундука
+      const panel = subPanel('Синергии', '', `<div class="syngrid">${SYNERGIES.map((s) => `<div class="syncell">${synChip(s, 0)}</div>`).join('')}</div>`, 'sp-syn');
       panel.querySelectorAll('.chip').forEach((el, i) => el.addEventListener('click', () => synergyPopup(SYNERGIES[i], [])));
     }
     if (k === 'quit') {
@@ -152,23 +186,35 @@ export function showRevive(onRevive: () => void, onDie: () => void) {
   root().appendChild(m);
 }
 
-// ---------------- Смерть ----------------
-export function showDeath(onRetry: () => void, onMenu: () => void) {
-  void onRetry; // у оригинала на экране результата только «OK» (Button_ResultSceneMove) — в главное меню
+// ---------------- Результат забега (Field_Result): смерть и «зона пройдена» — один экран ----------------
+interface ResultOpts { title: string; win?: boolean; onOk: () => void; extra?: { text: string; fn: () => void } }
+function showResult(o: ResultOpts) {
   clearModals();
-  const m = div('modal dead dres', `
+  const m = div(`modal dead dres${o.win ? ' win' : ''}`, `
     <div class="dcv">
       <button class="dstat" aria-label="О персонаже"></button>
       <button class="ddmg" aria-label="История боя"></button>
-      <h1 class="dtitle">THE ABYSS CLAIMS YOU</h1>
+      <h1 class="dtitle">${esc(o.title)}</h1>
       <i class="dline"></i>
       <div class="darea">Разлом · первая зона</div>
       <i class="dico dtime"></i><b class="dnum dtn">${fmtTime(W.time)}</b>
       <i class="dico dkill"></i><b class="dnum dkn">${W.kills}</b>
+      ${o.extra ? `<button class="dextra">${esc(o.extra.text)}</button>` : ''}
       <button class="dok">OK</button>
     </div>`);
   m.querySelector('.ddmg')!.addEventListener('click', showHistory);
-  m.querySelector('.dstat')!.addEventListener('click', () => subPanel('О персонаже', `Уровень персонажа : ${W.player.level}`, statsHtml()));
-  m.querySelector('.dok')!.addEventListener('click', () => { clearModals(); onMenu(); });
+  m.querySelector('.dstat')!.addEventListener('click', () => subPanel('О персонаже', `Уровень персонажа : ${W.player.level}`, statsHtml(), 'sp-stat'));
+  m.querySelector('.dextra')?.addEventListener('click', () => { clearModals(); o.extra!.fn(); });
+  m.querySelector('.dok')!.addEventListener('click', () => { clearModals(); o.onOk(); });
   root().appendChild(m);
+}
+
+export function showDeath(onRetry: () => void, onMenu: () => void) {
+  void onRetry; // у оригинала на экране результата только «OK» (Button_ResultSceneMove) — в главное меню
+  showResult({ title: 'THE ABYSS CLAIMS YOU', onOk: onMenu });
+}
+
+/** Зона пройдена: тот же экран, заголовок белый «Эксперимент удался» (Text_ResultTitle, строка 2; решения Дениса нет) */
+export function showVictory(onMenu: () => void, onContinue?: () => void) {
+  showResult({ title: 'Эксперимент удался', win: true, onOk: onMenu, extra: onContinue ? { text: 'Бесконечный режим', fn: onContinue } : undefined });
 }

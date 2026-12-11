@@ -4,7 +4,8 @@ import { enchantMods } from '../game/spells/DataSpell';
 import { RARITY, SYNERGIES, synergiesOf, type ArtifactDef } from '../game/Artifacts';
 import { W } from '../game/World';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
-import { clearModals, fmtTime, icon } from './ui';
+import { clearModals, icon } from './ui';
+import { showVictory } from './screens';
 
 // Окна хода зоны: торговец, усиление заклинания, зона пройдена.
 
@@ -127,22 +128,8 @@ export function showEnhance(onPick: (oid: number) => void, nexus = false, onCanc
   root().appendChild(m);
 }
 
-/** Зона пройдена (после босса 12:00) */
+/** Зона пройдена (после босса 12:00): общий экран результата (screens.ts), «Ещё раз» у оригинала нет */
 export function showZoneClear(onRetry: () => void, onMenu: () => void, onContinue?: () => void) {
-  clearModals();
-  const m = div('modal dead zoneclear', `
-    <div class="brand">Magic Apocalypse <span>2.0</span></div>
-    <h1>Зона пройдена</h1>
-    <div class="sub">Вы продержались до 12:00</div>
-    <div class="dstats">
-      <div class="ds"><i>⏱</i><b>${fmtTime(W.time)}</b><span>время</span></div>
-      <div class="ds"><i>☠</i><b>${W.kills}</b><span>убито</span></div>
-      <div class="ds"><i class="orbi"></i><b>${Math.floor(W.mana)}</b><span>мана</span></div>
-      <div class="ds"><i>✦</i><b>${W.player.level}</b><span>уровень</span></div>
-    </div>
-    <div class="btns">${onContinue ? '<button class="cont">Бесконечный режим</button>' : ''}<button class="retry">Ещё раз</button><button class="menu">В меню</button></div>`);
-  m.querySelector('.cont')?.addEventListener('click', () => { clearModals(); onContinue?.(); });
-  m.querySelector('.retry')!.addEventListener('click', () => { clearModals(); onRetry(); });
-  m.querySelector('.menu')!.addEventListener('click', () => { clearModals(); onMenu(); });
-  root().appendChild(m);
+  void onRetry;
+  showVictory(onMenu, onContinue);
 }

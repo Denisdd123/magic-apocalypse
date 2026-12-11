@@ -316,7 +316,7 @@ export class GameScene extends Phaser.Scene {
         close(); W.artifacts.add(a.id);
         if (type >= 10) W.pickups.activate('greed'); // Button_Artifact_Select: обелиск → Start_Rune_Obtain (притянуть весь опыт)
       }, {
-        type, title: r.roulette ? 'Золотая рулетка' : undefined, onDiscard: close, keys,
+        type, title: r.roulette ? 'Золотая рулетка' : undefined, onDiscard: close, onQuit: () => this.die(), keys,
         onReroll: keys >= 1 && !changed && !r.legend && type !== 7 && type !== 11 ? () => { W.artifacts.deck.keys--; open(true); } : undefined,
       });
     };

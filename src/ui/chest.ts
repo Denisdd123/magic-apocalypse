@@ -1,5 +1,7 @@
 import { RARITY, SYNERGIES, artifactById, synergiesOf, type ArtifactDef, type SynergyDef } from '../game/Artifacts';
 import { SYNERGY } from '../data/orig/synergies';
+import { ABILITY } from '../data/orig/abilities';
+import { showPause } from './screens';
 import { W } from '../game/World';
 import { clearModals, icon } from './ui';
 
@@ -24,6 +26,18 @@ function div(cls: string, html = '') {
   return e;
 }
 
+/** Разметка текстов оригинала (ui.md §Magic Upgrade): скобки → цвета X_TextColor, « @ » → перенос, ##N## → имя артефакта */
+const BR: [string, string, string][] = [['【', '】', '#FF6464'], ['[', ']', '#FFEB9B'], ['〈', '〉', '#B9FF32'], ['『', '』', '#EB96FF'], ['《', '》', '#6EDCFF'], ['〔', '〕', '#32FFE1'], ['{', '}', '#FF76DE']];
+export function markup(raw: string) {
+  let t = esc(raw).replace(/##(\d+)##/g, (_, n) => ABILITY[+n]?.name ?? '');
+  for (const [a, b, c] of BR) t = t.split(a).join(`<span style="color:${c}">`).split(b).join('</span>');
+  return t.replace(/ @ /g, '<br>');
+}
+/** Строки с цветами оригинала (цвет строки — из таблицы) */
+export function linesHtml(lines: readonly { color: string; text: string }[]) {
+  return lines.filter((l) => l.text && l.text !== '`').map((l) => `<div style="color:${l.color}">${markup(l.text)}</div>`).join('');
+}
+
 /** Описание синергии: эффект и список частей (имеющиеся — подсвечены) */
 export function synergyHtml(syn: SynergyDef, highlight: string[] = []) {
   const parts = syn.parts.map((p) => {
@@ -33,7 +47,7 @@ export function synergyHtml(syn: SynergyDef, highlight: string[] = []) {
   }).join('');
   const done = W.artifacts.synergies.has(syn.id);
   return `<div class="syn ${done ? 'done' : ''}"><div class="sh">${artIcon(syn, 'se')}<b>${esc(syn.name)}</b>${done ? '<i>активна</i>' : ''}</div>
-    <div class="stext">${syn.text.map(esc).join('<br>')}</div><div class="parts">${parts}</div></div>`;
+    <div class="stext">${SYNERGY[syn.num]?.lines.length ? linesHtml(SYNERGY[syn.num].lines) : syn.text.map(esc).join('<br>')}</div><div class="parts">${parts}</div></div>`;
 }
 
 export function synergyPopup(syn: SynergyDef, highlight: string[]) {
@@ -67,23 +81,27 @@ export function synChip(s: SynergyDef, plus: 0 | 1) {
 }
 
 export function artifactText(a: ArtifactDef) {
+  const row = ABILITY[a.num];
+  if (row?.lines.length) return linesHtml(row.lines); // цвета строк и скобок — из таблицы оригинала
   return a.text.map((t) => `<div>${esc(t)}</div>`).join('');
 }
 
 // ---------------- Сундук ----------------
 /** Названия и цвета заголовка по типу сундука (ui.md §5) */
 const CHEST: Record<number, [string, string]> = {
-  5: ['Сундук с сокровищами', '#fff096'], 6: ['Чёрный ящик', '#ffe7cb'], 7: ['Хранилище реликвий', '#fff0f4'],
+  5: ['Сундук с сокровищами', '#ffdc9e'], 6: ['Чёрный ящик', '#ffe7cb'], 7: ['Хранилище реликвий', '#fff0f4'],
   10: ['Обелиск', '#f0e6d6'], 11: ['Сломанный обелиск', '#a0a0a0'],
 };
 
-export interface ChestOpts { type: number; title?: string; keys: number; onReroll?: () => void; onDiscard: () => void }
+export interface ChestOpts { type: number; title?: string; keys: number; onReroll?: () => void; onDiscard: () => void; onQuit?: () => void }
 
 export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => void, opts: ChestOpts) {
   clearModals();
   const [title, color] = CHEST[opts.type];
   const m = div(opts.type >= 10 ? 'modal chest obelisk' : 'modal chest', `
     <div class="cbg"><i></i><i></i><i></i><i></i></div>
+    <button class="cbtn cexcl" aria-label="Характеристики">!</button>
+    <button class="cbtn cman" aria-label="Пауза"><img src="art/ui/chest_man.webp" alt=""></button>
     <button class="close" aria-label="Оставить">✕</button>
     <h1 class="ctitle" style="color:${color}">${opts.title ?? title}</h1>
     <div class="cline"></div>
@@ -123,6 +141,11 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
     cards.appendChild(c);
   });
   take.addEventListener('click', () => { if (!sel) return; clearModals(); onPick(sel); });
+  // Button_StatusGuide_IN («!», характеристики) и Button_Stop_Artifact (человечек) — пауза поверх сундука; окно сундука
+  // на время паузы снимаем со страницы (showPause чистит все окна) и возвращаем по «Продолжить»
+  const openPause = () => { if (locked) return; m.remove(); showPause(() => root().appendChild(m), () => (opts.onQuit ?? opts.onDiscard)()); };
+  m.querySelector('.cexcl')!.addEventListener('click', openPause);
+  m.querySelector('.cman')!.addEventListener('click', openPause);
   m.querySelector('.reroll')?.addEventListener('click', () => { if (!locked) opts.onReroll!(); });
   m.querySelector('.close')!.addEventListener('click', () => { if (locked) return; clearModals(); opts.onDiscard(); });
   root().appendChild(m);

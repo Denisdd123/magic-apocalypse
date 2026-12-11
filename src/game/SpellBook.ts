@@ -279,7 +279,7 @@ export class SpellBook {
   /** Класс выбран — расписание особых пассивок заново (в оригинале класс известен до C_Battle_Manager.Start) */
   setClass(id: number) { this.classId = id; this.rollSpecialSchedule(); }
 
-  private dropCopy(id: number) { const i = this.possible.indexOf(id); if (i >= 0) this.possible.splice(i, 1); }
+  dropCopy(id: number) { const i = this.possible.indexOf(id); if (i >= 0) this.possible.splice(i, 1); }
 
   update(dt: number) {
     for (const s of this.spells.values()) if (!s.off) s.update(dt);
