@@ -311,6 +311,8 @@ export class Waves {
       this.running = true; this.tickT = 0;
       W.time += 1;
       this.waveSerial++;
+      // Play_BossWaveEffect_End (C_Battle_Manager.c:7522): WaveEffectGround α 0.4 − 0.02·i, i 0..20 по 0.03 с, цвет волны (дымка арены 0.5, 0.1, 0)
+      if (W.zone.arena?.hazeOn) W.fx.screenFlash(0x7f1900, 0.4, 0.02, 0, 20, 0.03);
       W.zone.endArena(); // Play_BossWaveEffect_End: ApplyBossGround_Size = 0, круг гаснет
       this.onClearEnd?.();
       if (this.victory) { this.victory = false; this.onVictory?.(); }

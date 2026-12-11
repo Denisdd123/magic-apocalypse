@@ -13,6 +13,13 @@ import type { ChestType } from './ArtifactDeck';
  */
 
 const U = ORIG_U;
+/** Вид камеры ЭТОГО кадра: cam.worldView обновляется в preRender (после update), поэтому указатели «отставали» на кадр;
+ * камера идёт за player.follow с lerp 1 — считаем вид по нему (C_Battle_*PosCamera.LateUpdate читает камеру уже после движения) */
+export function camViewNow(scene: Phaser.Scene): Phaser.Geom.Rectangle {
+  const cam = scene.cameras.main, w = cam.width / cam.zoom, h = cam.height / cam.zoom, f = W.player.follow;
+  return new Phaser.Geom.Rectangle(f.x - w / 2, f.y - h / 2, w, h);
+}
+
 /** Obj_Item / Transform_ObjItem localScale 0.8 (C_BattleField.unity, TreasureBox.Play_CreateItem_EffectA), PPU 100: полный холст × 0.8 × ORIG_U/100 */
 const PXI = ORIG_U / 100 * 0.8;
 
@@ -23,6 +30,8 @@ export const PICKUPS_LOAD: [string, string][] = [
   ['pkTree', 'art/pickups/Item17.webp'], ['pkCurse', 'art/pickups/Item18.webp'], ['pkPos18', 'art/pickups/ItemPos18_s.webp'],
   // указатель — те же спрайты ×4 со сглаженным краем (Д9: в оригинале альфа 0/255 и растяжение ×2 давали рваные края)
   ['pkArrow', 'art/pickups/ItemArrow_s.webp'],
+  // череп указателя босса/эпика (Obj_UnitEnemyPos/Sprite_Portrait = ReviveCancel_Image, 90 px → 151)
+  ['pkSkull', 'art/pickups/ReviveCancel_Image_s.webp'],
   // обелиски 10 / 11 (после волны-зачистки)
   ...[10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.webp`], ['pkFx' + n, `art/pickups/ItemEffect${n}.webp`]]),
 ];
@@ -138,6 +147,7 @@ export class Pickups {
   curse() {
     const p = this.around(3.25 * U, 3.5 * U);
     const img = this.scene.add.image(p.x, p.y, 'pkCurse').setDepth(DEPTH.orb).setScale(PXI);
+    img.setAlpha(0); // Play_CreateItem_EffectA: альфа 0.05·i каждые 0.04 с (i = 0…20), затем коллайдер и указатель
     this.items.push({ kind: 'curse', x: p.x, y: p.y, t: 0, img, ...this.arrow(ARROW_ITEM, 'pkPos18') });
   }
 
@@ -202,12 +212,14 @@ export class Pickups {
 
   update(dt: number) {
     const P = W.player;
-    const view = this.scene.cameras.main.worldView;
+    const view = camViewNow(this.scene);
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i];
       it.t += dt;
       // покачивания нет: в C_BattleField нет Animator, TreasureBox/C_Battle_Item двигают предмет только при подлёте (Play_Item_Move)
       it.img.setPosition(it.x, it.y);
+      const appearing = it.kind === 'curse' && it.t < 21 * 0.04;
+      if (it.kind === 'curse') it.img.setAlpha(appearing ? Math.min(1, 0.05 * Math.floor(it.t / 0.04)) : 1);
       if (it.dur) {
         if (this.tickDur(it)) { this.kill(it); this.items.splice(i, 1); continue; }
         it.dur.fl.setPosition(it.img.x, it.img.y);
@@ -217,6 +229,7 @@ export class Pickups {
         const i = Math.floor(it.t / FX_STEP);
         if (i >= FX_N) { it.fx.destroy(); it.fx = undefined; } else it.fx.setPosition(it.x, it.y).setAlpha(1 - 0.05 * i);
       }
+      if (appearing) continue;
       if (it.arrow) {
         // C_Battle_ItemPosCamera: стрелка у края (вьюпорт 0.1…0.9), если предмет не виден
         const inView = view.contains(it.x, it.y);
@@ -260,7 +273,7 @@ export class Pickups {
   }
 
   /** Подбор руны 31–34 */
-  activate(r: RuneType) {
+  activate(r: RuneType, showFx = true) {
     const P = W.player, s = W.stats;
     const dur = RUNES[r].dur * (1 + s.runeDur);
     W.fx.burst(P.x, P.y, 60, RUNES[r].tint, 0.5, 'ring');
@@ -272,7 +285,7 @@ export class Pickups {
       // масштаб зоны подбора 7 + ItemObtainArea (вместо 0 + …) и Play_Rune_Obtain_AllManaBall
       case 'greed': s.runePickup = 7; W.orbs.magnetAll(); break;
       // Play_Rune_Clear_Active: Obj_EnemyCrossGround_Destroy на 1.25 с — гибнут все, кроме иммунных (эффект 11)
-      case 'cleanse': this.crossT = CROSS.t; W.enemies.clearBox(CROSS.hw, CROSS.hh); W.fx.burst(P.x, P.y, 320, 0xffffff, 0.6); break;
+      case 'cleanse': this.crossT = CROSS.t; W.enemies.clearBox(CROSS.hw, CROSS.hh); if (showFx) W.fx.screenFlash(0xb3f2ff, 0.5, 0.05, 1, 10, 0.08); break; // Play_Rune_Clear_Effect: Sprite_EffectGround_Cross (0.7, 0.95, 1), α 0.5−0.05·i, i 1..10 по 0.08 с
     }
     if (dur > 0) this.active.set(r, dur);
     this.onRune?.(r);
@@ -291,7 +304,9 @@ export class Pickups {
     for (const [from, a, b] of TRANSITION) if (n >= from) { N = a; UP = b; }
     this.transMax = N; this.transNum = 0;
     W.enemies.queueTransition(N, UP);
-    W.fx.burst(W.player.x, W.player.y, 140, 0xb8343f, 0.6, 'ring');
+    // Play_TransitionEffect (C_Battle_Manager.c:9751): Sprite_EffectGround_Transition (Explosion89_01, мягкий круг) в точке мага, цвет (0.95, 0.05, 0.15),
+    // масштаб 0.25·(i+1), α 0.4 − 0.004·i, i 0..100 по 0.03 с (3 с, круг растёт до ×25); на месте, за магом не идёт
+    W.fx.groundDisc(W.player.x, W.player.y, 'eb_Explosion89_01', 4.8, 0xf20d26, 0.4, 0.004, 0.25, 0.25, 100, 0.03);
     this.onCurse?.(N, UP);
   }
 

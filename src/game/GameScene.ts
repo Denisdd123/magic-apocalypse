@@ -187,18 +187,20 @@ export class GameScene extends Phaser.Scene {
     // круг зачистки Obj_EnemyClearGround_Destroy: Box 7.2×12.8 ед. × масштаб шага (spawn.md §2 «Конец зачистки»)
     W.waves.onClearCircle = (s) => {
       W.enemies.clearCircle(3.6 * s * ORIG_U, 6.4 * s * ORIG_U);
-      if (s <= 1.8) W.fx.burst(W.player.x, W.player.y, Math.min(6.4 * s, 9) * ORIG_U, 0xffffff, 0.25, 'ring');
+      // Sprite_ClearGround_Destroy в сцене имеет α 0 (UI_WhiteGround, цвет (1,1,1,0)), код цвет не меняет — круг невидимый, только коллайдер; белое кольцо убрано (Ж5г)
     };
     this.zoneQ = []; this.land.newRun();
     W.artifacts.onBond = () => { this.zoneQ.push('bond'); };
     W.waves.onClearEnd = () => W.pickups.obelisk();
     // победа (Game_ClearON на 12:00) → окно → бесконечный режим (Game_BattleLoopON); обелиск ставит onClearEnd
     W.waves.onVictory = () => { this.zoneQ.push('clear'); };
-    W.pickups.onCurse = (n, up) => toast(`<b style="color:#b8343f">Проклятая руна</b><br>Элитных врагов: ${n}${up ? ` (из них ${up} гигантов)` : ''}<br>Убейте всех за 3 мин — последний оставит сундук`, 2600);
+    // текст при подборе проклятой руны убран (отзыв Дениса Ж5а; в оригинале текста нет — только Play_TransitionEffect)
     W.zone.onMerchant = () => { if (!this.zoneQ.includes('shop')) this.zoneQ.push('shop'); };
     this.chestQ = [];
     W.pickups.onChest = (t) => { this.chestQ.push(t); };
-    W.artifacts.onSynergy = (syn) => toast(`Синергия активирована!<br><b>${syn.emoji} ${syn.name}</b><br>${syn.text.join('<br>')}`, 3200);
+    // Синергия: окна/текста в оригинале нет (в коде Button_Artifact_Select нет показа; список — только в сундуке/паузе). По просьбе Дениса (Ж11, отступление) —
+    // короткая золотая волна от мага из спрайта оригинала Aura001, без надписей
+    W.artifacts.onSynergy = () => W.fx.burst(W.player.x, W.player.y, 3.5 * ORIG_U, 0xffe673, 0.7, 'aura001', W.player);
     // стартовые кристаллы вокруг мага и кристаллы на плитках поля — как в оригинале (Orbs.startField)
     W.orbs.startField();
     this.cameras.main.startFollow(W.player.follow, false, 1, 1);
@@ -329,10 +331,13 @@ export class GameScene extends Phaser.Scene {
     if (s.revives <= 0) return false;
     s.revives--;
     P.dead = false; P.hp = s.maxHp; P.invulnT = 3; P.endDeath();
-    W.pickups.activate('cleanse');
-    toast('<b>Воскрешение!</b>', 1800);
+    W.pickups.activate('cleanse', false);
+    this.ariseFlash();
     return true;
   }
+
+  /** Play_Arise (C_Battle_AllyUnit.c:1525): Img_Fade_White на весь экран, α 0.5 − 0.025·i, i 0..19 по 0.03 с (0.6 с), волны-кольца нет */
+  private ariseFlash() { W.fx.screenFlash(0xffffff, 0.5, 0.025, 0, 19, 0.03); }
 
   /** Field_Revive: «Возродиться» → Unit_RevivalON (полное HP) + Play_Arise / Unit_AriseDivine, как у артефактного воскрешения */
   private offerRevive() {
@@ -342,7 +347,8 @@ export class GameScene extends Phaser.Scene {
     showRevive(() => {
       const P = W.player;
       P.dead = false; P.hp = W.stats.maxHp; P.invulnT = 3; P.endDeath();
-      W.pickups.activate('cleanse');
+      W.pickups.activate('cleanse', false);
+      this.ariseFlash();
       this.inModal = false; this.paused = false;
     }, () => this.die());
   }

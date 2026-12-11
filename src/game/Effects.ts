@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, unityWait } from '../config';
+import { DEPTH, ORIG_U, unityWait } from '../config';
 
 interface Fx {
   img: Phaser.GameObjects.Image;
@@ -18,7 +18,43 @@ interface Fx {
 export class Effects {
   private list: Fx[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
+  /** ступенчатые эффекты оригинала (корутина: шаг dt, i = i0..n, альфа a0 − da·i) */
+  private steps: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image; full: boolean; t: number; dt: number; i0: number; n: number; a0: number; da: number; sc0?: number; sc?: number }[] = [];
   constructor(private scene: Phaser.Scene) {}
+
+  /**
+   * Заливка на весь экран (Img_Fade_White / Sprite_EffectGround_Cross): цвет color, альфа a0 − da·i, i = i0..n по шагу dt (с Unity-округлением).
+   * Play_Arise: белая, 0.5 − 0.025·i, i 0..19 по 0.03 с. Play_Rune_Clear_Effect: (0.7, 0.95, 1), 0.5 − 0.05·i, i 1..10 по 0.08 с.
+   */
+  screenFlash(color: number, a0: number, da: number, i0: number, n: number, dt: number) {
+    const r = this.scene.add.rectangle(0, 0, 1, 1, color, 1).setOrigin(0).setDepth(DEPTH.top).setAlpha(a0 - da * i0);
+    this.steps.push({ obj: r, full: true, t: 0, dt: unityWait(dt), i0, n, a0, da });
+  }
+
+  /**
+   * Круг на земле (Sprite_EffectGround_Transition, Explosion89_01): картинка tex у точки (x, y), масштаб sc0 + sc·i (в единицах оригинала),
+   * альфа a0 − da·i, i = 0..n по шагу dt. Размер картинки в единицах оригинала — units.
+   */
+  groundDisc(x: number, y: number, tex: string, units: number, color: number, a0: number, da: number, sc0: number, sc: number, n: number, dt: number) {
+    const img = this.scene.add.image(x, y, tex).setTint(color).setDepth(DEPTH.ground + 0.5);
+    img.setData('k', (units * ORIG_U) / img.width);
+    this.steps.push({ obj: img, full: false, t: 0, dt: unityWait(dt), i0: 0, n, a0, da, sc0, sc });
+  }
+
+  private updateSteps(dt: number) {
+    const v = this.scene.cameras.main.worldView;
+    for (let i = this.steps.length - 1; i >= 0; i--) {
+      const f = this.steps[i];
+      f.t += dt;
+      const k = f.i0 + Math.floor(f.t / f.dt);
+      if (k > f.n) { f.obj.destroy(); this.steps.splice(i, 1); continue; }
+      const a = Math.max(0, f.a0 - f.da * k);
+      if (f.full) (f.obj as Phaser.GameObjects.Rectangle).setPosition(v.x, v.y).setSize(v.width, v.height).setAlpha(a);
+      else f.obj.setAlpha(a).setScale((f.obj.getData('k') as number) * (f.sc0! + f.sc! * k));
+    }
+  }
+
+  clearSteps() { for (const f of this.steps) f.obj.destroy(); this.steps = []; }
 
   private get(tex: string) {
     let img = this.pool.pop();
@@ -60,6 +96,7 @@ export class Effects {
   }
 
   update(dt: number) {
+    this.updateSteps(dt);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i];
       f.t += dt;
