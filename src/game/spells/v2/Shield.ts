@@ -70,10 +70,11 @@ class Shield extends DataSpell {
   private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
 
   /**
-   * Слияние 18 (StartInformation_B @0x11db4b0): если Z.Game_BattleClassID != 8 — IsShieldActive = false, ShieldAllOFF = 1
+   * Слияния 9 / 18 / 57 (StartInformation_B @0x11da7c8 / 0x11db5c4 / 0x11df654; ShieldAllOFF → в конце StopCoroutine Play_Shield + SetActive(false) щита)
+   * Слияние 18 (@0x11db4b0): если Z.Game_BattleClassID != 8 — IsShieldActive = false, ShieldAllOFF = 1
    * (обычный щит выключен). У Епископа (класс 8) обычный щит остаётся и работает вместе с Play_Shield_Com01.
    */
-  private get normalOn() { return !this.hasCombo(18) || runClass.id === 8; }
+  private get normalOn() { return !(W.book.fusions.has(18) || W.book.fusions.has(9) || W.book.fusions.has(57)) || runClass.id === 8; }
   /** Play_Shield_Com01 рядом с обычным щитом (только Епископ + 18) */
   private qco: Co | null = null;
 
@@ -83,8 +84,8 @@ class Shield extends DataSpell {
     else addGuard(this.guard, 0);
     if (this.charges > this.maxCharges) this.charges = this.maxCharges;
     if (!this.img) this.img = W.scene.add.image(0, 0, SH[0][0]).setDepth(DEPTH.projectile).setVisible(false);
-    if (!this.co) this.co = new Co(this.normalOn ? this.loop() : this.quantumLoop());
-    if (this.hasCombo(18) && this.normalOn && !this.qco) this.qco = new Co(this.quantumLoop(false));
+    if (!this.co) this.co = new Co(this.normalOn ? this.loop() : this.hasCombo(18) ? this.quantumLoop() : (function* () { for (;;) yield 1; })());
+    if (this.hasCombo(18) && runClass.id === 8 && !this.qco) this.qco = new Co(this.quantumLoop(false));
   }
 
   destroy() {
@@ -100,7 +101,7 @@ class Shield extends DataSpell {
   private *loop(): Generator<number, void, unknown> {
     let delay = 0;
     for (;;) {
-      if (!this.normalOn) { this.co = new Co(this.quantumLoop()); return; }
+      if (!this.normalOn) { this.co = new Co(this.hasCombo(18) ? this.quantumLoop() : (function* () { for (;;) yield 1; })()); return; }
       if (this.charges < this.maxCharges) delay -= 0.1;
       if (delay <= 0) {
         // Start_Shield: первый раз — сразу до максимума, дальше +ProductNum

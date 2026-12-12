@@ -143,8 +143,8 @@ class Ray extends DataSpell {
         yield this.pSpeed * this.fifth();
         continue;
       }
-      // Play_ArcaneRay_Com03 (C_Battle_AllyUnit.c:707): 5 лучей подряд (SV01 = 5…1, радуга — BulletAttack 90), между ними ASpeed = 0.22 (StartInformation_B @0x11dc4a4)
-      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { this.ray('c30', Math.random() * Math.PI * 2, 5 - i); if (i < 4) yield 0.22; } yield this.pSpeed * this.fifth(); continue; }
+      // Play_ArcaneRay_Com03 (C_Battle_AllyUnit.c:707): 5 повторов подряд; каждый Bullet_Create case 0x5a (:40924) — цикл i < ArcaneRayNum (+0xd70), т.е. Num лучей в случайные стороны (Random(1,361)°) с одним SV01; (SV01 = 5…1, радуга — BulletAttack 90), между ними ASpeed = 0.22 (StartInformation_B @0x11dc4a4)
+      if (this.hasCombo(30)) { for (let i = 0; i < 5; i++) { for (let j = 0; j < n; j++) this.ray('c30', Math.random() * Math.PI * 2, 5 - i); if (i < 4) yield 0.22; } yield this.pSpeed * this.fifth(); continue; }
       if (this.hasCombo(38)) { for (let i = 0; i < n; i++) this.ray('c38', Math.random() * Math.PI * 2); yield (this.pSpeed + 0.1) * this.fifth(); continue; }
       // Play_ArcaneRay_Com05 (C_Battle_AllyUnit.c:1073): луч в случайную сторону, wait 0.2, затем wait PSpeed + 0.1 (с синергией)
       if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2; yield (this.pSpeed + 0.1) * this.fifth(); continue; }

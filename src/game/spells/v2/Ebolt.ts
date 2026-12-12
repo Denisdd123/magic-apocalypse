@@ -13,6 +13,8 @@ const AIM = 220 * 0.2;
 const DSPEED = 0.07;
 /** слияние 3: StartInformation_B @0x11d9ce4 кладёт UnitApply_EnergyBulletDSpeed = 0x3ea8f5c3 = 0.33 с (пауза между 4 залпами Com01) */
 const DSPEED_C3 = 0.33;
+/** слияние 29: UnitApply_EnergyBulletTime = 0x3f4ccccd (StartInformation_B @0x11dc334) */
+const C29_TIME = 0.8;
 /** тик MovingA */
 const TK = TICK;
 /** дочерний Sprite_EnergyBullet scale 0.6 */
@@ -157,7 +159,10 @@ class Ebolt extends DataSpell {
       }
       case 'c9': root = 0.85 / CHILD; coll = 1.2; val = 0.96; area = rnd(0.7, 1.0); break;
       case 'c29': {
-        size = S * rnd(0.5, 1.0); time = this.time * rnd(0.5, 1.5); // MovingD: цвет белый (1, 1, 1, 1)
+        // DurationD: EnergyBullet_Time·Random(0.5, 1.5); у слияния 29 StartInformation_B (asm 0x11dc32c–0x11dc334, сразу после «урон ×12»)
+        // жёстко пишет UnitApply_EnergyBulletTime = 0.8 — длительность идёт только в FireNum/урон, а не во время жизни.
+        // Раньше брали durSec (0.6) → пуля часто взрывалась, едва появившись. MovingD: цвет белый (1, 1, 1, 1)
+        size = S * rnd(0.5, 1.0); time = C29_TIME * rnd(0.5, 1.5);
         const off = rnd(0.25, 4.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; wait = rnd(0.03, 0.4); break;
       }
     }

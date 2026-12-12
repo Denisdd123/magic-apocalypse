@@ -115,7 +115,7 @@ export const BETA_MERGES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1
 /**
  * Донор слияния замолкает: секция слияний StartInformation_B в ветке Contains(10000+id) делает StopCoroutine
  * корутин донора / SetActive(false) его объектов. Проход по всем веткам — research/tools/merge_stops.py
- * (итог research/merge_stops.txt, HOLES.md Г7). Не гасят донора только эти ветки: 9 и 57 (Щит не трогают),
+ * (итог research/merge_stops.txt, HOLES.md Г7). Не гасят донора только эти ветки: 9 и 57 (Щит не гасят корутиной, но ставят ShieldAllOFF → Shield.normalOn выключает щит),
  * 26 (Маг. круг не трогают; 28 обнуляет его уровень → Stop Play_MagicCircle). Доноры-пассивки (18, 27, 40) не заклинания.
  */
 const DONOR_KEEP = new Set([9, 26, 57]);

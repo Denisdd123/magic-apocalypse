@@ -267,11 +267,14 @@ class Meteor extends DataSpell {
     // up Unity (−sin θ, cos θ) → экран (−sin θ, −cos θ); полёт — обратно
     const ang = Math.atan2(Math.cos(th), Math.sin(th));
     const dmg = this.dmg * (first ? 1.5 : 1) * pw, ex = first ? { ...XP93, plus: 0.9 } : XP93;
-    this.fall(x, y, ang, 11, 0.48, 22, TICK, (first ? 0.45 : 0) + area * 0.3 + 0.2, () => {
+    // Префаб ExplosionAlly_Meteor (C_BattleField.unity): Obj_MeteorField стоит в localPosition (−0.1, −0.2) от точки взрыва,
+    // камень — его ребёнок: путь +11 − 22·0.48 = 0.44 ед. по «up» поля → камень садится в (−0.1, −0.2) + 0.44·up (экран: x −0.1, y +0.2)
+    this.fall(x - 0.1 * U, y + 0.2 * U, ang, 11, 0.48, 22, TICK, (first ? 0.45 : 0) + area * 0.3 + 0.2, () => {
       this.explode(x, y, area * pw, dmg, ex);
-      // MeteorLand 6: Size = ApplyExplosionArea·0.38 (0x7360fc), scale = Size·1.45, спрайт MeteorLand03
-      // MeteorE_AnimationB (@0x12b3e80): MeteorLand ставится в localPosition ObjExplosion + (0, −0.5) — тень на 0.5 ед. НИЖЕ точки удара
-      this.scorch(x, y + 0.5 * U, area * pw * 0.38 * 1.45, T.land3, 0x333333);
+      // MeteorLand 6: Size = ApplyExplosionArea·0.38 (0x6360fc), scale = Size·1.45, спрайт MeteorLand3 (содержимое холста на 140 px ниже пивота)
+      // MeteorE_AnimationB (asm 0x11b4208: s1 − 0.5): MeteorLand ставится в localPosition ObjExplosion + (0, −0.5) — тень на 0.5 ед. НИЖЕ точки удара (верно)
+      // цвет (0.2, 0.1, 0.1) из Start_MeteorLand тут же перетирается MeteorLand_DurationA (0.1, 0.1, 0.1) в том же кадре → сразу 0x1a1a1a
+      this.scorch(x, y + 0.5 * U, area * pw * 0.38 * 1.45, T.land3);
     }, ROCK_E, null);   // ExplosionAttack 93: Trail выключен
   }
 
