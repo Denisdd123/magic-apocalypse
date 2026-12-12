@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, VIEW_H, VIEW_W } from '../config';
 import { makeTextures } from '../textures';
+import { registerLazy, initLazy, ensureGroup } from './lazyTex';
 import { Ground, LOCATION_LOAD } from './Ground';
 import { Stats } from './Stats';
 import { Player, MAGE_LOAD } from './Player';
@@ -54,6 +55,9 @@ import { ORIG_U } from '../config';
 import { startTestItem, testBar, testCrowd, testTick, TEST_SEC, type TestBar } from './TestMode';
 import { setTestHook, showBestiary } from '../ui/bestiary';
 
+const SPELL_LOADS: [string, string][][] = [BOLT_LOAD.map(([k, p]) => [k, `vfx/bolt/orig/${p.split('/').pop()}`] as [string, string]), SPIRIT_LOAD, MCIRCLE_LOAD, SHIELD_LOAD, SATELLITE_LOAD, CLOAK_LOAD, INCINERATE_LOAD, RAY_LOAD, FLASH_LOAD, EBOLT_LOAD,
+  ESHOCK_LOAD, THUNDER_LOAD, METEOR_LOAD, FROSTNOVA_LOAD, BLIZZARD_LOAD, LAVA_LOAD, EZONE_LOAD, CYCLONE_LOAD, TSUNAMI_LOAD, ARMAGEDDON_LOAD];
+
 export class GameScene extends Phaser.Scene {
   private land!: Ground;
   private hud: Hud | null = null;
@@ -80,6 +84,8 @@ export class GameScene extends Phaser.Scene {
   constructor() { super('game'); }
 
   preload() {
+    // картинки заклинаний — лениво (lazyTex.ts): всё сразу ~1080 МБ текстур, iPhone падал
+    for (const L of SPELL_LOADS) registerLazy(L);
     // новая графика 2.0 (art-raw → public/v2, scripts/import_art.py): до меню — только нужное для боя
     for (const [k, p] of Object.entries(ART)) if (CRITICAL.test(p)) this.load.image(k, ICON_ORIG[k] ?? p);
     this.load.image('aura001', 'art/fx/aura001.webp'); // ореол Экскалибура (Aura001)
@@ -100,32 +106,12 @@ export class GameScene extends Phaser.Scene {
       'BulletSmoke75_01', 'BulletSmoke75_02', 'BulletSmoke75_03']) this.load.image(k + '_s', `${o}${k}_s.webp`);
     // Магическая пуля: кадры оригинала (vfx/bolt/orig, мелкие сглажены ×4 — _s)
     for (const [k, p] of ENEMY_BULLET_LOAD) this.load.image(k, p);   // пули врагов (Ж9): Bullet2Hit_01..06
-    for (const [k, p] of BOLT_LOAD) this.load.image(k, `vfx/bolt/orig/${p.split('/').pop()}`);
     for (const [k, p] of LONGINUS_LOAD) this.load.image(k, p);
     for (const k of EX24) this.load.image(k, `vfx/class/${k}.webp`);   // Тёмный маг: взрыв 24 (DetonateDead)
     for (const [k, p] of MAGE_LOAD) this.load.image(k, p);    // Маг AUnit1 + тень (art/mage)
     for (const [k, p] of ORBS_LOAD) this.load.image(k, p);    // Сферы маны и сердце (art/orbs)
     for (const [k, p] of PICKUPS_LOAD) this.load.image(k, p); // Сундуки, руны, Древо, указатели (art/pickups)
     for (const [k, p] of MOB_LOAD) this.load.image(k, p);     // Мобы, боссы, смерти (art/mobs)
-    for (const [k, p] of SPIRIT_LOAD) this.load.image(k, p);   // Дух (vfx/spirit/orig)
-    for (const [k, p] of MCIRCLE_LOAD) this.load.image(k, p);  // Магический круг (vfx/mcircle/orig)
-    for (const [k, p] of SHIELD_LOAD) this.load.image(k, p);   // Щит (vfx/shield/orig)
-    for (const [k, p] of SATELLITE_LOAD) this.load.image(k, p); // Спутник (vfx/satellite/orig)
-    for (const [k, p] of CLOAK_LOAD) this.load.image(k, p);    // Маскировка (vfx/cloak/orig)
-    for (const [k, p] of INCINERATE_LOAD) this.load.image(k, p); // Испепеление (vfx/incinerate/orig)
-    for (const [k, p] of RAY_LOAD) this.load.image(k, p);       // Магический луч (vfx/ray/orig)
-    for (const [k, p] of FLASH_LOAD) this.load.image(k, p);     // Вспышка (vfx/flash/orig)
-    for (const [k, p] of EBOLT_LOAD) this.load.image(k, p);     // Энергопуля (vfx/ebolt/orig)
-    for (const [k, p] of ESHOCK_LOAD) this.load.image(k, p);    // Электрический удар (vfx/eshock/orig)
-    for (const [k, p] of THUNDER_LOAD) this.load.image(k, p);   // Молния (vfx/thunder/orig)
-    for (const [k, p] of METEOR_LOAD) this.load.image(k, p);    // Метеор (vfx/meteor/orig)
-    for (const [k, p] of FROSTNOVA_LOAD) this.load.image(k, p); // Ледяные иглы (vfx/frostnova/orig)
-    for (const [k, p] of BLIZZARD_LOAD) this.load.image(k, p);  // Метель (vfx/blizzard/orig)
-    for (const [k, p] of LAVA_LOAD) this.load.image(k, p);      // Лавовое поле (vfx/lava/orig)
-    for (const [k, p] of EZONE_LOAD) this.load.image(k, p);     // Электрозона (vfx/ezone/orig)
-    for (const [k, p] of CYCLONE_LOAD) this.load.image(k, p);   // Вихрь (vfx/cyclone/orig)
-    for (const [k, p] of TSUNAMI_LOAD) this.load.image(k, p);   // Цунами (vfx/tsunami/orig)
-    for (const [k, p] of ARMAGEDDON_LOAD) this.load.image(k, p); // Армагеддон (vfx/armageddon/orig)
     this.load.image('Explosion68', 'vfx/Explosion68.webp');
     this.load.image('Bullet11Hit', 'vfx/Bullet11Hit.webp');      // Коса жнеца (артефакт 98)      // Сфера тяжести (артефакт 72)
     for (const [k, p] of LOCATION_LOAD) this.load.image(k, p);
@@ -143,6 +129,7 @@ export class GameScene extends Phaser.Scene {
   private menu = (): void => showMenu(() => showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu));
 
   create() {
+    initLazy(this);
     makeTextures(this);
     initUi(this.textures);
     this.land = new Ground(this);
