@@ -24,6 +24,7 @@ const FILES = ['Incinerate13_01', 'Incinerate13_02', 'Incinerate13_03', 'Inciner
   // комбо 16 (ID 10016): Incinerate25_01..03 — кружок, 04..06 — луч (две сплетённые зелёные молнии)
   ...Array.from({ length: 6 }, (_, i) => `Incinerate25_${String(i + 1).padStart(2, '0')}`)];
 const N2 = (n: number) => String(n).padStart(2, '0');
+let linearDone = false;
 export const RAY_LOAD: [string, string][] = FILES.map((f) => [R(f), `vfx/ray/orig/${f}.webp`]);
 /** ширина холста луча, px */
 const BEAM_W: Record<string, number> = { Incinerate36_03: 950 };
@@ -196,6 +197,8 @@ class Ray extends DataSpell {
 
   /** Bullet_Create 4 / 51 / 67 / 40 / 23 / 10016 / 90 / 94 / 111 */
   private ray(mode: Mode, ang: number, sv = 0): OBullet {
+    // тонкие косые лучи при NEAREST (pixelArt из-за zoom 1/dpr) рвутся и мерцают при смене кадров 13_03/13_04 — сглаживаем
+    if (!linearDone) { linearDone = true; for (const f of FILES) W.scene.textures.get(R(f))?.setFilter(Phaser.Textures.FilterMode.LINEAR); }
     const S = this.size;
     let len = 9.8, thick = 0.1, sy = S * 0.7, life = this.durSec;
     switch (mode) {
