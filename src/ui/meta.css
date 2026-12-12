@@ -1,0 +1,112 @@
+/* Мета-прогресс: «Подопытные», «Исследование», деньги в меню. 1 k = 1 px кадра эмулятора 1080×2340 (research/screens/meta/emu_*.png). */
+.modal.mt-subj, .modal.mt-res { z-index: 10; display: block; padding: 0; background: #000; color: #fff; --k: calc(min(100vw / 1080, var(--app-h, 100lvh) / 2340)); }
+.mt-cv { position: absolute; left: 50%; top: 50%; width: calc(var(--k) * 1080); height: calc(var(--k) * 2340); transform: translate(-50%, -50%); }
+.mt-cv button { padding: 0; margin: 0; border: none; border-radius: 0; box-shadow: none; background: none; clip-path: none; letter-spacing: 0; }
+
+/* Field_Money (−250, 578) ×1.05: плашки 185×42 чёрные, иконка (−70) 50×50, текст 150×45 size 25 */
+.mt-money { position: absolute; left: calc(var(--k) * 27); top: calc(var(--k) * 30); width: calc(var(--k) * 291); }
+.mt-m { position: relative; height: calc(var(--k) * 78); margin-bottom: calc(var(--k) * 8); }
+.mt-money.boxed .mt-m { background: #000; border: calc(var(--k) * 3) solid #262626; border-radius: calc(var(--k) * 8); box-sizing: border-box; }
+.mt-m i { position: absolute; left: calc(var(--k) * 16); top: 50%; width: calc(var(--k) * 40); height: calc(var(--k) * 44); transform: translateY(-50%); background: center / contain no-repeat; }
+.mt-m.gold i { background-image: url("/art/meta/gold.webp"); }
+.mt-m.gem i { background-image: url("/art/meta/gem.webp"); }
+.mt-m b { position: absolute; right: calc(var(--k) * 16); top: 0; height: 100%; display: flex; align-items: center; font: 400 calc(var(--k) * 46) var(--num); font-variant-numeric: tabular-nums; }
+.mt-m.gold b { color: #ffdc55; } /* (1, .863, .335) */
+.mt-m.gem b { color: #00ffc0; }  /* (0, 1, .752) */
+
+/* главное меню: значки на y −500 (кадр 2085), x −125 / 0 → 352 / 540 */
+.mt-menu { pointer-events: none; z-index: 2; --k: calc(min(100vw / 1080, var(--app-h, 100lvh) / 2340)); }
+.mt-menu > * { pointer-events: auto; }
+.mt-ico { position: absolute; top: calc(var(--k) * 2085); width: calc(var(--k) * 157); height: calc(var(--k) * 192); transform: translate(-50%, -50%); }
+.mt-ico i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); -webkit-mask: center / 100% 100% no-repeat; mask: center / 100% 100% no-repeat; }
+.mt-ico.res { left: calc(var(--k) * 352); }
+.mt-ico.res i { width: calc(var(--k) * 70); height: calc(var(--k) * 140); background: rgb(235, 255, 250); -webkit-mask-image: url("/art/meta/icon_research.webp"); mask-image: url("/art/meta/icon_research.webp"); } /* col (.922, 1, .98) */
+.mt-ico.subj { left: calc(var(--k) * 540); }
+.mt-ico.subj i { width: calc(var(--k) * 90); height: calc(var(--k) * 140); background: rgb(255, 240, 240); -webkit-mask-image: url("/art/meta/icon_subject.webp"); mask-image: url("/art/meta/icon_subject.webp"); } /* col (1, .941, .941) */
+.mt-ico:active { transform: translate(-50%, -50%) scale(0.92); }
+
+/* крестик: чёрный квадрат 88×110 с белым крестом (кадр 960…1048, 37…147) */
+.mt-x { position: absolute; left: calc(var(--k) * 960); top: calc(var(--k) * 37); width: calc(var(--k) * 88); height: calc(var(--k) * 110); background: #000 url("/art/ui/exit.webp") center / calc(var(--k) * 62) no-repeat !important; border-radius: calc(var(--k) * 8) !important; }
+.mt-x.w { left: calc(var(--k) * 957); top: calc(var(--k) * 70); width: calc(var(--k) * 66); height: calc(var(--k) * 66); background: url("/art/ui/exit.webp") center / 100% 100% no-repeat !important; }
+
+/* ---- Подопытные: фон UnitSkinBackGround + UI_WhiteGround (.529, .824, 1, .118) ---- */
+.mt-subjbg { position: absolute; inset: 0; background: linear-gradient(rgba(135, 210, 255, 0.118), rgba(135, 210, 255, 0.118)), url("/art/meta/subj_bg.webp") center / 100% 100%; }
+.modal .mt-stitle { position: absolute; left: 0; top: calc(var(--k) * 70); width: 100%; height: calc(var(--k) * 116); line-height: calc(var(--k) * 116); margin: 0; text-align: center; font: 500 calc(var(--k) * 54) var(--font); color: rgb(0, 25, 35); text-shadow: none; } /* Text_Title (0,570) size 42, (0, .098, .137) */
+.mt-sgrid { position: absolute; inset: 0; pointer-events: none; }
+.mt-sb { position: absolute; width: calc(var(--k) * 150); height: calc(var(--k) * 200); transform: translate(-50%, -78%); pointer-events: auto; }
+/* Img_Shadow UnitAllyShadow01 (0, −37) ×0.65: обычная (0,0,0,.196), просматриваемый — белая, применяемый — красная (кадры) */
+.mt-sb .sh { position: absolute; left: 50%; top: 78%; width: calc(var(--k) * 77); height: calc(var(--k) * 94); transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.196); -webkit-mask: url("/art/meta/shadow.webp") center / 100% 100% no-repeat; mask: url("/art/meta/shadow.webp") center / 100% 100% no-repeat; }
+.mt-sb.view .sh { background: rgb(247, 248, 248); }
+.mt-sb.appl .sh { background: rgb(224, 74, 76); }
+/* Img_ExplerimentNN 128×128 ×1.325 × свой масштаб; не купленный — бледный (кадр: тело (142,149,153) на фоне (184,193,199)) */
+.mt-sb img { position: absolute; left: 50%; top: calc(78% - var(--k) * 107); width: calc(var(--k) * 254 * var(--s)); height: calc(var(--k) * 310 * var(--s)); transform: translate(-50%, -50%); image-rendering: pixelated; opacity: 0.62; pointer-events: none; }
+.mt-sb.own img { opacity: 1; }
+/* Img_ExperimentInf (0, −489) 727×312 Shop_IAP_01 чёрный */
+.mt-sinf { position: absolute; left: 0; top: calc(var(--k) * 1782); width: 100%; height: calc(var(--k) * 558); text-align: center; }
+.mt-sinf .pbg { position: absolute; inset: 0 calc(var(--k) * 4); background: #000; -webkit-mask: url("/art/meta/panel.webp") center / 100% 100% no-repeat; mask: url("/art/meta/panel.webp") center / 100% 100% no-repeat; }
+.mt-sinf .nm { position: absolute; left: 0; top: calc(var(--k) * 78); width: 100%; font: 500 calc(var(--k) * 50) var(--font); color: #fff; } /* Experiment_Name (0, 95) size 29 */
+.mt-sinf .ln { position: absolute; left: calc(var(--k) * 203); top: calc(var(--k) * 166); width: calc(var(--k) * 675); height: calc(var(--k) * 27); background: rgb(25, 25, 25); -webkit-mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; } /* Img_LineA 450×15 (.098) */
+.mt-sinf .art { position: absolute; left: 0; top: calc(var(--k) * 218); width: 100%; font-size: calc(var(--k) * 38); color: rgb(244, 235, 201); }
+.mt-sinf .eff { position: absolute; left: calc(var(--k) * 40); top: calc(var(--k) * 283); width: calc(var(--k) * 1000); font-size: calc(var(--k) * 38); color: #ff8fd8; line-height: 1.15; } /* «설명줄 색깔» #FF76DE */
+.mt-sinf .art:empty + .eff { top: calc(var(--k) * 218); }
+.mt-sinf .act { position: absolute; left: calc(var(--k) * 215); top: calc(var(--k) * 400); width: calc(var(--k) * 650); height: calc(var(--k) * 92); border-radius: calc(var(--k) * 6) !important; display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 40); font: 400 calc(var(--k) * 46) var(--font); }
+.mt-sinf .act.sale { background: rgb(16, 18, 20); color: rgb(0, 225, 235); font-family: var(--num); } /* Button_ExperimentSale (.063, .071, .078) */
+.mt-sinf .act.sale i { width: calc(var(--k) * 36); height: calc(var(--k) * 51); background: url("/art/meta/gem.webp") center / contain no-repeat; }
+.mt-sinf .act.sale.poor { opacity: 0.6; }
+.mt-sinf .act.sel { background: rgb(20, 18, 15); color: #fff; }          /* Button_ExperimentSelect (.078, .071, .059) */
+.mt-sinf .act.on { background: rgb(26, 18, 16); color: rgb(255, 110, 110); } /* «Применяется» (кадр emu_experiments_grid) */
+.mt-sinf .act:active { transform: scale(0.97); }
+
+/* ---- Исследование: чёрный фон; кадры 01…06 (558×1079) → ×1.935, по высоте ×1.12 ---- */
+.mt-pts { position: absolute; left: calc(var(--k) * 30); top: calc(var(--k) * 90); min-width: calc(var(--k) * 90); height: calc(var(--k) * 100); font: 400 calc(var(--k) * 80) var(--num) !important; color: #fff !important; text-align: left; } /* Text_ResearchPoint size 70 */
+.modal .mt-rtitle { position: absolute; left: 0; top: calc(var(--k) * 205); width: 100%; height: calc(var(--k) * 90); line-height: calc(var(--k) * 90); margin: 0; text-align: center; font: 500 calc(var(--k) * 66) var(--font); color: #fff; text-shadow: none; }
+.mt-rdots { position: absolute; left: 0; top: calc(var(--k) * 320); width: 100%; text-align: center; font-size: calc(var(--k) * 22); letter-spacing: calc(var(--k) * 4); color: #8a8a8a; }
+.mt-reff { position: absolute; left: calc(var(--k) * 60); top: calc(var(--k) * 395); width: calc(var(--k) * 960); text-align: center; font-size: calc(var(--k) * 38); line-height: 1.3; }
+.mt-reff .hint { color: #fff; }
+.mt-reff .mn { color: #a6ff1a; font-weight: 400; } .mt-reff .mk { color: #ffd75a; }
+.mt-rgrid { position: absolute; inset: 0; pointer-events: none; }
+.mt-rb { position: absolute; width: calc(var(--k) * 180); height: calc(var(--k) * 230); transform: translate(-50%, -42%); pointer-events: auto; }
+.mt-rb i { position: absolute; left: 50%; top: 0; width: calc(var(--k) * 122); height: calc(var(--k) * 130); transform: translateX(-50%); background: rgb(180, 180, 180); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; } /* Button_ResearchNN col (.706) */
+.mt-rb span { position: absolute; left: 0; right: 0; top: calc(var(--k) * 150); text-align: center; font-size: calc(var(--k) * 20); letter-spacing: calc(var(--k) * 3); color: rgb(150, 150, 150); white-space: nowrap; }
+.mt-rb.on i { background: rgb(245, 228, 140); } .mt-rb.on span { color: rgb(245, 228, 140); } /* изученные — жёлтые (yt_research_grid) */
+.mt-rb.sel i { background: #fff; } .mt-rb.sel span { color: #fff; }
+.mt-rbtn { position: absolute; top: calc(var(--k) * 2100); height: calc(var(--k) * 110); font: 400 calc(var(--k) * 64) var(--font) !important; color: rgb(140, 140, 140) !important; }
+.mt-rbtn[hidden] { display: none; }
+.mt-rbtn.buy { left: calc(var(--k) * 90); width: calc(var(--k) * 900); color: rgb(50, 255, 50) !important; font-size: calc(var(--k) * 58) !important; } /* Button_ResearchPurchaseIN (.196, 1, .196) */
+.mt-rbtn.inv { left: calc(var(--k) * 40); width: calc(var(--k) * 500); color: rgb(200, 200, 200) !important; }
+.mt-rbtn.ret { left: calc(var(--k) * 560); width: calc(var(--k) * 400); color: rgb(200, 200, 200) !important; }
+.mt-rbtn.dim { color: rgb(110, 110, 110) !important; }
+.mt-rbtn:active { opacity: 0.6; }
+
+/* ---- Покупка очков (Field_ResearchPurchase), кадр 03_ochki_issledovaniy ---- */
+.mt-buy { background: rgba(0, 0, 0, 0.98); }
+.mt-money:not(.boxed) { left: calc(var(--k) * 30); top: calc(var(--k) * 30); width: calc(var(--k) * 330); }
+.mt-money:not(.boxed) .mt-m b { right: auto; left: calc(var(--k) * 150); }
+.modal .mt-btitle { position: absolute; left: 0; top: calc(var(--k) * 350); width: 100%; margin: 0; text-align: center; font: 400 calc(var(--k) * 56) var(--font); color: #fff; text-shadow: none; } /* Text_ResearchPurchaseTitle size 36 */
+.mt-bline { position: absolute; left: calc(var(--k) * 252); top: calc(var(--k) * 470); width: calc(var(--k) * 576); height: calc(var(--k) * 30); background: rgb(25, 25, 25); -webkit-mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; }
+.mt-ring { position: absolute; left: calc(var(--k) * 230); top: calc(var(--k) * 680); width: calc(var(--k) * 630); height: calc(var(--k) * 630); background: url("/art/meta/ring.webp") center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; } /* Img_ResearchPurchaseLevel 500×500 */
+.mt-ring b { font: 400 calc(var(--k) * 150) var(--num); color: #fff; }
+.mt-bbuy { position: absolute; left: calc(var(--k) * 117); top: calc(var(--k) * 1450); width: calc(var(--k) * 846); height: calc(var(--k) * 118); background: rgb(8, 8, 8) !important; font: 400 calc(var(--k) * 44) var(--font) !important; color: rgb(50, 255, 50) !important; } /* Button_ResearchPurchaseSelect 600×85 (.031) */
+.mt-bbuy.dim { color: rgb(40, 120, 40) !important; }
+.mt-bbuy:active { transform: scale(0.98); }
+.mt-bcost { position: absolute; left: calc(var(--k) * 117); top: calc(var(--k) * 1578); width: calc(var(--k) * 846); height: calc(var(--k) * 80); background: rgb(6, 5, 5); display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 30); } /* Field_ResearchPurchaseCost (.024, .02, .02) */
+.mt-bcost i { width: calc(var(--k) * 40); height: calc(var(--k) * 40); background: url("/art/meta/gold.webp") center / contain no-repeat; }
+.mt-bcost b { font: 400 calc(var(--k) * 46) var(--num); color: #ffdc55; }
+
+/* ---- Результат: плашки наград (Obj_ResultRewardSheet01/02) 135×195, y −170, x = (i − (N−1)/2)·145 ---- */
+.dres .dsheet { position: absolute; left: calc(var(--u) * (360 + var(--x) - 67.5)); top: calc(var(--u) * 712); width: calc(var(--u) * 135); height: calc(var(--u) * 195); }
+.dres .dsheet.gold { background: rgb(32, 27, 17); }
+.dres .dsheet.gem { background: rgb(17, 30, 38); }
+.dres .dsheet i { position: absolute; left: 50%; top: calc(var(--u) * 52); width: calc(var(--u) * 60); height: calc(var(--u) * 60); transform: translateX(-50%); background: center / contain no-repeat; }
+.dres .dsheet.gold i { background-image: url("/art/meta/gold.webp"); }
+.dres .dsheet.gem i { background-image: url("/art/meta/gem.webp"); }
+.dres .dsheet b { position: absolute; left: 0; right: 0; top: calc(var(--u) * 128); text-align: center; font: 400 calc(var(--u) * 28) var(--num); }
+.dres .dsheet.gold b { color: rgb(255, 225, 85); } /* (1, .882, .333) */
+.dres .dsheet.gem b { color: rgb(0, 255, 255); }  /* (0, 1, 1) */
+
+/* подсказка «Веди пальцем…» (нашей версии) стояла на месте ряда значков оригинала (y 0.89) — убрана */
+.mainmenu .hint { display: none; }
+/* общее button:active { scale } стирало translate — кнопка уезжала из-под пальца и click не срабатывал */
+.mt-sb:active { transform: translate(-50%, -78%) scale(0.97); }
+.mt-rb:active { transform: translate(-50%, -42%) scale(0.97); }
+.mt-sgrid .mt-sb, .mt-rgrid .mt-rb { transition: none; }

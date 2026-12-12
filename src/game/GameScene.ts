@@ -45,6 +45,7 @@ import { ALL_SPELLS } from './spells/registry';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
 import { applyClass } from './Classes';
+import { applyMetaStart } from './Meta';
 import { ArtifactSet, LONGINUS_LOAD } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves } from './Waves';
@@ -184,6 +185,7 @@ export class GameScene extends Phaser.Scene {
     W.pickups = new Pickups(this);
     if (!test) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
+    if (!test) applyMetaStart(); // подопытные (бонусы всех купленных + артефакт выбранного) и исследование — Start_Ability
     // круг зачистки Obj_EnemyClearGround_Destroy: Box 7.2×12.8 ед. × масштаб шага (spawn.md §2 «Конец зачистки»)
     W.waves.onClearCircle = (s) => {
       W.enemies.clearCircle(3.6 * s * ORIG_U, 6.4 * s * ORIG_U);

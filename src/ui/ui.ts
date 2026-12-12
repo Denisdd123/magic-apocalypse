@@ -6,6 +6,7 @@ import { ART } from '../data/art';
 import { ABILITY } from '../data/orig';
 import { COMBOS, SPELL_BY_ID, combosForProp, type ComboData } from '../data/spells_data';
 import { showBestiary } from './bestiary';
+import { bindMenuMeta, menuMetaHtml } from './meta';
 
 // Интерфейс поверх игры — обычный HTML: чёткий текст на любом экране и простая вёрстка.
 // Стиль 2.0 — Dark Fantasy: почти чёрные плашки с рваным краем, кистевые иконки, тусклое золото и багрянец.
@@ -100,9 +101,11 @@ export function showMenu(onPlay: () => void) {
     <div class="logo">Magic<br>Apocalypse<span class="v2">3.0 beta</span></div>
     <button class="play">Играть</button>
     <button class="bestbtn">Бестиарий</button>
-    <div class="hint">Веди пальцем по экрану, чтобы ходить.<br>Маг атакует сам.</div>`;
+    <div class="hint">Веди пальцем по экрану, чтобы ходить.<br>Маг атакует сам.</div>
+    ${menuMetaHtml()}`;
   m.querySelector('.play')!.addEventListener('click', () => { m.remove(); onPlay(); });
   m.querySelector('.bestbtn')!.addEventListener('click', () => showBestiary());
+  bindMenuMeta(m); // «Исследование» (ДНК) и «Подопытные», золото и алмазы
   root().appendChild(m);
   void Promise.allSettled([...m.querySelectorAll('img')].map((i) => i.decode())).then(hideBoot);
 }

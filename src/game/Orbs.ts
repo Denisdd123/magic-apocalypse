@@ -5,6 +5,8 @@ import { DEPTH, VIEW_W, ORIG_U } from '../config';
 export const ORBS_LOAD: [string, string][] = [
   ['orbItem1', 'art/orbs/Item1.webp'], ['orbItem2', 'art/orbs/Item2.webp'],
   ['orbItem3', 'art/orbs/Item3.webp'], ['orbItem15', 'art/orbs/Item15.webp'],
+  // клетки (валюта вне забега, золото): Item21 голубая / Item22 розовая / Item23 чёрная
+  ['orbItem21', 'art/orbs/Item21.webp'], ['orbItem22', 'art/orbs/Item22.webp'], ['orbItem23', 'art/orbs/Item23.webp'],
 ];
 
 /** Опыт со сферы, как в оригинале: от «стоимости» текущего уровня, с уровнем чуть падает */
@@ -15,8 +17,9 @@ export function orbXp(kind: OrbKind): number {
   return base * mul;
 }
 import { W } from './World';
+import { cellGold } from './Meta';
 
-export type OrbKind = 's' | 'm' | 'l' | 'life';
+export type OrbKind = 's' | 'm' | 'l' | 'life' | 'c1' | 'c2' | 'c3';
 
 export interface Orb {
   /** value — сколько сфер слилось в одну (при переполнении) */
@@ -29,10 +32,10 @@ export interface Orb {
   img: Phaser.GameObjects.Image;
 }
 
-const TEX: Record<OrbKind, string> = { s: 'orbItem1', m: 'orbItem2', l: 'orbItem3', life: 'orbItem15' };
+const TEX: Record<OrbKind, string> = { s: 'orbItem1', m: 'orbItem2', l: 'orbItem3', life: 'orbItem15', c1: 'orbItem21', c2: 'orbItem22', c3: 'orbItem23' };
 /** Obj_Item localScale 0.8 (C_BattleField.unity), PPU 100: полный холст спрайта × 0.8 × ORIG_U/100 */
 const PXO = ORIG_U / 100 * 0.8;
-const CANVAS: Record<OrbKind, number> = { s: 48, m: 48, l: 128, life: 80 };
+const CANVAS: Record<OrbKind, number> = { s: 48, m: 48, l: 128, life: 80, c1: 80, c2: 80, c3: 80 };
 /** 1 ед. мира оригинала в наших единицах (камера оригинала — 6.69 ед. по ширине) */
 const U = VIEW_W / 6.69;
 /**
@@ -58,7 +61,7 @@ const START = { num: 50, rMin: 2.8 * U, rMax: 11 * U, smallPct: 80 };
  */
 const POOL = { mana: 300, life: 15, lifeTime: 90 };
 /** Половина размера на экране: полный холст × 0.8 × PX (коллайдер предмета BoxCollider 0.25 × 0.8 = 0.2 ед.) */
-const SIZE: Record<OrbKind, number> = { s: CANVAS.s * PXO / 2, m: CANVAS.m * PXO / 2, l: CANVAS.l * PXO / 2, life: CANVAS.life * PXO / 2 };
+const SIZE = Object.fromEntries(Object.entries(CANVAS).map(([k, v]) => [k, v * PXO / 2])) as Record<OrbKind, number>;
 
 /** Сферы эссенции (опыт) и сферы жизни */
 export class Orbs {
@@ -91,7 +94,7 @@ export class Orbs {
   }
 
   /** Притянуть все сферы (руна Жадности и т.п.) */
-  magnetAll() { for (const o of this.list) if (o.alive && o.kind !== 'life') o.magnet = true; }
+  magnetAll() { for (const o of this.list) if (o.alive && (o.kind === 's' || o.kind === 'm' || o.kind === 'l')) o.magnet = true; }
 
   /** Старт забега: кристаллы вокруг мага + заполнение плиток поля 3×3 (вызывать после создания мага) */
   startField() {
@@ -139,15 +142,15 @@ export class Orbs {
       const o = this.drop(cx * T + (Math.random() * 2 - 1) * FIELD.spread, cy * T + (Math.random() * 2 - 1) * FIELD.spread, kind, 1, true);
       if (o) { o.tx = cx; o.ty = cy; }
     }
-    // слот типа 3: Random(1, 3001) — клетки 21–23 (валюта вне забега, не переносим), руны 31–34, сердце 15
+    // слот типа 3: Random(1, 3001) — клетки 21–23 (золото, Meta.cellGold), руны 31–34, сердце 15
     const ch3 = FIELD.chance3 * (1 + W.stats.fieldItemRate);
     for (let i = 0; i < FIELD.slots3; i++) {
       if (Math.random() >= ch3) continue;
       const r = 1 + ((Math.random() * 3000) | 0);
       const x = cx * T + (Math.random() * 2 - 1) * FIELD.spread, y = cy * T + (Math.random() * 2 - 1) * FIELD.spread;
-      if (r < 751) continue;
-      // после 50:00 всё, кроме сердца, остаётся лишь в 3 случаях из 10
+      // после 50:00 всё, кроме сердца, остаётся лишь в 3 случаях из 10 (Random(1,11) ≥ 4 → убрать)
       if (r < 1101 && W.time > 3000 && Math.random() < 0.7) continue;
+      if (r < 751) { const o = this.drop(x, y, r === 1 ? 'c3' : r < 21 ? 'c2' : 'c1', 0, true); if (o) { o.tx = cx; o.ty = cy; } continue; }
       if (r < 1101) { W.pickups.rune(r < 851 ? 'fury' : r < 951 ? 'invuln' : r < 1001 ? 'greed' : 'cleanse', x, y, { x: cx, y: cy }); continue; }
       if (r < 2601) { const o = this.drop(x, y, 'life', 0, true); if (o) { o.tx = cx; o.ty = cy; } }
     }
@@ -185,7 +188,9 @@ export class Orbs {
     o.img.setVisible(false);
     this.free.push(o);
     const A = W.artifacts, s = W.stats;
-    if (o.kind === 'life') {
+    if (o.kind === 'c1' || o.kind === 'c2' || o.kind === 'c3') {
+      cellGold(o.kind === 'c3' ? 3 : o.kind === 'c2' ? 2 : 1); // Obtain_Item 21–23 → ItemCellObtain
+    } else if (o.kind === 'life') {
       // сердце (тип 15): HpMax × (100 + HpRecoveryU − D) × 15 × 0.0001 = 15 %
       const v = s.maxHp * 0.15 * (1 + s.lifeOrbHeal);
       if (A.orbFx) A.onLifeOrb(v); // Жизненный щит, Глаз смотрящего

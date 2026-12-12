@@ -6,6 +6,7 @@ import { Grid } from './Grid';
 import { RUNE_BY_ID, camViewNow } from './Pickups';
 import { ensureMobTextures, mobDeath, mobFrames, mobTex, mobTexScale, mobVisible, ucolor } from './mobLook';
 import { W } from './World';
+import { onKillGold } from './Meta';
 
 /** DetonateDead_Area по UnitID (Start_Unit, C_Battle_EnemyUnit.c:7337–8625): обычные 0.65, боссы 41–46 — свои */
 const DET_AREA: Record<number, number> = { 41: 1.05, 42: 1.1, 43: 1.15, 44: 1.0, 45: 1.0, 46: 0.95 };
@@ -742,6 +743,7 @@ export class Enemies {
     if (!simple) this.tryDetonate(e);
     this.release(e);
     W.kills++;
+    if (!destroyed) onKillGold(); // Play_Unit_Death: не IsDestroy → Kill_RewardGold
     W.waves.onKill();
     W.pickups.onKill();
     // мана = «마나량» моба (UNIT_STAT, у элиток и боссов тоже) × бонусы, потолок 0.0035 × ManaCost (Play_Unit_Death)

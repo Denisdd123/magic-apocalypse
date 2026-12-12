@@ -6,6 +6,7 @@ import { RARITY, SYNERGIES, artifactById } from '../game/Artifacts';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
 import { COMBOS } from '../data/spells_data';
 import { CLASS_EN, classIcon } from '../game/Classes';
+import { creditRun, runReward } from '../game/Meta';
 
 /** «Ваши артефакты»: сетка карточек 134×238 (рамка по редкости); пусто — бирюзовая подпись по центру панели */
 function artifactsHtml() {
@@ -190,6 +191,10 @@ export function showRevive(onRevive: () => void, onDie: () => void) {
 interface ResultOpts { title: string; win?: boolean; onOk: () => void; extra?: { text: string; fn: () => void } }
 function showResult(o: ResultOpts) {
   clearModals();
+  // End_Battle: награды забега — плашки Obj_ResultRewardSheet01 (золото) / 02 (алмазы), только если > 0; x по их числу N (шаг 145)
+  const rw = W.test ? null : runReward(W.waves.won);
+  const sheets = rw ? ([['gold', rw.gold], ['gem', rw.gems]] as [string, number][]).filter(([, v]) => v > 0) : [];
+  const sheetsHtml = sheets.map(([k, v], i) => `<div class="dsheet ${k}" style="--x:${(i - (sheets.length - 1) / 2) * 145}"><i></i><b>${v}</b></div>`).join('');
   const m = div(`modal dead dres${o.win ? ' win' : ''}`, `
     <div class="dcv">
       <button class="dstat" aria-label="О персонаже"></button>
@@ -199,13 +204,14 @@ function showResult(o: ResultOpts) {
       <div class="darea">Разлом · первая зона</div>
       <i class="dico dtime"></i><b class="dnum dtn">${fmtTime(W.time)}</b>
       <i class="dico dkill"></i><b class="dnum dkn">${W.kills}</b>
+      ${sheetsHtml}
       ${o.extra ? `<button class="dextra">${esc(o.extra.text)}</button>` : ''}
       <button class="dok">OK</button>
     </div>`);
   m.querySelector('.ddmg')!.addEventListener('click', showHistory);
   m.querySelector('.dstat')!.addEventListener('click', () => subPanel('О персонаже', `Уровень персонажа : ${W.player.level}`, statsHtml(), 'sp-stat'));
   m.querySelector('.dextra')?.addEventListener('click', () => { clearModals(); o.extra!.fn(); });
-  m.querySelector('.dok')!.addEventListener('click', () => { clearModals(); o.onOk(); });
+  m.querySelector('.dok')!.addEventListener('click', () => { if (rw) creditRun(rw); clearModals(); o.onOk(); });
   root().appendChild(m);
 }
 

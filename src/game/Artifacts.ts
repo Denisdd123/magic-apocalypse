@@ -117,6 +117,8 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 25: s.evasion += v / 100; break;
     case 26: s.merchantCostRatio += v; break;
     case 127: s.chestCostRatio += v; break;
+    case 132: s.startOrbs += v / 100; break;      // AllyUnitVar_StartManaBallCreateNumRatio: стартовых кристаллов ×(1 + v %) (исследование 278)
+    case 71: s.fieldItemRate += v / 100; break;   // AllyUnitVar_FieldItemCreateRatio: ApplyFieldItemCreateRan = 195·(1 + v %) (исследование 279)
     case 133: s.createDelayRatio += v; break;
     case 30: s.speed += v / 100; break;
     case 36: s.lifeOrbHeal += v / 100; break;
@@ -344,6 +346,8 @@ function makeArt(d: ArtData): ArtifactDef {
 export const ARTIFACTS: ArtifactDef[] = ART_DATA.map(makeArt);
 const BY_ID = new Map(ARTIFACTS.map((a) => [a.id, a]));
 const KEY_BY_NUM = new Map(ARTIFACTS.map((a) => [a.num, a.id]));
+/** ключ артефакта по номеру таблицы (41–222) */
+export const artifactIdByNum = (n: number) => KEY_BY_NUM.get(n);
 
 function makeSyn(d: SynData): SynergyDef {
   const def: SynergyDef = {

@@ -2,6 +2,7 @@ import {
   HP_BONUS_BY_GROUP, LATE_BLOCKS, PHASE_C, PHASE_LAST_WAVE, WAVE_BONUS, WAVE_HP, WAVE_SPAWN, WAVE_TIMES_25, WAVE_TIMES_30, ZONE,
 } from '../data/orig';
 import { W } from './World';
+import { onLevelNumGold } from './Meta';
 
 /**
  * Время забега и рост мобов — порт `C_Battle_Manager.EnemyLevelUp` (MoveNext @0x10d11b0) и волн-зачисток
@@ -83,6 +84,8 @@ export class Waves {
   /** OnlyBossON: полоска заполнена, но боссы живы — обычные мобы не идут */
   onlyBoss = false;
   private victory = false;
+  /** победа в забеге была (C_Battle_Manager +0x1d4 = 1) — для наград End_Battle (Meta.runReward) */
+  won = false;
   /** Game_ClearON на 12:00 (зоны 1–2) — окно победы после круга */
   onVictory: (() => void) | null = null;
   /** конец волны-зачистки (Create_UnitEnemy_StartLoop → Play_BossWaveEffect_End) — появляется обелиск */
@@ -144,6 +147,7 @@ export class Waves {
   /** Один проход корутины EnemyLevelUp: EnemyLevelNum += 1, блок волны, хвост */
   private tick() {
     const n = ++this.levelNum;
+    onLevelNumGold(n); // Kill_RewardGoldInc на отметках EnemyLevelNum
     const T = this.times;
     let changed = false;
     this.epicSet = null; this.bossSet = null;
@@ -286,7 +290,7 @@ export class Waves {
     // Game_ClearON: победа зоны 1–2 на 12:00, 3–6 на 15:00, 7+ на 18:00; в бесконечном режиме — дальше
     if (!this.loopOn) {
       const need = this.zone < 3 ? 720 : this.zone < 7 ? 900 : 1080;
-      if (W.time + 0.05 >= need) { this.victory = true; W.time = need + 1; }
+      if (W.time + 0.05 >= need) { this.victory = true; this.won = true; W.time = need + 1; }
     }
     this.spawnStopped = true;
     this.clearPhase = 'circle'; this.circleT = 0;
