@@ -335,7 +335,7 @@ export function showLevelUp(level: number | string, scr: LevelScreen, onPick: (c
   const big = scr.choices.length <= 3;
   const [ys, refundY] = (big ? BIG : LAYOUT)[Math.min(4, Math.max(1, scr.choices.length))] ?? LAYOUT[3];
   if (big) m.classList.add('big');
-  else m.appendChild(el('div', 'sub', 'Текущий уровень : ' + level));
+  m.appendChild(el('div', 'sub', 'Текущий уровень : ' + level)); // Денис 2026-12-12: уровень и при 1–3 карточках
   m.appendChild(el('h1', '', scr.random ? '<span style="color:#5EFFE4">Выбор заклинания</span>' : 'Choose One'));
   let locked = true;
   setTimeout(() => (locked = false), 250); // защита от случайного тапа

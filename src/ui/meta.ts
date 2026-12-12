@@ -59,7 +59,7 @@ export function showSubjects(onClose: () => void) {
   }).join('');
   m.innerHTML = `<div class="mt-cv"><i class="mt-subjbg"></i>${moneyHtml()}<h1 class="mt-stitle">Подопытные</h1><button class="mt-x" aria-label="Закрыть"></button>
     <div class="mt-sgrid">${items}</div>
-    <div class="mt-sinf"><i class="pbg"></i><b class="nm"></b><i class="ln"></i><div class="art"></div><div class="eff"></div><button class="act"></button></div></div>`;
+    <div class="mt-sinf"><i class="pbg"></i><b class="nm"></b><i class="ln"></i><div class="art"></div><div class="eff"></div><button class="act"></button><button class="mt-sback">Назад</button></div></div>`;
   const draw = () => {
     m.querySelectorAll<HTMLElement>('.mt-sb').forEach((b) => {
       const n = Number(b.dataset.n);
@@ -97,7 +97,9 @@ export function showSubjects(onClose: () => void) {
     fi = (fi + 1) % SUBJ_FRAMES.length;
     grid.dataset.f = String(SUBJ_FRAMES[fi]);
   }, SUBJ_STEP);
-  m.querySelector('.mt-x')!.addEventListener('click', () => { clearInterval(timer); m.remove(); onClose(); });
+  const close = () => { clearInterval(timer); m.remove(); onClose(); };
+  m.querySelector('.mt-x')!.addEventListener('click', close);
+  m.querySelector('.mt-sback')!.addEventListener('click', close);
   draw();
   root().appendChild(m);
 }
@@ -174,7 +176,7 @@ function showResearchPurchase(onClose: () => void) {
   m.innerHTML = `<div class="mt-cv">${moneyHtml(false)}<button class="mt-x w" aria-label="Закрыть"></button>
     <h1 class="mt-btitle">Очки исследований</h1><i class="mt-bline"></i>
     <div class="mt-ring"><b></b></div>
-    <button class="mt-bbuy">Покупка очков исследования</button><div class="mt-bcost"><i></i><b></b></div></div>`;
+    <button class="mt-bbuy">Покупка очков исследования</button><div class="mt-bcost"><i></i><b></b></div><button class="mt-bback">Назад</button></div>`;
   const draw = () => {
     m.querySelector('.mt-ring b')!.textContent = String(meta.bought);
     const c = nextPointCost();
@@ -183,7 +185,9 @@ function showResearchPurchase(onClose: () => void) {
     const mm = m.querySelector('.mt-money'); if (mm) mm.outerHTML = moneyHtml(false);
   };
   m.querySelector('.mt-bbuy')!.addEventListener('click', () => { buyPoint(); draw(); });
-  m.querySelector('.mt-x')!.addEventListener('click', () => { m.remove(); onClose(); });
+  const close = () => { m.remove(); onClose(); };
+  m.querySelector('.mt-x')!.addEventListener('click', close);
+  m.querySelector('.mt-bback')!.addEventListener('click', close);
   draw();
   root().appendChild(m);
 }

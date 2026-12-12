@@ -125,7 +125,17 @@
 .mt-sb img { visibility: hidden; }
 .mt-sgrid[data-f="1"] .mt-sb img.f1, .mt-sgrid[data-f="2"] .mt-sb img.f2, .mt-sgrid[data-f="3"] .mt-sb img.f3 { visibility: visible; }
 
-/* iPhone: верх экранов меты ниже выреза/часов (safe-area), иначе деньги размыты под статус-баром и крестик не нажать */
-.modal.mt-subj, .modal.mt-res { --k: calc(min(100vw / 1080, (var(--app-h, 100lvh) - var(--safe-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2340)); }
-.modal.mt-subj .mt-cv, .modal.mt-res .mt-cv { top: calc(50% + (var(--safe-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2); }
-.mt-menu .mt-money { top: calc(var(--safe-top, 0px) + var(--k) * 30); }
+
+/* iPhone (решение Дениса 2026-12-12): экраны меты НЕ сжимаем; крестики/деньги из-под часов и батареи переносим.
+   Подопытные: без крестика, «Назад» над кнопкой выбора. Исследование: крестик и очки — на строку заголовка.
+   Покупка очков: деньги под ценой, «Назад» внизу. */
+.mt-subj .mt-x { display: none; }
+.mt-sback { position: absolute; left: calc(var(--k) * 60); top: calc(var(--k) * 400); width: calc(var(--k) * 300); height: calc(var(--k) * 92); border-radius: calc(var(--k) * 12) !important; background: rgb(12, 11, 12) !important; border: calc(var(--k) * 3) solid rgb(70, 70, 70) !important; font: 500 calc(var(--k) * 44) var(--rus) !important; color: rgb(230, 230, 230) !important; }
+.mt-subj .mt-sinf .act { left: calc(var(--k) * 390) !important; width: calc(var(--k) * 630) !important; }
+.mt-sback:active { opacity: 0.6; }
+.mt-res:not(.mt-buy) .mt-x.w { top: calc(var(--k) * 210); }
+.mt-res:not(.mt-buy) .mt-pts { top: calc(var(--k) * 180); }
+.mt-buy .mt-x { display: none; }
+.mt-buy .mt-money { left: calc(var(--k) * 375) !important; top: calc(var(--k) * 1730) !important; }
+.mt-bback { position: absolute; left: calc(var(--k) * 60); width: calc(var(--k) * 960); top: calc(var(--k) * 2080); height: calc(var(--k) * 110); font: 500 calc(var(--k) * 62) var(--rus) !important; color: rgb(200, 200, 200) !important; }
+.mt-bback:active { opacity: 0.6; }

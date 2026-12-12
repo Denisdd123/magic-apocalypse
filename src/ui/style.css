@@ -340,7 +340,7 @@ button:disabled { opacity: 0.38; }
 .modal.subpanel { display: block; padding: 0; --k: calc(min(100vw / 1080, var(--app-h, 100lvh) / 2340)); }
 .modal.confirm { background: rgba(3, 3, 4, 0.97); }
 .subpanel .spc { position: absolute; left: 50%; top: 50%; width: calc(var(--k) * 1080); height: calc(var(--k) * 2340); transform: translate(-50%, -50%); }
-.subpanel .close { position: absolute; left: calc(var(--k) * 957); top: calc(var(--k) * 87); width: calc(var(--k) * 66); height: calc(var(--k) * 66); padding: 0; border: none; border-radius: 0; box-shadow: none; font-size: 0; background: url("/art/ui/exit_black.webp") center / 100% 100% no-repeat; } /* крестик (990,120) ≈ 62×62 */
+.subpanel .close { position: absolute; left: calc(var(--k) * 957); top: calc(var(--k) * 177); width: calc(var(--k) * 66); height: calc(var(--k) * 66); padding: 0; border: none; border-radius: 0; box-shadow: none; font-size: 0; background: url("/art/ui/exit_black.webp") center / 100% 100% no-repeat; } /* крестик (990,120) ≈ 62×62 */
 .subpanel h1 { position: absolute; left: 0; top: calc(var(--k) * 150); width: 100%; height: calc(var(--k) * 120); line-height: calc(var(--k) * 120); margin: 0; font-family: var(--font); font-weight: 500; font-size: calc(var(--k) * 66); letter-spacing: 0; color: #ffe17d; text-shadow: none; text-align: center; white-space: nowrap; } /* заголовок (540,210) жёлтый (255,225,125) */
 .subpanel .sppanel { position: absolute; left: calc(var(--k) * 107); top: calc(var(--k) * 358); width: calc(var(--k) * 866); height: calc(var(--k) * 1812); }
 .subpanel .spbg { position: absolute; inset: 0; background: #282323; -webkit-mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; } /* рваная серая панель (40,35,35) */
@@ -673,7 +673,7 @@ button:disabled { opacity: 0.38; }
 /* Е7 выбор класса — по оригиналу (orig_class_clean.png 1080×2340): чистый чёрный фон, всё по координатам кадра, 1 k = 1 px кадра */
 .modal.classsel { display: block; background: #000; padding: 0; color: #fff; --k: calc(min(100vw / 1080, var(--app-h, 100lvh) / 2340)); }
 .classsel .clcv { position: absolute; left: 50%; top: 50%; width: calc(var(--k) * 1080); height: calc(var(--k) * 2340); transform: translate(-50%, -50%); }
-.classsel .clx { position: absolute; left: calc(var(--k) * 957); top: calc(var(--k) * 79); width: calc(var(--k) * 66); height: calc(var(--k) * 66); padding: 0; border: none; border-radius: 0; box-shadow: none; font-size: 0; background: url("/art/ui/exit_black.webp") center / 100% 100% no-repeat; } /* (990,112) */
+.classsel .clx { position: absolute; left: calc(var(--k) * 957); top: calc(var(--k) * 207); width: calc(var(--k) * 66); height: calc(var(--k) * 66); padding: 0; border: none; border-radius: 0; box-shadow: none; font-size: 0; background: url("/art/ui/exit_black.webp") center / 100% 100% no-repeat; } /* (990,112) */
 .clinfo { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--k) * 840); text-align: center; font-size: calc(var(--k) * 30); line-height: 1.25; }
 .clinfo .cname { position: absolute; left: 0; top: calc(var(--k) * 200); width: 100%; height: calc(var(--k) * 90); line-height: calc(var(--k) * 90); font-size: calc(var(--k) * 66); font-weight: 500; color: #fff; } /* имя (540,245) */
 .clinfo .clvl { position: absolute; left: 0; top: calc(var(--k) * 316); width: 100%; font-size: calc(var(--k) * 40); color: #fff; line-height: calc(var(--k) * 60); } /* «0 / 3» (540,346) */
