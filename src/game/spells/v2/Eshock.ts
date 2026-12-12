@@ -66,6 +66,8 @@ interface Shock {
   hits: Set<number>; img: Phaser.GameObjects.Image; flip: boolean;
   /** текущий коллайдер в корне: от a до b ед. вдоль направления (до масштаба), полутолщина hw (наших ед.) */
   a: number; b: number; hw: number; on: boolean;
+  /** отступление (Денис 2026-12-12, 22/47): смещение от мага и сдвиг картинки — разряд едет за магом каждый кадр */
+  fol?: { ox: number; oy: number; dx: number; dy: number };
 }
 
 /**
@@ -139,7 +141,11 @@ class Eshock extends DataSpell {
       j.co.update(dt);
       if (j.done) { this.seq[i] = this.seq[this.seq.length - 1]; this.seq.pop(); }
     }
-    for (const s of this.shocks) this.collide(s);
+    const P = W.player;
+    for (const s of this.shocks) {
+      if (s.fol) { s.x = P.x + s.fol.ox; s.y = P.y + s.fol.oy; s.img.setPosition(s.x + s.fol.dx, s.y + s.fol.dy); }
+      this.collide(s);
+    }
   }
 
   // ———— Play_Electric ————
@@ -408,7 +414,9 @@ class Eshock extends DataSpell {
     if (tint !== undefined) sh.img.setTint(tint);
     sh.on = true;
     const d = 2.85 * sx * U;
+    sh.fol = { ox: sh.x - W.player.x, oy: sh.y - W.player.y, dx: c * d, dy: s * d };   // отступление: в оригинале стоит на земле
     for (const [f, cx, w0, w] of STEPS_E) {
+      sh.x = W.player.x + sh.fol.ox; sh.y = W.player.y + sh.fol.oy;
       if (f === 10) sh.on = false;
       else { sh.a = cx - w0 / 2 + 2.85; sh.b = cx + w0 / 2 + 2.85; }
       sh.img.setVisible(true).setTexture(I28[f]).setPosition(sh.x + c * d, sh.y + s * d).setScale(sx * PX, sy * PX);
@@ -429,8 +437,10 @@ class Eshock extends DataSpell {
     yield rnd(0.03, 0.15);
     sh.on = true;
     const d = 2.85 * sx * U;
+    sh.fol = { ox: c * 1.25 * U, oy: s * 1.25 * U, dx: c * d, dy: s * d };   // отступление: в оригинале стоит на земле
     for (const [f, cx, w0, w, mv] of STEPS_G) {
-      sh.x += c * mv * U; sh.y += s * mv * U;
+      sh.fol.ox += c * mv * U; sh.fol.oy += s * mv * U;
+      sh.x = W.player.x + sh.fol.ox; sh.y = W.player.y + sh.fol.oy;
       if (f >= 9) sh.on = false;
       else { sh.a = cx - w0 / 2 + 2.85; sh.b = cx + w0 / 2 + 2.85; }
       sh.img.setVisible(true).setTexture(I32[f]).setPosition(sh.x + c * d, sh.y + s * d).setScale(sx * PX, sy * PX);
