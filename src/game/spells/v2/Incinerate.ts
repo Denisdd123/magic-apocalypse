@@ -177,7 +177,8 @@ class Incinerate extends DataSpell {
     const dmg = this.dmg * pw;
     const pyro = this.hasProp(489) && !c11 && !c19 && !c55;
     const ob = this.clouds.fire({
-      x: P.x + c * fwd, y: P.y + s * fwd, ang, sp: 0, life,
+      // 55: Play_Incinerate_Com03 передаёт в Bullet_Create (маг + _moveVector) (C_Battle_AllyUnit.c:14120, как у Когтей 544): старт на единицу впереди мага по курсу (стоит — по последнему)
+      x: P.x + (c55 ? W.player.faceX * U : 0) + c * fwd, y: P.y + (c55 ? W.player.faceY * U : 0) + s * fwd, ang, sp: 0, life,
       tex: tex[0], scaleX: sx0, scaleY: sy0, tint: c55 ? rgb([1, 0.95, 0.5]) : rgb(k.c), normal: true,
       hl: 0.5 * cx * sx0 * U, hw: (k.cy / 2) * sy0 * U, pierce: 999, dmg, src: this.def.id,
       data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: 1.115, v: step, booms: 0 },
