@@ -120,3 +120,12 @@
 .mt-sb:active { transform: translate(-50%, -78%) scale(0.97); }
 .mt-rb:active { transform: translate(-50%, var(--ty)) scale(0.97); }
 .mt-sgrid .mt-sb, .mt-rgrid .mt-rb { transition: none; }
+
+/* кадры подопытных стопкой: видим только текущий (data-f у сетки) */
+.mt-sb img { visibility: hidden; }
+.mt-sgrid[data-f="1"] .mt-sb img.f1, .mt-sgrid[data-f="2"] .mt-sb img.f2, .mt-sgrid[data-f="3"] .mt-sb img.f3 { visibility: visible; }
+
+/* iPhone: верх экранов меты ниже выреза/часов (safe-area), иначе деньги размыты под статус-баром и крестик не нажать */
+.modal.mt-subj, .modal.mt-res { --k: calc(min(100vw / 1080, (var(--app-h, 100lvh) - var(--safe-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2340)); }
+.modal.mt-subj .mt-cv, .modal.mt-res .mt-cv { top: calc(50% + (var(--safe-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2); }
+.mt-menu .mt-money { top: calc(var(--safe-top, 0px) + var(--k) * 30); }

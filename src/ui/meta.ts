@@ -47,13 +47,6 @@ const artName = (num: number) => ART_DATA.find((a) => a.num === num)?.name ?? ''
  *  Кадры — sprite_unit AUnit{N}Motion1..3, гладкий ×4 (research/tools/smooth_subjects.py). */
 const SUBJ_FRAMES = [1, 2, 3], SUBJ_STEP = 125;
 const subjSrc = (n: number, f: number) => `art/meta/subj/AUnit${n}_${f}.webp`;
-let subjCache: HTMLImageElement[] | null = null;
-/** заранее загрузить и раскодировать все 75 кадров, чтобы смена кадра не мигала */
-function preloadSubjects(): Promise<unknown> {
-  if (!subjCache) subjCache = SUBJECTS.flatMap((s) => SUBJ_FRAMES.map((f) => { const im = new Image(); im.src = subjSrc(s.n, f); return im; }));
-  return Promise.all(subjCache.map((im) => im.decode().catch(() => undefined)));
-}
-
 export function showSubjects(onClose: () => void) {
   let view = meta.sel;
   const m = document.createElement('div');
@@ -62,7 +55,7 @@ export function showSubjects(onClose: () => void) {
     const [X, Y] = SUBJ_POS[i];
     // центр тени: Field_Img ×1.325 → кадр (замер emu_experiments_grid: ряды 467…1735)
     const x = 540 + X * 1.325 * 1.5, y = 467 + (300 - Y) * 1.325 * 1.83;
-    return `<button class="mt-sb" data-n="${s.n}" aria-label="${esc(s.name)}" style="left:calc(var(--k) * ${x.toFixed(1)});top:calc(var(--k) * ${y.toFixed(1)});--s:${SUBJ_SC[i]}"><i class="sh"></i><img src="${subjSrc(s.n, 1)}" alt=""></button>`;
+    return `<button class="mt-sb" data-n="${s.n}" aria-label="${esc(s.name)}" style="left:calc(var(--k) * ${x.toFixed(1)});top:calc(var(--k) * ${y.toFixed(1)});--s:${SUBJ_SC[i]}"><i class="sh"></i>${SUBJ_FRAMES.map((f) => `<img class="f${f}" src="${subjSrc(s.n, f)}" alt="" decoding="async">`).join('')}</button>`;
   }).join('');
   m.innerHTML = `<div class="mt-cv"><i class="mt-subjbg"></i>${moneyHtml()}<h1 class="mt-stitle">Подопытные</h1><button class="mt-x" aria-label="Закрыть"></button>
     <div class="mt-sgrid">${items}</div>
@@ -94,17 +87,16 @@ export function showSubjects(onClose: () => void) {
     else selectSubject(view);
     draw();
   });
-  // анимация: один таймер на все фигурки (как в оригинале — синхронно), шаг 0.125 с
-  const imgs = [...m.querySelectorAll<HTMLImageElement>('.mt-sb img')];
-  let fi = 0, timer = 0;
-  preloadSubjects().then(() => {
-    if (!m.isConnected) return;
-    timer = window.setInterval(() => {
-      if (!m.isConnected) { clearInterval(timer); return; }
-      fi = (fi + 1) % SUBJ_FRAMES.length;
-      imgs.forEach((im, i) => { im.src = subjSrc(SUBJECTS[i].n, SUBJ_FRAMES[fi]); });
-    }, SUBJ_STEP);
-  });
+  // анимация: один таймер на все фигурки (как в оригинале — синхронно), шаг 0.125 с.
+  // Три кадра лежат стопкой, меняется только класс сетки — без смены src (раньше 200 запросов/с на iPhone).
+  const grid = m.querySelector<HTMLElement>('.mt-sgrid')!;
+  let fi = 0;
+  grid.dataset.f = '1';
+  const timer = window.setInterval(() => {
+    if (!m.isConnected) { clearInterval(timer); return; }
+    fi = (fi + 1) % SUBJ_FRAMES.length;
+    grid.dataset.f = String(SUBJ_FRAMES[fi]);
+  }, SUBJ_STEP);
   m.querySelector('.mt-x')!.addEventListener('click', () => { clearInterval(timer); m.remove(); onClose(); });
   draw();
   root().appendChild(m);
