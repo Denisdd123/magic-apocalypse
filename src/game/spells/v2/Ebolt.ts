@@ -177,7 +177,7 @@ class Ebolt extends DataSpell {
     const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'c29' ? (size * 0.3 + 0.3) * CHILD : sc;
     const dmg = this.dmg;
     const fadeN = mode === 'spark' ? 3 : 4, fadeA = mode === 'spark' ? 0.25 : 0.2;
-    this.bullets.fire({
+    const nb = this.bullets.fire({
       // c29: DurationD идёт с рождения параллельно MovingD → взрыв на max(wait, time), затухания нет (MovingD @0127c4b8)
       x, y, ang, sp: 0, life: mode === 'c29' ? Math.max(wait, time) + TK : 99, // остальные гаснут сами (фаза 2)
       // Sprite_Bullet03 стоит до начала цикла кадров; холст в px оригинала → масштаб = мировой scale
@@ -190,11 +190,15 @@ class Ebolt extends DataSpell {
         if (split) for (const s of [40, -40]) this.fire(mode, b.ang + s * DEG, { x: b.x, y: b.y, size: size * 0.8, speed: speed * 0.8 });
       },
     });
+    if (mode === 'c29') nb.img.setAlpha(0);   // до конца ожидания MovingD спрайт пустой
   }
 
   /** MovingA / MovingB / MovingC / MovingD / MovingE — тик 0.03 */
   private move(b: OBullet, mode: Mode, fadeN: number, fadeA: number) {
     const d = b.data;
+    // c29: BulletAttack 89 ставит пустой спрайт (Database+0x18), Sprite_Bullet01 и белый цвет — только после WaitForSeconds(0.03–0.4) в MovingD.
+    // Раньше до первого тика (≈0.03 с) все пули залпа были видны сразу белыми кадрами 01 — «как будто уже взорвались».
+    if (mode === 'c29' && d.acc < d.wait) b.img.setAlpha(0);
     while (d.acc + TK <= b.t) {
       d.acc += TK; d.n++;
       const t = d.acc;

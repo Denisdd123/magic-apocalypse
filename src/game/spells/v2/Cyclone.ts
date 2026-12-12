@@ -280,7 +280,8 @@ class Cyclone extends DataSpell {
       case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC; break;
       // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
       // 14: StartInformation_B @0x11dabe4 — TornadoSize = база·(100 + бонусы + 25·(Num − 1))% → S + 0.25·(Num − 1), затем масштаб S·0.12 + 0.3
-      case 'neutron': { const Sn = S + 0.25 * (this.num - 1) * ps; sc = Sn * 0.12 + 0.3; coll = 5; v = 2.5; grow = 0; expand = Sn * 0.05625; } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
+      // шаг за тик = TornadoSpeed(3.0)·0.025 ед. (AnimationE @012beb98); v — ед/с при нашем тике TA (0.0333), а не 2.5 (то было при 0.03)
+      case 'neutron': { const Sn = S + 0.25 * (this.num - 1) * ps; sc = Sn * 0.12 + 0.3; coll = 5; v = 3.0 * 0.025 / TA; grow = 0; expand = Sn * 0.05625; } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
       // 25 (ID 88): Expand 0.01 (×0.998), скорость Speed·CulVar·0.06 за тик, CulVar ×0.99 (AnimationF); угасание 4 тика
       case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0; expand = 0.01; v = 3.0 * 0.06 / TC; fade = 4; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
       // 39 (ID 95): Expand 0.008; DurationG стартует на 13-м тике появления (AnimationG)
@@ -348,7 +349,7 @@ class Cyclone extends DataSpell {
           // Tornado_AnimationE: раз в 7 тиков scale += Expand, Expand ×0.705 (на угасании прибавка ×0.7); скорость 0.025 → 0.02
           const on = w.acc <= w.life;
           if (w.n % 7 === 0) { w.sc += w.expand * (on ? 1 : 0.7); w.expand *= 0.705; }
-          w.v = on ? 2.5 : 2.0;
+          w.v = 3.0 * (on ? 0.025 : 0.02) / TA;
           break;
         }
         case 'super': {
@@ -415,7 +416,14 @@ class Cyclone extends DataSpell {
       f = w.kind === 'neutron' ? FE[[0, 0, 1, 1, 2, 2, 3][w.n % 7]] : FF[w.n % 4];
       if (over >= 0) a = 0.85 - 0.2125 * (Math.floor(over / TC) + 1);
     }
-    w.img.setTexture(f).setPosition(w.x, w.y).setScale(PX * w.sc).setRotation(rot).setAlpha(Math.max(0, a));
+    // 14: оригинал шагает раз в 0.03 с вместе со всей игрой (Unity на Android без targetFrameRate = 30 кадр/с — маг и камера тоже по 30);
+    // у нас маг/камера 60+ кадр/с, а вихрь шагом 30 Гц → дёргается при беге рядом. Картинку ведём между шагами каждый кадр (урон — по шагам).
+    let px = w.x, py = w.y;
+    if (w.kind === 'neutron' && w.v) {
+      const d = Math.min(Math.max(0, w.t - w.acc), TA) * w.v * U;
+      px += Math.cos(w.h) * d; py += Math.sin(w.h) * d;
+    }
+    w.img.setTexture(f).setPosition(px, py).setScale(PX * w.sc).setRotation(rot).setAlpha(Math.max(0, a));
   }
 
   private draw(w: Wind, a: number) {
