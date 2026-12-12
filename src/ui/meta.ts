@@ -43,6 +43,16 @@ const SUBJ_POS: [number, number][] = [
 /** localScale Img_ExplerimentNN (сцена) */
 const SUBJ_SC = [1, 1, 1.05, 1.05, 1, 1.08, 1.05, 1.08, 1.1, 1.1, 1.08, 1, 1.08, 1.128, 1.05, 1.1, 1.15, 1.05, 1.08, 1.05, 1.08, 1.1, 1.135, 1.09, 1.05];
 const artName = (num: number) => ART_DATA.find((a) => a.num === num)?.name ?? '';
+/** Корутина Play_Experiment (@0x11e2854): всем 25 Img_ExplerimentNN разом ставит кадр Motion1 → 2 → 3 → 1…, WaitForSeconds(0.125).
+ *  Кадры — sprite_unit AUnit{N}Motion1..3, гладкий ×4 (research/tools/smooth_subjects.py). */
+const SUBJ_FRAMES = [1, 2, 3], SUBJ_STEP = 125;
+const subjSrc = (n: number, f: number) => `art/meta/subj/AUnit${n}_${f}.webp`;
+let subjCache: HTMLImageElement[] | null = null;
+/** заранее загрузить и раскодировать все 75 кадров, чтобы смена кадра не мигала */
+function preloadSubjects(): Promise<unknown> {
+  if (!subjCache) subjCache = SUBJECTS.flatMap((s) => SUBJ_FRAMES.map((f) => { const im = new Image(); im.src = subjSrc(s.n, f); return im; }));
+  return Promise.all(subjCache.map((im) => im.decode().catch(() => undefined)));
+}
 
 export function showSubjects(onClose: () => void) {
   let view = meta.sel;
@@ -52,7 +62,7 @@ export function showSubjects(onClose: () => void) {
     const [X, Y] = SUBJ_POS[i];
     // центр тени: Field_Img ×1.325 → кадр (замер emu_experiments_grid: ряды 467…1735)
     const x = 540 + X * 1.325 * 1.5, y = 467 + (300 - Y) * 1.325 * 1.83;
-    return `<button class="mt-sb" data-n="${s.n}" aria-label="${esc(s.name)}" style="left:calc(var(--k) * ${x.toFixed(1)});top:calc(var(--k) * ${y.toFixed(1)});--s:${SUBJ_SC[i]}"><i class="sh"></i><img src="art/meta/subj/AUnit${s.n}.webp" alt=""></button>`;
+    return `<button class="mt-sb" data-n="${s.n}" aria-label="${esc(s.name)}" style="left:calc(var(--k) * ${x.toFixed(1)});top:calc(var(--k) * ${y.toFixed(1)});--s:${SUBJ_SC[i]}"><i class="sh"></i><img src="${subjSrc(s.n, 1)}" alt=""></button>`;
   }).join('');
   m.innerHTML = `<div class="mt-cv"><i class="mt-subjbg"></i>${moneyHtml()}<h1 class="mt-stitle">Подопытные</h1><button class="mt-x" aria-label="Закрыть"></button>
     <div class="mt-sgrid">${items}</div>
@@ -84,20 +94,37 @@ export function showSubjects(onClose: () => void) {
     else selectSubject(view);
     draw();
   });
-  m.querySelector('.mt-x')!.addEventListener('click', () => { m.remove(); onClose(); });
+  // анимация: один таймер на все фигурки (как в оригинале — синхронно), шаг 0.125 с
+  const imgs = [...m.querySelectorAll<HTMLImageElement>('.mt-sb img')];
+  let fi = 0, timer = 0;
+  preloadSubjects().then(() => {
+    if (!m.isConnected) return;
+    timer = window.setInterval(() => {
+      if (!m.isConnected) { clearInterval(timer); return; }
+      fi = (fi + 1) % SUBJ_FRAMES.length;
+      imgs.forEach((im, i) => { im.src = subjSrc(SUBJECTS[i].n, SUBJ_FRAMES[fi]); });
+    }, SUBJ_STEP);
+  });
+  m.querySelector('.mt-x')!.addEventListener('click', () => { clearInterval(timer); m.remove(); onClose(); });
   draw();
   root().appendChild(m);
 }
 
 // ---------------- Исследование (Field_Research) ----------------
-/** Button_Research01..22: ряды 5-5-4-4-4 (замер кадров 01…06, пересчёт в кадр 1080×2340) */
+/** Button_Research01..22: ряды 5-5-4-4-4, X сцены ±245/±122.5/0 и ±201/±67 → x = 540 + 1.5·X (симметрично; замер кадра
+ * эмулятора emu2_research_grid.png: центры 171/354/538/721/906 и 237/438/639/840). Кадры 01…06 Дениса обрезаны слева — по ним не мерить. */
+const RES_X5 = [-245, -122.5, 0, 122.5, 245].map((X) => 540 + 1.5 * X), RES_X4 = [-201, -67, 67, 201].map((X) => 540 + 1.5 * X);
 const RES_POS: [number, number][] = [
-  ...[97, 296, 495, 697, 896].map((x): [number, number] => [x, 647]),
-  ...[97, 296, 495, 697, 896].map((x): [number, number] => [x, 939]),
-  ...[168, 387, 606, 826].map((x): [number, number] => [x, 1232]),
-  ...[168, 387, 606, 826].map((x): [number, number] => [x, 1525]),
-  ...[168, 387, 606, 826].map((x): [number, number] => [x, 1818]),
+  ...RES_X5.map((x): [number, number] => [x, 647]),
+  ...RES_X5.map((x): [number, number] => [x, 939]),
+  ...RES_X4.map((x): [number, number] => [x, 1232]),
+  ...RES_X4.map((x): [number, number] => [x, 1525]),
+  ...RES_X4.map((x): [number, number] => [x, 1818]),
 ];
+/** Размер текстур значков res261…282 (px): в кадре эмулятора рисунок = текстура × 0.475 по ширине и × 0.57 по высоте
+ * (замер emu2_research_grid: дерево 228×217 → 109×125, сердце 210×209 → 99×118) — не растягивать все до одного размера */
+const RES_TEX: Record<number, [number, number]> = { 261: [228, 217], 262: [210, 209], 263: [178, 189], 264: [211, 220], 265: [247, 274], 266: [185, 219], 267: [201, 212], 268: [193, 231], 269: [202, 212], 270: [186, 229], 271: [210, 217], 272: [212, 216], 273: [209, 207], 274: [191, 227], 275: [152, 202], 276: [240, 254], 277: [199, 245], 278: [198, 199], 279: [197, 197], 280: [175, 190], 281: [230, 214], 282: [201, 211] };
+const resMask = (id: number) => { const [w, h] = RES_TEX[id] ?? [210, 210]; return `-webkit-mask-image:url(art/meta/res${id}.webp);mask-image:url(art/meta/res${id}.webp);--mw:${(w * 0.475).toFixed(1)};--mh:${(h * 0.57).toFixed(1)}`; };
 const dotsTxt = (lvl: number, max: number) => Array.from({ length: max }, (_, i) => (i < lvl ? '●' : '○')).join('');
 
 export function showResearch(onClose: () => void) {
@@ -106,7 +133,7 @@ export function showResearch(onClose: () => void) {
   m.className = 'modal mt-res';
   m.innerHTML = `<div class="mt-cv"><button class="mt-pts" aria-label="Очки исследований"></button><button class="mt-x w" aria-label="Закрыть"></button>
     <h1 class="mt-rtitle"></h1><div class="mt-rdots"></div><div class="mt-reff"></div>
-    <div class="mt-rgrid">${RESEARCH.map((r, i) => `<button class="mt-rb" data-n="${r.n}" aria-label="${esc(r.name)}" style="left:calc(var(--k) * ${RES_POS[i][0]});top:calc(var(--k) * ${RES_POS[i][1]})"><i style="-webkit-mask-image:url(art/meta/res${r.id}.webp);mask-image:url(art/meta/res${r.id}.webp)"></i><span></span></button>`).join('')}</div>
+    <div class="mt-rgrid">${RESEARCH.map((r, i) => `<button class="mt-rb" data-n="${r.n}" aria-label="${esc(r.name)}" style="left:calc(var(--k) * ${RES_POS[i][0]});top:calc(var(--k) * ${RES_POS[i][1]})"><i style="${resMask(r.id)}"></i><span></span></button>`).join('')}</div>
     <button class="mt-rbtn buy">Купить очки исследования</button>
     <button class="mt-rbtn inv">Исследование</button><button class="mt-rbtn ret">Возврат</button></div>`;
   const draw = () => {

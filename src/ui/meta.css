@@ -38,8 +38,8 @@
 .mt-sb .sh { position: absolute; left: 50%; top: 78%; width: calc(var(--k) * 77); height: calc(var(--k) * 94); transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.196); -webkit-mask: url("/art/meta/shadow.webp") center / 100% 100% no-repeat; mask: url("/art/meta/shadow.webp") center / 100% 100% no-repeat; }
 .mt-sb.view .sh { background: rgb(247, 248, 248); }
 .mt-sb.appl .sh { background: rgb(224, 74, 76); }
-/* Img_ExplerimentNN 128×128 ×1.325 × свой масштаб; не купленный — бледный (кадр: тело (142,149,153) на фоне (184,193,199)) */
-.mt-sb img { position: absolute; left: 50%; top: calc(78% - var(--k) * 107); width: calc(var(--k) * 254 * var(--s)); height: calc(var(--k) * 310 * var(--s)); transform: translate(-50%, -50%); image-rendering: pixelated; opacity: 0.62; pointer-events: none; }
+/* Img_ExplerimentNN 128×128 (кадр ×4 гладкий, 512) ×1.325 × свой масштаб; не купленный — бледный (кадр: тело (142,149,153) на фоне (184,193,199)) */
+.mt-sb img { position: absolute; left: 50%; top: calc(78% - var(--k) * 107); width: calc(var(--k) * 254 * var(--s)); height: calc(var(--k) * 310 * var(--s)); transform: translate(-50%, -50%); opacity: 0.62; pointer-events: none; }
 .mt-sb.own img { opacity: 1; }
 /* Img_ExperimentInf (0, −489) 727×312 Shop_IAP_01 чёрный */
 .mt-sinf { position: absolute; left: 0; top: calc(var(--k) * 1782); width: 100%; height: calc(var(--k) * 558); text-align: center; }
@@ -58,40 +58,50 @@
 .mt-sinf .act:active { transform: scale(0.97); }
 
 /* ---- Исследование: чёрный фон; кадры 01…06 (558×1079) → ×1.935, по высоте ×1.12 ---- */
-.mt-pts { position: absolute; left: calc(var(--k) * 30); top: calc(var(--k) * 90); min-width: calc(var(--k) * 90); height: calc(var(--k) * 100); font: 400 calc(var(--k) * 80) var(--num) !important; color: #fff !important; text-align: left; } /* Text_ResearchPoint size 70 */
-.modal .mt-rtitle { position: absolute; left: 0; top: calc(var(--k) * 205); width: 100%; height: calc(var(--k) * 90); line-height: calc(var(--k) * 90); margin: 0; text-align: center; font: 500 calc(var(--k) * 66) var(--font); color: #fff; text-shadow: none; }
+.mt-pts { position: absolute; left: calc(var(--k) * 61); top: calc(var(--k) * 60); width: calc(var(--k) * 180); height: calc(var(--k) * 130); line-height: calc(var(--k) * 130); font: 400 calc(var(--k) * 110) var(--num) !important; color: #fff !important; text-align: center; } /* Text_ResearchPoint size 70; кадр emu2_research_grid: «0» x 120…182, y 77…174 */
+/* русские надписи экрана в оригинале — Noto Sans (кадры 01…06, 03); Kurale здесь не используем */
+.mt-res { --rus: "Noto Sans Display", system-ui, sans-serif; }
+.modal .mt-rtitle { position: absolute; left: 0; top: calc(var(--k) * 198); width: 100%; height: calc(var(--k) * 90); line-height: calc(var(--k) * 90); margin: 0; text-align: center; font: 500 calc(var(--k) * 68) var(--rus); color: #fff; text-shadow: none; }
 .mt-rdots { position: absolute; left: 0; top: calc(var(--k) * 320); width: 100%; text-align: center; font-size: calc(var(--k) * 22); letter-spacing: calc(var(--k) * 4); color: #8a8a8a; }
-.mt-reff { position: absolute; left: calc(var(--k) * 60); top: calc(var(--k) * 395); width: calc(var(--k) * 960); text-align: center; font-size: calc(var(--k) * 38); line-height: 1.3; }
+.mt-reff { position: absolute; left: calc(var(--k) * 60); top: calc(var(--k) * 385); width: calc(var(--k) * 960); text-align: center; font: 500 calc(var(--k) * 36) / 1.45 var(--rus); }
 .mt-reff .hint { color: #fff; }
 .mt-reff .mn { color: #a6ff1a; font-weight: 400; } .mt-reff .mk { color: #ffd75a; }
 .mt-rgrid { position: absolute; inset: 0; pointer-events: none; }
-.mt-rb { position: absolute; width: calc(var(--k) * 180); height: calc(var(--k) * 230); transform: translate(-50%, -42%); pointer-events: auto; }
-.mt-rb i { position: absolute; left: 50%; top: 0; width: calc(var(--k) * 122); height: calc(var(--k) * 130); transform: translateX(-50%); background: rgb(180, 180, 180); -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; } /* Button_ResearchNN col (.706) */
-.mt-rb span { position: absolute; left: 0; right: 0; top: calc(var(--k) * 150); text-align: center; font-size: calc(var(--k) * 20); letter-spacing: calc(var(--k) * 3); color: rgb(150, 150, 150); white-space: nowrap; }
+.mt-rb { --ty: calc(var(--k) * -85.5); position: absolute; width: calc(var(--k) * 180); height: calc(var(--k) * 215); transform: translate(-50%, var(--ty)); pointer-events: auto; }
+/* Button_ResearchNN 250×288 ×0.325 → 122×171 в кадре (по высоте ×1.83, как весь кадр эмулятора); центр значка = точка ряда */
+.mt-rb i { position: absolute; left: 50%; top: 0; width: calc(var(--k) * 122); height: calc(var(--k) * 171); transform: translateX(-50%); background: rgb(120, 120, 120); -webkit-mask: center / calc(var(--k) * var(--mw)) calc(var(--k) * var(--mh)) no-repeat; mask: center / calc(var(--k) * var(--mw)) calc(var(--k) * var(--mh)) no-repeat; } /* Button_ResearchNN col (.706); размер рисунка — RES_TEX в meta.ts */
+/* Text_Level (0, −180)×0.325 → на 107 ниже центра значка (кадр: точки y 750…761 при центре 648), шаг точек 15.5 */
+.mt-rb span { position: absolute; left: 0; right: 0; top: calc(var(--k) * 177.5); height: calc(var(--k) * 30); line-height: calc(var(--k) * 30); text-align: center; font: 400 calc(var(--k) * 17) "Noto Sans Display", system-ui, sans-serif; letter-spacing: calc(var(--k) * 3); color: rgb(97, 97, 97); white-space: nowrap; } /* кадр emu2: значок 120, точки 97; выбранный — 235 / 143 */
 .mt-rb.on i { background: rgb(245, 228, 140); } .mt-rb.on span { color: rgb(245, 228, 140); } /* изученные — жёлтые (yt_research_grid) */
-.mt-rb.sel i { background: #fff; } .mt-rb.sel span { color: #fff; }
-.mt-rbtn { position: absolute; top: calc(var(--k) * 2100); height: calc(var(--k) * 110); font: 400 calc(var(--k) * 64) var(--font) !important; color: rgb(140, 140, 140) !important; }
+.mt-rb.sel i { background: rgb(235, 235, 235); } .mt-rb.sel span { color: rgb(143, 143, 143); }
+.mt-rbtn { position: absolute; top: calc(var(--k) * 2080); height: calc(var(--k) * 110); font: 500 calc(var(--k) * 62) var(--rus) !important; color: rgb(140, 140, 140) !important; } /* Button_ResearchPurchaseIN (0,−587) size 36; кадр: текст y 2111…2158 */
 .mt-rbtn[hidden] { display: none; }
-.mt-rbtn.buy { left: calc(var(--k) * 90); width: calc(var(--k) * 900); color: rgb(50, 255, 50) !important; font-size: calc(var(--k) * 58) !important; } /* Button_ResearchPurchaseIN (.196, 1, .196) */
+.mt-rbtn.buy { left: calc(var(--k) * 60); width: calc(var(--k) * 960); color: rgb(50, 255, 50) !important; font-size: calc(var(--k) * 56) !important; } /* Button_ResearchPurchaseIN (.196, 1, .196) */
 .mt-rbtn.inv { left: calc(var(--k) * 40); width: calc(var(--k) * 500); color: rgb(200, 200, 200) !important; }
 .mt-rbtn.ret { left: calc(var(--k) * 560); width: calc(var(--k) * 400); color: rgb(200, 200, 200) !important; }
 .mt-rbtn.dim { color: rgb(110, 110, 110) !important; }
 .mt-rbtn:active { opacity: 0.6; }
 
 /* ---- Покупка очков (Field_ResearchPurchase), кадр 03_ochki_issledovaniy ---- */
-.mt-buy { background: rgba(0, 0, 0, 0.98); }
+/* Img_BackGroundA белый α.255 поверх затемнения → серый край (65) по кадру emu2_research_purchase; Img_BackGround001/002/003:
+ * чёрный 720×1302, серая рамка 712×1292 (.137), чёрный 710×1290 → тонкая серая обводка внутри */
+.modal.mt-buy { background: rgb(65, 65, 65); }
+.mt-buy .mt-cv::before { content: ""; position: absolute; inset: calc(var(--k) * 8); background: #000; border-radius: calc(var(--k) * 12); }
+.mt-buy .mt-cv::after { content: ""; position: absolute; inset: calc(var(--k) * 13); border: calc(var(--k) * 3) solid rgb(35, 35, 35); border-radius: calc(var(--k) * 10); pointer-events: none; }
 .mt-money:not(.boxed) { left: calc(var(--k) * 30); top: calc(var(--k) * 30); width: calc(var(--k) * 330); }
 .mt-money:not(.boxed) .mt-m b { right: auto; left: calc(var(--k) * 150); }
-.modal .mt-btitle { position: absolute; left: 0; top: calc(var(--k) * 350); width: 100%; margin: 0; text-align: center; font: 400 calc(var(--k) * 56) var(--font); color: #fff; text-shadow: none; } /* Text_ResearchPurchaseTitle size 36 */
-.mt-bline { position: absolute; left: calc(var(--k) * 252); top: calc(var(--k) * 470); width: calc(var(--k) * 576); height: calc(var(--k) * 30); background: rgb(25, 25, 25); -webkit-mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; }
-.mt-ring { position: absolute; left: calc(var(--k) * 230); top: calc(var(--k) * 680); width: calc(var(--k) * 630); height: calc(var(--k) * 630); background: url("/art/meta/ring.webp") center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; } /* Img_ResearchPurchaseLevel 500×500 */
-.mt-ring b { font: 400 calc(var(--k) * 150) var(--num); color: #fff; }
-.mt-bbuy { position: absolute; left: calc(var(--k) * 117); top: calc(var(--k) * 1450); width: calc(var(--k) * 846); height: calc(var(--k) * 118); background: rgb(8, 8, 8) !important; font: 400 calc(var(--k) * 44) var(--font) !important; color: rgb(50, 255, 50) !important; } /* Button_ResearchPurchaseSelect 600×85 (.031) */
-.mt-bbuy.dim { color: rgb(40, 120, 40) !important; }
+.modal .mt-btitle { position: absolute; left: 0; top: calc(var(--k) * 362); width: 100%; height: calc(var(--k) * 90); line-height: calc(var(--k) * 90); margin: 0; text-align: center; font: 500 calc(var(--k) * 56) var(--rus); color: #fff; text-shadow: none; } /* Text_ResearchPurchaseTitle size 36, RU — Noto Sans (кадр 03) */
+.mt-bline { position: absolute; left: calc(var(--k) * 252); top: calc(var(--k) * 505); width: calc(var(--k) * 576); height: calc(var(--k) * 30); background: rgb(25, 25, 25); -webkit-mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; mask: url("/art/meta/line.webp") center / 100% 100% no-repeat; }
+.mt-ring { position: absolute; left: calc(var(--k) * 172.5); top: calc(var(--k) * 532); width: calc(var(--k) * 750); height: calc(var(--k) * 915); background: url("/art/meta/ring.webp") center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; } /* Img_ResearchPurchaseLevel 500×500 */
+.mt-ring b { font: 400 calc(var(--k) * 185) var(--num); color: #fff; } /* Text_ResearchPurchaseLevel size 128; кадр: «0» ≈ 105×125 */
+.mt-bbuy { position: absolute; left: calc(var(--k) * 108); top: calc(var(--k) * 1448); width: calc(var(--k) * 867); height: calc(var(--k) * 150); background: rgb(8, 8, 8) !important; font: 500 calc(var(--k) * 46) var(--rus) !important; color: rgb(50, 255, 50) !important; } /* Button_ResearchPurchaseSelect 600×85, текст size 26 (.196, 1, .196) — Noto Sans, как кадр 03 */
+/* нет золота: в оригинале надпись серая (128 на (8,8,8), кадр emu2_research_purchase) — у нас светлее (185), чтобы читалась;
+ * хватает золота — ярко-зелёная (кадр 03) */
+.mt-bbuy.dim { color: rgb(185, 185, 185) !important; }
 .mt-bbuy:active { transform: scale(0.98); }
-.mt-bcost { position: absolute; left: calc(var(--k) * 117); top: calc(var(--k) * 1578); width: calc(var(--k) * 846); height: calc(var(--k) * 80); background: rgb(6, 5, 5); display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 30); } /* Field_ResearchPurchaseCost (.024, .02, .02) */
-.mt-bcost i { width: calc(var(--k) * 40); height: calc(var(--k) * 40); background: url("/art/meta/gold.webp") center / contain no-repeat; }
-.mt-bcost b { font: 400 calc(var(--k) * 46) var(--num); color: #ffdc55; }
+.mt-bcost { position: absolute; left: calc(var(--k) * 108); top: calc(var(--k) * 1605); width: calc(var(--k) * 867); height: calc(var(--k) * 95); background: rgb(6, 5, 5); display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 30); } /* Field_ResearchPurchaseCost (.024, .02, .02) */
+.mt-bcost i { width: calc(var(--k) * 42); height: calc(var(--k) * 50); background: url("/art/meta/gold.webp") center / contain no-repeat; }
+.mt-bcost b { font: 500 calc(var(--k) * 46) var(--rus); color: #ffdc55; } /* Text_ResearchPurchaseCost size 29 (1, .863, .333) */
 
 /* ---- Результат: плашки наград (Obj_ResultRewardSheet01/02) 135×195, y −170, x = (i − (N−1)/2)·145 ---- */
 .dres .dsheet { position: absolute; left: calc(var(--u) * (360 + var(--x) - 67.5)); top: calc(var(--u) * 712); width: calc(var(--u) * 135); height: calc(var(--u) * 195); }
@@ -108,5 +118,5 @@
 .mainmenu .hint { display: none; }
 /* общее button:active { scale } стирало translate — кнопка уезжала из-под пальца и click не срабатывал */
 .mt-sb:active { transform: translate(-50%, -78%) scale(0.97); }
-.mt-rb:active { transform: translate(-50%, -42%) scale(0.97); }
+.mt-rb:active { transform: translate(-50%, var(--ty)) scale(0.97); }
 .mt-sgrid .mt-sb, .mt-rgrid .mt-rb { transition: none; }
