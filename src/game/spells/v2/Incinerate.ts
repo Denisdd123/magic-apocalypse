@@ -1,4 +1,5 @@
 import { SPELL_BY_ID } from '../../../data/spells_data';
+import { DEPTH } from '../../../config';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
 import { boxDamage, Co, OrigBullets, PX, U, type OBullet, TICK } from './_orig';
@@ -65,6 +66,8 @@ const rgb = (c: number[]) => {
  */
 class Incinerate extends DataSpell {
   private co: Co | null = null;
+  /** 55: ApplyFireNum корутины Com03 (0..5) */
+  private fireNum = 0;
   private clouds = new OrigBullets();
   private booms: { x: number; y: number; t: number; at: number; until: number; half: number; hy: number; dmg: number; hits: Set<number> }[] = [];
 
@@ -103,8 +106,14 @@ class Incinerate extends DataSpell {
         continue;
       }
       if (this.hasCombo(55)) {
-        const cyc: [number, number][] = [[0, 1.2], [14, 1], [-14, 1], [28, 0.8], [-28, 0.8]];
-        for (let i = 0; i < n; i++) { const [a, p] = cyc[i % 5]; this.cloud(this.moveAng() + a * DEG, i, p); if (i < n - 1) yield ASPEED; }
+        // Play_Incinerate_Com03 (C_Battle_AllyUnit.c:14018; asm 0x107521c..0x10753b4: w28 — цикл из ДВУХ Bullet_Create за шаг):
+        // ApplyFireNum 0..5 → (AimPlus, SV01) из пар 0x736ed0…0x737068; на 5 — сброс без записи (повтор −28/0.8). Счётчик живёт всю игру.
+        // Apply_IncinerateNum = номер шага (z = 9.9 + num·0.0001 → новые облачка ПОД старыми)
+        const cyc: [number, number][] = [[0, 1.2], [14, 1], [-14, 1], [28, 0.8], [-28, 0.8], [-28, 0.8]];
+        for (let i = 0; i < n; i++) {
+          for (let k = 0; k < 2; k++) { const [a, p] = cyc[this.fireNum]; this.fireNum = (this.fireNum + 1) % 6; this.cloud(this.moveAng() + a * DEG, i, p); }
+          if (i < n - 1) yield ASPEED;
+        }
         continue;
       }
       for (let i = 0; i < n; i++) {
@@ -167,13 +176,15 @@ class Incinerate extends DataSpell {
     const life = 6 * ani + 4 * TICK;
     const dmg = this.dmg * pw;
     const pyro = this.hasProp(489) && !c11 && !c19 && !c55;
-    this.clouds.fire({
+    const ob = this.clouds.fire({
       x: P.x + c * fwd, y: P.y + s * fwd, ang, sp: 0, life,
       tex: tex[0], scaleX: sx0, scaleY: sy0, tint: c55 ? rgb([1, 0.95, 0.5]) : rgb(k.c), normal: true,
       hl: 0.5 * cx * sx0 * U, hw: (k.cy / 2) * sy0 * U, pierce: 999, dmg, src: this.def.id,
       data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: 1.115, v: step, booms: 0 },
       step: (b) => this.move(b, k, ani, pyro, c55, tex),
     });
+    // 55: Bullet_Create case 0x6d (C_Battle_AllyUnit.c:41787) — z = 9.9 + Apply_IncinerateNum·0.0001: облачко следующего шага рисуется ПОД предыдущими
+    ob.img.setDepth(c55 ? DEPTH.projectile - (i + 1) * 1e-4 : DEPTH.projectile);
   }
 
   /** Incinerate_Moving + Incinerate_Animation: тик 0.03 */
@@ -201,9 +212,11 @@ class Incinerate extends DataSpell {
       }
       if (c55 && ((d.booms === 0 && d.acc >= 5 * ani) || (d.booms === 1 && d.acc >= 6 * ani + 0.09))) {
         const first = d.booms === 0; d.booms++;
-        const r = first ? rnd(1, 2) : rnd(1.2, 2.2), a = Math.random() * Math.PI * 2, f = first ? 1.58 : 2.92;
-        const x = b.x + (Math.cos(a) * r + Math.cos(b.ang) * f) * U, y = b.y + (Math.sin(a) * r + Math.sin(b.ang) * f) * U;
-        this.boom109(x, y, b.dmg);
+        // Incinerate109_Animation кейсы 5/9: две РАЗНЫЕ случайные длины по x и y (Random 1..2 / 1.2..2.2), затем + right·1.58 / 2.92;
+        // ExplosionAttack(Area 1, SV01 = 2 у первого, 3 у второго: 0x40000000 / 0x40400000)
+        const lo = first ? 1 : 1.2, rx = rnd(lo, lo + 1), ry = rnd(lo, lo + 1), a = Math.random() * Math.PI * 2, f = first ? 1.58 : 2.92;
+        const x = b.x + (Math.cos(a) * rx + Math.cos(b.ang) * f) * U, y = b.y + (Math.sin(a) * ry + Math.sin(b.ang) * f) * U;
+        this.boom109(x, y, b.dmg, first ? 2 : 3);
       }
     }
     // Incinerate_Animation: 01..06 по BulletAniDeley, 07..10 по 0.03
@@ -228,17 +241,18 @@ class Incinerate extends DataSpell {
    * scale = Area·BaseScale (0.7, 0.8), кадры Explosion29_01..10 с цветом жёлтый → красный (EX29_COL), коллайдер 3.5 × 3.5 включён на кадрах 04–05
    * (список попаданий чистится при включении), цикл повторяется SV01 = 2 раза.
    */
-  private boom109(x: number, y: number, dmg: number) {
+  private boom109(x: number, y: number, dmg: number, sv: number) {
     const C = EX29_T[10];
     const frame = (t: number) => { const u = t % C; let n = 0; while (n < 9 && u >= EX29_T[n + 1]) n++; return n; };
     W.fx.anim(x, y, EX29, 0.03, 0.035, 0.7 * PX, 0.8 * PX, {
-      last: 2 * C - 0.03 - 8 * 0.035,
+      last: sv * C - 0.03 - 8 * 0.035,
       hook: (img, t) => {
         const n = frame(t), col = EX29_COL[n];
-        img.setTexture(EX29[n]).setTint(rgb(col)).setVisible(t < 2 * C);
+        // z взрыва 15.005 (кейсы 5/9) — дальше облачков (z 9.9): рисуется ПОД пламенем
+        img.setTexture(EX29[n]).setTint(rgb(col)).setVisible(t < sv * C).setDepth(DEPTH.projectile - 0.5);
       },
     });
-    for (let k = 0; k < 2; k++) this.booms.push({ x, y, t: 0, at: k * C + EX29_T[3], until: k * C + EX29_T[5], half: 3.5 * 0.7 / 2 * U, hy: 3.5 * 0.8 / 2 * U, dmg, hits: new Set() });
+    for (let k = 0; k < sv; k++) this.booms.push({ x, y, t: 0, at: k * C + EX29_T[3], until: k * C + EX29_T[5], half: 3.5 * 0.7 / 2 * U, hy: 3.5 * 0.8 / 2 * U, dmg, hits: new Set() });
   }
 
   private updateBooms(dt: number) {
