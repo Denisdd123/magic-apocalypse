@@ -29,6 +29,7 @@ export function initPerf(game: Phaser.Game, setDprCap: (v: number) => void, star
     const inBattle = !document.querySelector('#ui .modal') && !document.hidden;
     if (inBattle && lastFps < 45) slow++; else slow = 0;
     if (slow >= 3 && step < STEPS.length - 1) { step++; slow = 0; setDprCap(STEPS[step]); }
+    el.style.visibility = inBattle ? '' : 'hidden'; // над окнами (пауза, сундук…) не показываем — закрывал заголовки
     if (!el.hidden) el.textContent = `FPS ${Math.round(lastFps)} · JS ${lastJs.toFixed(1)} мс · ×${Math.min(devicePixelRatio || 1, STEPS[step])}`;
   });
 
