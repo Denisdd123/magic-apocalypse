@@ -142,9 +142,10 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
       cards.querySelectorAll('.ccard').forEach((x) => x.classList.remove('sel'));
       c.classList.add('sel');
       const syns = synergiesOf(a.id);
-      info.innerHTML = `<div class="aname">${esc(a.name)}</div><div class="arar" style="color:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</div>
+      // одной колонкой до кнопки «Получить»: длинное описание не ложится под значки синергий и кнопку (отзыв iPhone 2026-12-13)
+      info.innerHTML = `<div class="cbox"><div class="aname">${esc(a.name)}</div><div class="arar" style="color:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</div>
         <div class="atext">${artifactText(a)}</div>
-        <div class="synchips">${syns.map((s) => synChip(s, 1)).join('')}</div>`;
+        <div class="synchips">${syns.map((s) => synChip(s, 1)).join('')}</div></div>`;
       info.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
         synergyPopup(SYNERGIES.find((s) => s.id === b.dataset.s)!, ids);
       }));

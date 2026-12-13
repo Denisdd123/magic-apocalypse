@@ -744,3 +744,17 @@ button:disabled { opacity: 0.38; }
 .shop .sinfo .aname { font-size: calc(var(--u) * 34); }
 .shop .sinfo .arar { font-size: calc(var(--u) * 21); }
 .shop .sinfo .atext { font-size: calc(var(--u) * 22); line-height: 1.5; }
+
+/* Сундук: имя, редкость, описание и синергии — колонка от y 690 до кнопки «Получить»; не перекрываются на 375×667 */
+.modal.chest .cinfo .cbox { left: 50%; top: calc(env(safe-area-inset-top) + var(--u) * 585); bottom: calc(env(safe-area-inset-bottom) + var(--u) * 275); width: calc(var(--u) * 660); margin-left: calc(var(--u) * -330);
+  display: flex; flex-direction: column; align-items: center; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+.modal.chest .cinfo .cbox::-webkit-scrollbar { display: none; }
+.modal.chest .cinfo .cbox > * { position: static; flex: none; margin: 0; left: auto; top: auto; width: 100%; }
+.modal.chest .cinfo .cbox .aname { height: auto; line-height: 1.3; margin-left: 0; }
+.modal.chest .cinfo .cbox .arar { height: auto; line-height: 1.6; margin: 0 0 calc(var(--u) * 24); }
+.modal.chest .cinfo .cbox .atext { height: auto; margin-left: 0; }
+.modal.chest .cinfo .cbox .synchips { display: flex; justify-content: center; margin: calc(var(--u) * 26) 0 0; }
+.modal.chest .cinfo .cbox .atext { line-height: 1.45; }
+.modal.chest .cinfo .cbox .arar { margin-bottom: calc(var(--u) * 14); }
+.modal.chest .cinfo .cbox .synchips { margin-top: calc(var(--u) * 16); }
+.modal.chest .cinfo .cbox .chip.syn { width: calc(var(--u) * 92); height: calc(var(--u) * 92); }
