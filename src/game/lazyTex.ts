@@ -14,7 +14,12 @@ const waiting = new Map<string, { o: Phaser.GameObjects.Components.Texture; fram
 let scene: Phaser.Scene | null = null;
 let patched = false;
 
-export function registerLazy(list: List) { for (const [k, p] of list) { groupOf.set(k, list); pathOf.set(k, p); } }
+const byName = new Map<string, List>();
+const tries = new Map<string, number>();
+export function registerLazy(list: List, name?: string) { for (const [k, p] of list) { groupOf.set(k, list); pathOf.set(k, p); } if (name) byName.set(name, list); }
+
+/** Заранее (отзыв iPhone, пункт 5): группа заклинания грузится, как только оно на карточке или у мага, а не при первом выстреле */
+export function preloadSpell(name: string) { ensureGroup(byName.get(name)); }
 
 export function ensureGroup(list: List | undefined) {
   if (!list || loaded.has(list) || !scene) return;
@@ -33,6 +38,19 @@ export function initLazy(s: Phaser.Scene) {
     if (!w) return;
     waiting.delete(key);
     for (const { o, frame } of w) { const x = o as unknown as { __want?: string; scene?: Phaser.Scene }; if (x.scene && x.__want === key) o.setTexture(key, frame); }
+  });
+  // сбой сети (iPhone): файл не загрузился — повтор через 1.5 с, до 4 попыток (раньше эффект пропадал до конца забега)
+  s.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
+    const k = file.key, p = pathOf.get(k);
+    if (!p || !scene) return;
+    const n = (tries.get(k) ?? 0) + 1;
+    tries.set(k, n);
+    if (n > 4) return;
+    setTimeout(() => {
+      if (!scene || scene.textures.exists(k)) return;
+      scene.load.image(k, p);
+      if (!scene.load.isLoading()) scene.load.start();
+    }, 1500);
   });
   if (patched) return;
   patched = true;

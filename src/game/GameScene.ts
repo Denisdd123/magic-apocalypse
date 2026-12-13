@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, VIEW_H, VIEW_W } from '../config';
 import { makeTextures } from '../textures';
-import { registerLazy, initLazy, ensureGroup } from './lazyTex';
+import { registerLazy, initLazy, ensureGroup, preloadSpell } from './lazyTex';
 import { Ground, LOCATION_LOAD } from './Ground';
 import { Stats } from './Stats';
 import { Player, MAGE_LOAD } from './Player';
@@ -58,6 +58,10 @@ import { setTestHook, showBestiary } from '../ui/bestiary';
 const SPELL_LOADS: [string, string][][] = [BOLT_LOAD.map(([k, p]) => [k, `vfx/bolt/orig/${p.split('/').pop()}`] as [string, string]), SPIRIT_LOAD, MCIRCLE_LOAD, SHIELD_LOAD, SATELLITE_LOAD, CLOAK_LOAD, INCINERATE_LOAD, RAY_LOAD, FLASH_LOAD, EBOLT_LOAD,
   ESHOCK_LOAD, THUNDER_LOAD, METEOR_LOAD, FROSTNOVA_LOAD, BLIZZARD_LOAD, LAVA_LOAD, EZONE_LOAD, CYCLONE_LOAD, TSUNAMI_LOAD, ARMAGEDDON_LOAD];
 
+/** id заклинаний в порядке SPELL_LOADS (для preloadSpell) */
+const SPELL_LOAD_NAMES = ['bolt', 'spirit', 'mcircle', 'shield', 'satellite', 'cloak', 'incinerate', 'ray', 'flash', 'ebolt',
+  'eshock', 'thunder', 'meteor', 'frostnova', 'blizzard', 'lava', 'ezone', 'cyclone', 'tsunami', 'armageddon'];
+
 export class GameScene extends Phaser.Scene {
   private land!: Ground;
   private hud: Hud | null = null;
@@ -85,7 +89,7 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     // картинки заклинаний — лениво (lazyTex.ts): всё сразу ~1080 МБ текстур, iPhone падал
-    for (const L of SPELL_LOADS) registerLazy(L);
+    SPELL_LOADS.forEach((L, i) => registerLazy(L, SPELL_LOAD_NAMES[i]));
     // новая графика 2.0 (art-raw → public/v2, scripts/import_art.py): до меню — только нужное для боя
     for (const [k, p] of Object.entries(ART)) if (CRITICAL.test(p)) this.load.image(k, ICON_ORIG[k] ?? p);
     this.load.image('aura001', 'art/fx/aura001.webp'); // ореол Экскалибура (Aura001)
@@ -256,6 +260,7 @@ export class GameScene extends Phaser.Scene {
     const scr = random ? W.book.buildRandomScreen() : special ? W.book.buildSpecialScreen() : W.book.buildScreen();
     if (random) P.pendingRandom--; else if (special) P.pendingSpecial--;
     if (!scr.choices.length) { this.afterChoice(true); return; }
+    for (const c of scr.choices) preloadSpell(c.id); // пока игрок выбирает — картинки уже грузятся
     const present = () => showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
       const done = () => this.afterChoice(special);
       // Button_SelectAbility (type 1) ничего не применяет до Decision: 329, уровень и усиление — в Decision;
