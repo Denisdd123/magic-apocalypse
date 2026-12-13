@@ -169,6 +169,8 @@ const origDmg = (pct: number) => W.stats.spellDamage(pct);
 function addLevels(n: number) { W.player.pendingLevels += n; }
 function spawnChests(n: number, id: 5 | -6 | 7 = 5) { for (let i = 0; i < n; i++) W.pickups.chestAt(id); }
 /** «Монета» 400 × k, «Гоблин» 777 × k, k — по MerchantNum */
+/** «Монета» 218 / «Гоблин» 222: столько маны даёт покупка сейчас (для «□» в описании) */
+export function coinsNow(n: number) { return Math.round((n === 218 ? 400 : 777) * VISIT_MUL[Math.min(W.artifacts?.merchantNum ?? 0, 6)]); }
 function coins(base: number) { W.mana += Math.round(base * VISIT_MUL[Math.min(W.artifacts.merchantNum, 6)]); }
 
 /** Периодические эффекты (перезарядка — из таблицы, ID 706) */
@@ -409,6 +411,7 @@ export class ArtifactSet {
   private scanFx = false;
 
   private nums = new Set<number>();
+  private cur = new Map<number, number>();
   private synNums = new Set<number>();
   private gotKills = new Map<number, number>(); // номер артефакта → W.kills при получении
   /** оставшееся время Десперадо */
@@ -886,6 +889,10 @@ export class ArtifactSet {
   }
 
   private add1(k: DynKey, v: number) { if (v) { W.stats[k] += v; this.dyn[k] += v; } }
+  /** то же + запомнить для строки «Текущий показатель: □%» (строка 6 таблицы) */
+  private addC(n: number, k: DynKey, v: number) { this.add1(k, v); this.cur.set(n, v); }
+  /** текущее значение артефакта для строки 6 (доля), undefined — артефакта нет */
+  curValue(n: number) { return this.nums.has(n) ? this.cur.get(n) ?? 0 : undefined; }
   private addSpell(k: string, v: number) { if (v) { W.stats.addSpellDmg(k, v); this.dynSpell[k] = (this.dynSpell[k] ?? 0) + v; } }
   private spellOf(k: string) { return W.book.spells.get(k) as unknown as CountedSpell | undefined; }
 
@@ -903,15 +910,15 @@ export class ArtifactSet {
     // 2. враги, здоровье
     if (syn(4)) this.add1('enemyHpRed', s.enemyHpRed * 0.15);                      // Веном ×1,15
     if (has(216)) this.add1('hpPct', s.enemyHpRed);                                // Оккультный
-    if (has(118)) { this.add1('hpPct', this.dnaHp); this.add1('amp', this.dnaAmp); } // ДНК
+    if (has(118)) { this.add1('hpPct', this.dnaHp); this.addC(118, 'amp', this.dnaAmp); } // ДНК
     if (has(166) && !syn(28)) this.add1('lifeOrbHeal', -(1 + s.lifeOrbHeal));      // Киборг: лечения сферой нет
     if (has(104)) { const x = 0.5 * manaRatio; if (x > 0 && x < 1) { s.addArmor(x); this.dynArmor = x; } } // Магический щит
-    if (has(195)) { const half = s.xpGain / 2; this.add1('atkPct', half); if (!syn(27)) this.add1('xpGain', -half); } // Бездна
+    if (has(195)) { const half = s.xpGain / 2; this.addC(195, 'atkPct', half); if (!syn(27)) this.add1('xpGain', -half); } // Бездна
     // 3. перезарядка
-    if (has(78)) this.add1('cdr', Math.floor(s.speed / 0.03 + 1e-6) * 0.01 * (1 - s.cdr)); // Акселератор
+    if (has(78)) this.addC(78, 'cdr', Math.floor(s.speed / 0.03 + 1e-6) * 0.01 * (1 - s.cdr)); // Акселератор
     // 4. крит
-    if (has(48)) this.add1('crit', Math.floor((s.pickup + s.runePickup) / 0.3 + 1e-6) * 0.01); // Окулус
-    if (has(49)) this.add1('crit', Math.floor(s.evasion / 0.03 + 1e-6) * 0.01);    // Карнавал
+    if (has(48)) this.addC(48, 'crit', Math.floor((s.pickup + s.runePickup) / 0.3 + 1e-6) * 0.01); // Окулус
+    if (has(49)) this.addC(49, 'crit', Math.floor(s.evasion / 0.03 + 1e-6) * 0.01);    // Карнавал
     if (has(213)) this.add1('critMult', s.crit);                                     // Вдова-мейкер
     if (syn(25)) this.add1('critMult', s.critMult * 0.25);                          // Разбиватель сердец ×1,25
     // 5. приумножение и атака
@@ -927,7 +934,7 @@ export class ArtifactSet {
     if (has(177)) {                                                                  // Корона
       let ep = 0, sp = 0;
       for (const id of this.owned) { const r = BY_ID.get(id)!.rarity; if (r === 'epic') ep++; else if (r === 'special') sp++; }
-      this.add1('amp', ep * 0.01 + sp * 0.05);
+      this.addC(177, 'amp', ep * 0.01 + sp * 0.05);
     }
     if (has(199) && P.moving) this.add1('amp', 0.2 * (syn(14) ? 3 : 1));             // Реактивный двигатель (Зеробэк ×3)
     if (has(207)) this.add1('amp', Math.min(0.2, Math.floor(W.mana / 200) * 0.01));  // Магический источник
@@ -941,10 +948,10 @@ export class ArtifactSet {
       for (const id of this.owned) { const q = BY_ID.get(id)!.rarity; if (q === 'common') c++; else if (q === 'rare') r++; }
       this.add1('atkPct', c * 0.01 + r * 0.03);
     }
-    if (has(163)) this.add1('atkPct', Math.floor(s.maxHp / 20) * 0.03);              // Гея
+    if (has(163)) this.addC(163, 'atkPct', Math.floor(s.maxHp / 20) * 0.03);              // Гея
     // 6. урон магии
     let matrix = 0;
-    if (has(204)) { matrix = (Math.max(0, s.size) + s.duration + s.cdr) * 0.2; this.add1('magicDmg', matrix); } // Матрица
+    if (has(204)) { matrix = (Math.max(0, s.size) + s.duration + s.cdr) * 0.2; this.addC(204, 'magicDmg', matrix); } // Матрица
     if (syn(22)) { this.add1('atkPct', matrix); this.add1('amp', matrix); }          // AGI
     if (has(79)) {                                                                   // Превосходная форма
       let n = 0;

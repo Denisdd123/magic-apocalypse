@@ -1,4 +1,4 @@
-import { RARITY, SYNERGIES, artifactById, synergiesOf, type ArtifactDef, type SynergyDef } from '../game/Artifacts';
+import { RARITY, SYNERGIES, artifactById, coinsNow, synergiesOf, type ArtifactDef, type SynergyDef } from '../game/Artifacts';
 import { SYNERGY } from '../data/orig/synergies';
 import { ABILITY } from '../data/orig/abilities';
 import { showPause } from './screens';
@@ -80,9 +80,20 @@ export function synChip(s: SynergyDef, plus: 0 | 1) {
   return `<button class="chip syn${f >= 1 ? ' full' : ''}" data-s="${s.id}" title="${esc(s.name)}" style="--f:${f};--ring:${ring}">${artIcon(s, 'ci')}<i class="snb"></i><i class="snw"><i class="snf"></i></i></button>`;
 }
 
+/** «□» в строках таблицы: строка 6 — текущий показатель артефакта (нет артефакта — строки нет); 218/222 — мана за покупку */
+function fillBox(num: number, lines: readonly { n?: number; color: string; text: string }[]) {
+  return lines.flatMap((l) => {
+    if (!l.text.includes('□')) return [l];
+    let v: number | undefined;
+    if (num === 218 || num === 222) v = coinsNow(num);
+    else { const c = W.artifacts?.curValue(num); if (c !== undefined) v = Math.round(c * 1000) / 10; }
+    return v === undefined ? [] : [{ ...l, text: l.text.replace('□', v.toLocaleString('ru-RU')) }];
+  });
+}
+
 export function artifactText(a: ArtifactDef) {
   const row = ABILITY[a.num];
-  if (row?.lines.length) return linesHtml(row.lines); // цвета строк и скобок — из таблицы оригинала
+  if (row?.lines.length) return linesHtml(fillBox(a.num, row.lines)); // цвета строк и скобок — из таблицы оригинала
   return a.text.map((t) => `<div>${esc(t)}</div>`).join('');
 }
 

@@ -145,7 +145,11 @@ export function showResearch(onClose: () => void) {
       const r = RESEARCH[sel - 1], lvl = meta.res[sel - 1];
       title.textContent = r.name; dots.textContent = dotsTxt(lvl, r.max);
       // «□» — значение текущего уровня (на 0 — 1-го уровня, кадр 01_intellekt: «Атака +5%»); у 2-го эффекта своё значение
-      eff.innerHTML = r.lines.map((l, k) => `<div style="color:${l.color}">${fmt(l.text.replace('□', String(Math.abs(researchValue(sel, lvl, Math.min(k, Math.max(0, r.eff.length - 1)))))))}</div>`).join('');
+      // «□□□» (только 269 «Оживление», во всех языках таблицы) — дробное: эффект 24 = v / 10000 доли HP/с → v / 100 %
+      eff.innerHTML = r.lines.map((l, k) => {
+        const v = Math.abs(researchValue(sel, lvl, Math.min(k, Math.max(0, r.eff.length - 1))));
+        return `<div style="color:${l.color}">${fmt(l.text.replace('□□□', (v / 100).toLocaleString('ru-RU')).replace('□', String(v)))}</div>`;
+      }).join('');
     }
     m.querySelector<HTMLElement>('.buy')!.hidden = !!sel;
     m.querySelector<HTMLElement>('.inv')!.hidden = !sel;
