@@ -2,12 +2,14 @@ import Phaser from 'phaser';
 import './ui/style.css';
 import { GameScene } from './game/GameScene';
 import { MAX_DPR } from './config';
+import { initPerf } from './perf';
 
 // Холст рисуется в реальном разрешении экрана (с учётом плотности пикселей),
 // а CSS-размер равен размеру контейнера — так картинка чёткая на iPhone.
 // Размер берём у самого контейнера #game (он растянут на весь вьюпорт через CSS).
 const host = document.getElementById('game')!;
-const dpr = () => Math.min(window.devicePixelRatio || 1, MAX_DPR);
+let dprCap = MAX_DPR; // снижается авто-чёткостью (perf.ts), если кадры тормозят
+const dpr = () => Math.min(window.devicePixelRatio || 1, dprCap);
 
 // iPhone («на экране Домой»): статус-бар прозрачный (black-translucent, index.html), игра идёт под часами.
 // Высоту документа растягивает style.css (@media standalone), здесь отдаём её в CSS как --app-h.
@@ -66,6 +68,7 @@ function onResize() {
 new ResizeObserver(onResize).observe(host);
 window.addEventListener('resize', onResize);
 window.visualViewport?.addEventListener('resize', onResize);
+initPerf(game, (v) => { dprCap = v; onResize(); }, MAX_DPR);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 300));
 // iOS иногда «дорастягивает» окно уже после запуска — перепроверяем
 [300, 1000, 2500].forEach((t) => setTimeout(onResize, t));
