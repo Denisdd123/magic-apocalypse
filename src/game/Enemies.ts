@@ -126,6 +126,7 @@ export class Enemy {
   ptr?: Phaser.GameObjects.Image;
   ptrP?: Phaser.GameObjects.Image;
   ptrK = 1;
+  ptrOn = false;
   pooled = false;
   mass = 1;
   type!: EnemyType;
@@ -368,7 +369,13 @@ export class Enemies {
       e.ptrK = (PTR_SCALE[type.uid] ?? 0.8) * S;
       e.ptr.setTint(PTR_TINT[cat]).setScale(ORIG_U / 100 * e.ptrK * 1.5 * 100 / 320).setVisible(false);
       e.ptrP!.setScale(ORIG_U / 100 * e.ptrK * 0.75 * 100 / 151).setVisible(false);
-    } else if (e.bar) { e.bar.setVisible(false); e.barF!.setVisible(false); }
+      e.ptrOn = true;
+    } else {
+      if (e.bar) { e.bar.setVisible(false); e.barF!.setVisible(false); }
+      // объект из пула мог быть боссом: указатель не наследуется (иначе «бесконечные указатели» на обычных мобах)
+      e.ptrOn = false;
+      if (e.ptr) { e.ptr.setVisible(false); e.ptrP!.setVisible(false); }
+    }
     this.aliveCount++;
     return e;
   }
@@ -491,6 +498,7 @@ export class Enemies {
     if (e.back) { e.back.setVisible(false); e.eyes!.setVisible(false); }
     if (e.bar) { e.bar.setVisible(false); e.barF!.setVisible(false); }
     if (e.ptr) { e.ptr.setVisible(false); e.ptrP!.setVisible(false); }
+    e.ptrOn = false;
     this.free.push(e);
     this.aliveCount--;
   }
@@ -606,7 +614,7 @@ export class Enemies {
         e.bar.setPosition(e.x - BAR.backW * S / 2, by);
         e.barF!.setPosition(e.x - BAR.w * S / 2, by).setDisplaySize(BAR.w * S * Math.max(0, e.hp / e.maxHp), BAR.h * S);
       }
-      if (e.ptr && e.bornT <= 0) {
+      if (e.ptr && e.ptrOn && e.bornT <= 0) {
         // C_Battle_EnemyPosCamera: вне вьюпорта — у края (0.1…0.9), стрелка повёрнута на моба, череп не вращается
         const cam = this.scene.cameras.main, view = camViewNow(this.scene);
         const inView = view.contains(e.x, e.y);
