@@ -399,7 +399,7 @@ function showComboList(onBack: () => void) {
 }
 
 /** Field_MagicComDetail: описание комбинации; тап — закрыть */
-function showComboDetail(c: ComboData) {
+export function showComboDetail(c: ComboData) {
   // Field_MagicComDetail (ui.md, строка 492): большой портрет сверху, имя, строка «А + Б», черта, описание; крупнее оригинала (Д5)
   const m = el('div', 'modal cdetail');
   const lines = W.book.comboChoice(c).lines.slice(c.base.spell ? 1 : 0), src = icon(comboIconKey(c));
@@ -507,7 +507,10 @@ export function showAttrPick(sp: Spell, options: AttrDef[], onPick: (a: AttrDef)
     opts.push(opt);
   });
   learn.addEventListener('click', () => { if (!sel) return; m.remove(); onPick(sel); });
-  m.append(...opts, hint, name, eff, cmb, learn);
+  // описание и значки слияний — одной колонкой до «Изучить»: длинное свойство не ложится под значки (отзыв iPhone 2026-12-13)
+  const body = el('div', 'ap-body');
+  body.append(eff, cmb);
+  m.append(...opts, hint, name, body, learn);
   root().appendChild(m);
 }
 
