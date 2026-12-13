@@ -68,7 +68,7 @@ button {
   font: inherit; color: var(--text); background: #0d0b0c; border: 1px solid var(--edge);
   border-radius: 10px; padding: 12px 22px; font-size: 17px; cursor: pointer;
 }
-button:active { transform: scale(0.97); }
+button:active { scale: 0.97; } /* отдельное свойство scale — не стирает transform: translate(-50%,-50%) у кнопок с центровкой (классы прыгали из-под пальца) */
 button:disabled { opacity: 0.38; }
 
 /* ---------- HUD ---------- */

@@ -31,7 +31,7 @@ export function showClassSelect(onPick: (id: number) => void, onBack: () => void
   const full = Math.floor(CLASS_IDS.length / 5) * 5, rest = CLASS_IDS.length - full;
   const pos = (i: number) => i < full
     ? [540 + ((i % 5) - 2) * 164, 925 + Math.floor(i / 5) * 228.5]
-    : [540 + (i - full - (rest - 1) / 2) * 182, 925 + (full / 5) * 228.5 + 80];
+    : [540 + (i - full - (rest - 1) / 2) * 182, 1875]; // было 925 + 4·228,5 + 80 = 1914 — ряд сидел ниже оригинала (отзыв Дениса)
   m.innerHTML = `<div class="clcv"><button class="clx" aria-label="Назад"></button><div class="clinfo"></div>
     <div class="clgrid">${CLASS_IDS.map((id, i) => {
     const [x, y] = pos(i);
