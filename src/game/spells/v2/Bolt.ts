@@ -7,10 +7,10 @@ import { aimAngle, boxDamage, Co, ensureOrigTextures, OrigBullets, OT, origTarge
 import { EBOLT } from './Ebolt';
 import { ESHOCK } from './Eshock';
 import { FIREBALL } from './Fireball';
-import { SPIRIT } from './Spirit';
 
 /** Фокусник (эффект 168 → AllyUnitVar_MagicBulletRandomRatio): Random.Range(1, 5) → BulletID_Fireball / EnergyBullet / Spirit / Electric */
-const RANDOM_DEFS = [FIREBALL, EBOLT, SPIRIT, ESHOCK];
+// в оригинале 4 (+ SPIRIT); Духа убрали — решение Дениса 2026-12-14: слабый заряд, интереснее бафать эти три
+const RANDOM_DEFS = [FIREBALL, EBOLT, ESHOCK];
 
 /** UnitApply_ShootingRange (StartInformation_B @0x11c488c) */
 const RANGE = 23;
@@ -271,7 +271,7 @@ class Bolt extends DataSpell {
 
   /** снаряд случайного из 4 заклинаний: изученное — со своими уровнем/свойствами/слиянием, иначе заместитель ур. 1 */
   private foreign(pt: Pt) {
-    const def = RANDOM_DEFS[(Math.random() * 4) | 0];
+    const def = RANDOM_DEFS[(Math.random() * RANDOM_DEFS.length) | 0];
     const own = W.book.spells.get(def.id) as DataSpell | undefined;
     let sp = own;
     // донор слияния (напр. Духи в 33 «Аватар») выключен: книга его не обновляет → снаряды висели бы на месте
