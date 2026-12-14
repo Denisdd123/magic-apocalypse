@@ -77,3 +77,4 @@ window.addEventListener('orientationchange', () => setTimeout(onResize, 300));
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
+if (import.meta.env.DEV) void import('./dev/checkClose'); // window.checkClose() — проверка крестиков перед выкладкой

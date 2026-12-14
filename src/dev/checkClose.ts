@@ -1,0 +1,69 @@
+/**
+ * Проверка «крестики нажимаются» (2026-12-14: крестики раз за разом оказывались под заголовками).
+ * Только в dev: window.checkClose() открывает окна по очереди и проверяет, что нажатие в центр и углы
+ * каждой видимой кнопки «закрыть/назад» попадает в саму кнопку. Запускать перед каждой выкладкой
+ * в размерах 390×844 и 375×667. Возвращает список проблем (пустой — всё хорошо).
+ */
+import { W } from '../game/World';
+
+const SEL = '.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out';
+const sl = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function probe(where: string, bad: string[]) {
+  const btns = [...document.querySelectorAll<HTMLElement>(SEL)].filter((b) => {
+    const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !b.hidden;
+  });
+  // только кнопки верхнего окна (последнего в #ui)
+  const top = [...document.querySelectorAll('#ui .modal')].pop();
+  for (const b of btns) {
+    if (top && !top.contains(b)) continue;
+    const r = b.getBoundingClientRect();
+    for (const [fx, fy] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.8], [0.2, 0.8], [0.8, 0.2]]) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy;
+      const e = document.elementFromPoint(x, y);
+      if (!e || !(e === b || b.contains(e))) {
+        bad.push(`${where}: ${b.className} (${Math.round(x)},${Math.round(y)}) перекрыт ${e ? e.tagName + '.' + e.className : 'ничем/вне экрана'}`);
+        break;
+      }
+    }
+    if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) bad.push(`${where}: ${b.className} за краем экрана`);
+  }
+  if (!btns.some((b) => !top || top.contains(b))) bad.push(`${where}: нет видимой кнопки закрытия`);
+}
+
+const click = (q: string) => (document.querySelector<HTMLElement>(q))?.click();
+
+export async function checkClose(): Promise<string[]> {
+  const bad: string[] = [];
+  const clear = () => document.querySelectorAll('#ui .modal').forEach((m) => { if (!m.classList.contains('mainmenu')) m.remove(); });
+  // меню: Исследование, покупка очка, Подопытные, выбор класса
+  clear();
+  click('.mt-ico.res'); await sl(400); probe('Исследование', bad);
+  click('.mt-res .mt-rb'); await sl(200); probe('Исследование (выбрано)', bad);
+  click('.mt-res .mt-pts'); await sl(400); probe('Покупка очка', bad);
+  clear(); click('.mt-ico.subj'); await sl(500); click('.mt-subj [data-n]'); await sl(300); probe('Подопытные', bad);
+  clear(); click('button.play'); await sl(600); probe('Выбор класса', bad);
+  // бой: пауза и списки (нужен забег)
+  if (!W.book) { click('button.clitem'); await sl(300); click('button.go'); await sl(1500); }
+  if (W.player) W.player.hurt = () => {};
+  const s = await import('../ui/screens');
+  for (const k of ['magic', 'art', 'syn']) {
+    clear(); s.showPause(() => {}, () => {}); await sl(300);
+    click(`.rb[data-k="${k}"]`); await sl(300); probe(`Пауза → ${k}`, bad);
+    click('.subpanel .spcard, .subpanel .chip'); await sl(300);
+    if (document.querySelectorAll('#ui .modal').length > 2) probe(`Пауза → ${k} → окно`, bad);
+  }
+  // сундук, торговец, очарование
+  const A = await import('../game/Artifacts');
+  const ch = await import('../ui/chest');
+  const z = await import('../ui/zone');
+  const arts = A.ARTIFACTS.slice(0, 8);
+  clear(); ch.showChest(arts.slice(0, 3), () => {}, { type: 5, keys: 0, onDiscard: () => {} }); await sl(400); probe('Сундук', bad);
+  clear(); z.showShop(arts.map((a) => ({ a, price: 100, sold: false })), () => {}, () => {}); await sl(400); probe('Торговец', bad);
+  clear(); z.showEnhance(() => {}, false, () => {}); await sl(400); probe('Очарование', bad);
+  clear();
+  return bad;
+}
+
+if (import.meta.env.DEV) (window as unknown as { checkClose: typeof checkClose }).checkClose = checkClose;
