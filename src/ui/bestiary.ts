@@ -25,7 +25,7 @@ const LS_PROPS = 'ma-test-props';
 export const testProps = (sid: number): number[] => { try { return JSON.parse(localStorage.getItem(LS_PROPS) || '{}')[sid] ?? []; } catch { return []; } };
 const setTestProps = (sid: number, ids: number[]) => { let o: Record<number, number[]> = {}; try { o = JSON.parse(localStorage.getItem(LS_PROPS) || '{}'); } catch { /* пусто */ } o[sid] = ids; localStorage.setItem(LS_PROPS, JSON.stringify(o)); };
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const esc = (s: string | undefined) => (s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 /** Как в игре (GameScene.preload): сначала портрет оригинала, иначе наша картинка */
 const artUrl = (k: string) => ICON_ORIG[k] ?? ART[k] ?? '';
 const comboKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -175,6 +175,7 @@ export function showBestiary(onClose?: () => void, only?: string) {
     const i = vis.findIndex((e) => e.key === key);
     const e = vis[i] ?? all.find((x) => x.key === key)!;
     const mk: Mark = marks[key] ?? { f: [], note: '', t: 0 };
+    mk.note ??= ''; mk.f ??= [];
     const hint = CHECK_QUEUE.find(([k]) => k === key)?.[1];
     const d = document.createElement('div');
     d.className = 'bst-det';
@@ -250,7 +251,7 @@ export function showBestiary(onClose?: () => void, only?: string) {
       for (const e of es) {
         const k = marks[e.key];
         const fl = k.f.map((f) => FLAGS.find((x) => x[0] === f)![1].toLowerCase()).join(', ');
-        lines.push(`• №${e.num} ${e.name}${fl ? ` [${fl}]` : ''}${k.note.trim() ? ': ' + k.note.trim().replace(/\s*\n\s*/g, ' / ') : ''}`);
+        lines.push(`• №${e.num} ${e.name}${fl ? ` [${fl}]` : ''}${(k.note ?? '').trim() ? ': ' + (k.note ?? '').trim().replace(/\s*\n\s*/g, ' / ') : ''}`);
       }
     }
     const text = lines.length > 1 ? lines.join('\n') : 'Пока нет ни одной пометки.';

@@ -272,10 +272,14 @@ class Bolt extends DataSpell {
   /** снаряд случайного из 4 заклинаний: изученное — со своими уровнем/свойствами/слиянием, иначе заместитель ур. 1 */
   private foreign(pt: Pt) {
     const def = RANDOM_DEFS[(Math.random() * 4) | 0];
-    let sp = W.book.spells.get(def.id) as DataSpell | undefined;
-    if (!sp) {
+    const own = W.book.spells.get(def.id) as DataSpell | undefined;
+    let sp = own;
+    // донор слияния (напр. Духи в 33 «Аватар») выключен: книга его не обновляет → снаряды висели бы на месте
+    // (белые «чёрточки» у мага). Стреляет заместитель с теми же уровнем и свойствами — его обновляет Bolt.
+    if (!sp || sp.off) {
       sp = this.proxies.get(def.id);
       if (!sp) { sp = def.create() as DataSpell; sp.proxy = true; sp.onChange(); this.proxies.set(def.id, sp); }
+      if (own && (sp.level !== own.level || sp.attrs.size !== own.attrs.size)) { sp.level = own.level; sp.attrs = new Set(own.attrs); sp.onChange(); }
     }
     sp.bulletCreate?.(pt.x, pt.y);
   }
