@@ -16,10 +16,28 @@ let patched = false;
 
 const byName = new Map<string, List>();
 const tries = new Map<string, number>();
+/** группы, загруженные только заранее (карточка выбора), ещё никем не показанные */
+const pre = new Set<List>();
 export function registerLazy(list: List, name?: string) { for (const [k, p] of list) { groupOf.set(k, list); pathOf.set(k, p); } if (name) byName.set(name, list); }
 
 /** Заранее (отзыв iPhone, пункт 5): группа заклинания грузится, как только оно на карточке или у мага, а не при первом выстреле */
-export function preloadSpell(name: string) { ensureGroup(byName.get(name)); }
+export function preloadSpell(name: string) {
+  const L = byName.get(name);
+  if (L && !loaded.has(L)) pre.add(L);
+  ensureGroup(L);
+}
+/** Заклинание у мага — группа нужна насовсем */
+export function useSpell(name: string) { const L = byName.get(name); if (L) pre.delete(L); ensureGroup(L); }
+/** После выбора: картинки заклинаний, которые были только на карточках (не взяты и ни разу не показаны), — выгрузить.
+ *  Иначе память iPhone растёт с каждым экраном выбора, и Safari перезапускает страницу (забег пропадает, отзыв 2026-12-14). */
+export function releasePreloaded(keep: (name: string) => boolean) {
+  if (!scene) return;
+  for (const [name, L] of byName) {
+    if (!pre.has(L) || keep(name)) continue;
+    pre.delete(L); loaded.delete(L);
+    for (const [k] of L) if (scene.textures.exists(k) && !waiting.has(k)) scene.textures.remove(k);
+  }
+}
 
 export function ensureGroup(list: List | undefined) {
   if (!list || loaded.has(list) || !scene) return;
@@ -63,6 +81,8 @@ export function initLazy(s: Phaser.Scene) {
       const self = this as unknown as { __want?: string };
       if (typeof key === 'string') {
         self.__want = key;
+        const gL = groupOf.get(key);
+        if (gL) pre.delete(gL); // картинку кто-то показывает — группа нужна
         if (groupOf.has(key) && scene && !scene.textures.exists(key)) {
           ensureGroup(groupOf.get(key));
           const arr = waiting.get(key) ?? [];

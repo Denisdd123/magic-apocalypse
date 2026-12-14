@@ -776,3 +776,9 @@ button:disabled { opacity: 0.38; }
   .cd-name { --y: 45; } .cd-ab { --y: -25; } .cd-line { --y: -75; }
   .cd-eff { top: calc(50% + var(--v) * 100); }
 }
+
+/* Списки паузы (заклинания/артефакты/синергии): заголовок h1 во всю ширину лежал поверх крестика — нажатие не доходило (отзыв iPhone 2026-12-14).
+   Заголовок не ловит нажатия, крестик сверху и с большой зоной нажатия; не выше вырезки экрана */
+.subpanel h1 { pointer-events: none; }
+.subpanel .close { z-index: 5; top: max(calc(var(--k) * 177), calc(env(safe-area-inset-top) + 6px)); }
+.subpanel .close::after { content: ""; position: absolute; inset: -18px; }

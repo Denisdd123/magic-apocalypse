@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, VIEW_H, VIEW_W } from '../config';
 import { makeTextures } from '../textures';
-import { registerLazy, initLazy, ensureGroup, preloadSpell } from './lazyTex';
+import { registerLazy, initLazy, ensureGroup, preloadSpell, releasePreloaded } from './lazyTex';
 import { Ground, LOCATION_LOAD } from './Ground';
 import { Stats } from './Stats';
 import { Player, MAGE_LOAD } from './Player';
@@ -276,6 +276,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private afterChoice(special = false) {
+    releasePreloaded((n) => W.book.spells.has(n)); // невзятые с карточек — из памяти
     if (!special) W.player.pendingLevels--;
     if (W.player.pendingLevels > 0 || W.player.pendingRandom > 0 || W.player.pendingSpecial > 0) this.openLevelUp();
     else { this.inModal = false; this.paused = false; }

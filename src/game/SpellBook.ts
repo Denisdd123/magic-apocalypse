@@ -1,4 +1,4 @@
-import { preloadSpell } from './lazyTex';
+import { useSpell } from './lazyTex';
 import type { Stats } from './Stats';
 import type { Spell, SpellDef, AttrDef } from './spells/Spell';
 import { ALL_SPELLS } from './spells/registry';
@@ -200,7 +200,7 @@ export class SpellBook {
   }
 
   add(def: SpellDef) {
-    preloadSpell(def.id);
+    useSpell(def.id);
     const sp = def.create();
     this.spells.set(def.id, sp);
     if (sp instanceof DataSpell && this.enchanted.has(sp.data.id)) sp.enchants = 1;
