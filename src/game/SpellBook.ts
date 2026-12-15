@@ -596,7 +596,9 @@ export class SpellBook {
   applyCombo(c: ComboData) {
     this.fusions.add(c.id);
     const base = this.spells.get(KEY_BY_ID[c.base.spell]) as DataSpell | undefined;
-    if (base) { base.fusion = c; base.onChange(); }
+    // перезапуск основы: корутины многих заклинаний (Метеор 5, Метель, Вихрь, Огн. шар) выбирают ветку слияния
+    // только в начале цикла — без перезапуска слияние, взятое посреди забега, не включалось
+    if (base) { base.fusion = c; base.destroy(); base.onChange(); }
     else this.globalCombos.add(c.id);
     if (!DONOR_KEEP.has(c.id)) {
       const donor = this.spells.get(KEY_BY_ID[c.donor.spell]);
