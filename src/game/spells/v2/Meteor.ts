@@ -15,10 +15,10 @@ const seq = (pre: string, n: number, w = 1) => Array.from({ length: n }, (_, i) 
 const EXP = seq('mt_Explosion9_', 10, 2);   // Explosion9_01..10 (11–15 пустые)
 const EX32 = seq('mt_Explosion32_', 14, 2), EX54 = seq('mt_Explosion54_', 15, 2);   // 443 / 445: SpriteList_Explosion01..15[Apply_ExplosionID] (холсты 600 / 720 px, pivot по центру)
 const EX25 = seq('mt_Explosion25_', 11, 2), EX93 = seq('mt_Explosion93_', 12, 2), EX97 = seq('mt_Explosion97_', 13, 2).map((k) => k + '_s');   // 41: кадры сглажены ×2 (research/tools/smooth_meteor.py), масштаб /2
-const RD = seq('mt_MeteorD', 3), RH = seq('mt_MeteorH', 3), EX122 = seq('mt_Explosion122_', 12, 2);   // H/122 — ульта 5 (кадры Resources/spritedata оригинала)
+const RD = seq('mt_MeteorD', 3), RH = seq('mt_MeteorH', 3).map((k) => k + '_s'), EX122 = seq('mt_Explosion122_', 12, 2).map((k) => k + '_s');   // ульта 5: сглажены ×2 (research/tools/smooth_ult5.py), масштаб /2   // H/122 — ульта 5 (кадры Resources/spritedata оригинала)
 const RA = seq('mt_MeteorA', 3), RC = seq('mt_MeteorC', 5), RE = seq('mt_MeteorE', 5);
 const LAND2 = ['mt_MeteorLand2A', 'mt_MeteorLand2B', 'mt_MeteorLand2C'];
-const T = { land8: 'mt_MeteorLand8', land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6_s' };   // land6 — подложка слияния 41, сглажена ×2
+const T = { land8: 'mt_MeteorLand8_s', land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6_s' };   // land6 — подложка слияния 41, сглажена ×2
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
   ...EXP, ...EX32, ...EX54, ...EX25, ...EX122, ...RH, T.land8, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
@@ -28,10 +28,10 @@ interface Trail { time: number; color: number }
 const TR_A: Trail = { time: 0.45, color: 0xff0000 };   // Material_MeteorA (1,0,0)
 const TR_D: Trail = { time: 0.3, color: 0xff1601 };    // Material_MeteorD (1,0.086,0.004), слияние 5
 /** камень: кадры, пауза кадра, поворот (по траектории) */
-interface Rock { fr: string[]; dt: number; rot: 'ang' | 'up' | 0 }
+interface Rock { fr: string[]; dt: number; rot: 'ang' | 'up' | 0; k?: number }
 const ROCK_A: Rock = { fr: RA, dt: 0.04, rot: 'ang' };    // MeteorA_AnimationA 0.04 с
 const ROCK_D: Rock = { fr: RD, dt: 0.04, rot: 'ang' };
-const ROCK_H: Rock = { fr: RH, dt: 0.04, rot: 'ang' };    // ульта 5: MeteorH1..3, пауза как у D    // MeteorD_AnimationA 0.04 с (C_Battle_AllyExplosion.c:20551, Z+0x398, кадры 1..3)
+const ROCK_H: Rock = { fr: RH, dt: 0.04, rot: 'ang', k: 2 };    // ульта 5: MeteorH1..3, пауза как у D    // MeteorD_AnimationA 0.04 с (C_Battle_AllyExplosion.c:20551, Z+0x398, кадры 1..3)
 const ROCK_C: Rock = { fr: RC, dt: 0.06, rot: 0 };        // MeteorC_AnimationA 0.06 с
 const ROCK_E: Rock = { fr: RE, dt: 0.06, rot: 'up' };     // MeteorE_AnimationA 0.06 с (кадр смотрит вниз)
 /** Визуальный объект с временной шкалой: step(t) вернул false — убрать */
@@ -47,7 +47,7 @@ const XP54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6, cy: 0.5, fr: EX54 }; 
 const XP25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4, fr: EX25, dt0: 0.04, dt: 0.04 };   // слияние 5: Explosion25 ×11, 0.04/0.04 (case 0x19, c:25469+)
 const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 };  // слияние 35: Explosion93 ×12, 0.06; Area_Plus 0x3f0ccccd = 0.55 (первый: 0.9, урон ×1.5), c:26194
 // ульта 5 «Граунд Зеро» (ID 25, SpecialVar03 = 1, ExplosionAttack case 0x19): Material_MeteorH, BaseExplosionScale 0.6, Area_Plus 0.6, коллайдер (4.65, 4.25, 4), Apply_ExplosionID 0x7a (122)
-const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04 };
+const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04, k: 2 };
 const TR_H: Trail = { time: 0.8, color: 0xff1601 };   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); TODO ульта 5: цвет Material_MeteorH не найден — взят от MeteorD
 // ульта 35 «Гигантский удар» (ID 93, SpecialVar03 = 1, case 0x5d): Area_Plus 1.5, коллайдер (7.5, 10, 4) center (0, 0.5, 5), StunTime 0.15 (C_Battle_AllyExplosion.c:26194+)
 const XPU: Expl = { base: 0.23, plus: 1.5, cw: 7.5, ch: 10, cy: 0.5, fr: EX93, stun: 0.15 };
@@ -250,7 +250,7 @@ class Meteor extends DataSpell {
     const c = Math.cos(ang), s = Math.sin(ang);
     // лента под камнем; голова — Trail.localPosition = right × 2 (в масштабе камня), хвост — путь за time секунд
     const tail = tr ? this.img('mt_TrailMeteor', DEPTH.top - 0.1, false).setRotation(ang).setOrigin(1, 0.5).setTint(tr.color).setVisible(false) : null;
-    const rock = this.img(rk.fr[0], DEPTH.top, false).setRotation(rk.rot === 'ang' ? ang : rk.rot === 'up' ? ang - Math.PI / 2 : 0).setScale(PX * scale);
+    const rock = this.img(rk.fr[0], DEPTH.top, false).setRotation(rk.rot === 'ang' ? ang : rk.rot === 'up' ? ang - Math.PI / 2 : 0).setScale(PX * scale / (rk.k ?? 1));
     let i = 0, acc = 0;
     const place = () => rock.setPosition(x - c * (startU - stepU * i) * U, y - s * (startU - stepU * i) * U);
     place();
@@ -362,7 +362,7 @@ class Meteor extends DataSpell {
       // кратер MeteorLand 9 — чисто визуальный, без урона (§9.1)
       this.fall(x, y, rnd(68, 75) * DEG, 20, 0.52, 35, unityWait(0.035), 1.8, () => {
         this.explode(x, y, area, dmg * 9, XPH);
-        this.scorch(x, y, area * 1.1, T.land8);   // MeteorLand8 (Size×1.1)
+        this.scorch(x, y, area * 1.1 / 2, T.land8);   // MeteorLand8 (Size×1.1)
       }, ROCK_H, TR_H);
       return;
     }

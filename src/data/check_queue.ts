@@ -11,6 +11,25 @@ const s = (dir: string, pre: string, n: number, from = 1) =>
 const l = (dir: string, names: string[]) => names.map((n) => `vfx/${dir}/orig/${n}.webp`);
 
 export const CHECK_ORIG: Record<string, OrigAnim[]> = {
+  // ультимейты пачки 1 (кадры Resources/spritedata оригинала; у 35/10/24/34/51 своих спрайтов нет — кадры слияния)
+  'ult:5': [
+    { t: 'камень MeteorH', fr: l('meteor', ['MeteorH1', 'MeteorH2', 'MeteorH3']), dt: 0.04 },
+    { t: 'взрыв Explosion122', fr: s('meteor', 'Explosion122', 12), dt: 0.04 },
+    { t: 'кратер MeteorLand8', fr: l('meteor', ['MeteorLand8']), dt: 1 },
+  ],
+  'ult:35': [
+    { t: 'камень MeteorE (падает вертикально)', fr: l('meteor', ['MeteorE1', 'MeteorE2', 'MeteorE3', 'MeteorE4', 'MeteorE5']), dt: 0.06 },
+    { t: 'взрыв Explosion93', fr: s('meteor', 'Explosion93', 12), dt: 0.06 },
+  ],
+  'ult:10': [{ t: 'вихрь TornadoD (в игре пурпурный)', fr: l('cyclone', ['TornadoD0', 'TornadoD1', 'TornadoD1', 'TornadoD2', 'TornadoD2', 'TornadoD3']), dt: 0.04 }],
+  'ult:14': [
+    { t: 'шар TornadoI2/I3 (слоты 1 и 4 пустые — мигает)', fr: l('cyclone', ['TornadoI2', 'TornadoI2', 'TornadoI3', 'TornadoI3']), dt: 0.033 },
+    { t: 'взрыв в конце Explosion83', fr: s('cyclone', 'Explosion83', 12), dt: 0.055 },
+  ],
+  'ult:16': [{ t: 'луч Incinerate25_04..06 (ульта: цвет бирюзовый, с 7 лучей розовый; толще)', fr: s('ray', 'Incinerate25', 3, 4), dt: 0.05 }],
+  'ult:24': [{ t: 'взрыв Explosion87', fr: s('frostnova', 'Explosion87', 8), dt: 0.03 }],
+  'ult:34': [{ t: 'разряд Incinerate16', fr: s('eshock', 'Incinerate16', 11), dt: 0.04 }],
+  'ult:51': [{ t: 'взрыв Explosion105', fr: s('blizzard', 'Explosion105', 7), dt: 0.04 }],
   'combo:53': [{ t: 'дух UnitSpirit12 (D держится, потом A→B→C по 0.2 с)', fr: l('spirit', ['UnitSpirit12MotionA', 'UnitSpirit12MotionB', 'UnitSpirit12MotionC']), dt: 0.2 }],
   'spell:10': [{ t: '443: Explosion32', fr: s('meteor', 'Explosion32', 14), dt: 0.06 }, { t: '445: Explosion54', fr: s('meteor', 'Explosion54', 15), dt: 0.06 }],
   'combo:1': [

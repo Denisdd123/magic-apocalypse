@@ -796,13 +796,21 @@ button:disabled { opacity: 0.38; }
 .zonesel .zarrows button{width:64px;height:64px;font-size:28px;background:#141214;color:#ebe7df;border:1px solid #3a3438;border-radius:50%}
 .zonesel .zarrows button:disabled{opacity:.3}
 
-/* Экран ультимейта (showUltimate): основа — экран слияния; кнопка входа мерцает как Play_UltimateStartA */
-.ult h1 { color: #ffd65c; }
-.ult .mc-name { color: #ffd65c; }
-.ult > .mc-learn.ult-pick { --x: 0; }
-.ult > .ult-in { --y: 0; width: calc(var(--u) * 420); height: calc(var(--u) * 420); border-radius: 50%; border: none; padding: 0;
-  background: radial-gradient(circle, #fff 0%, #fff6d0 45%, rgba(255, 214, 92, 0) 70%); opacity: 0; animation: ultFade 0.6s linear forwards;
-  font-family: var(--head); font-size: calc(var(--u) * 44); color: #3a2a00; }
-.ult > .ult-in.ready { animation: ultFade 0s forwards, ultPulse 1.12s ease-in-out infinite; }
+/* Экран ультимейта (showUltimate) — Canvas_Ultimate оригинала, координаты от центра 720×1280 (y вверх) */
+.ult h1 { --y: 510; font-size: calc(var(--u) * 45); color: #fff; }
+.ult > .ult-ga { position: absolute; inset: 0; left: 0; top: 0; transform: none; background: #000; opacity: 0; animation: ultFade 0.6s linear forwards; }
+.ult > .ult-in { position: absolute; inset: 0; left: 0; top: 0; transform: none; width: 100%; height: 100%; border: none; border-radius: 0; padding: 0;
+  background: center / cover no-repeat; opacity: 0; animation: ultFade 0.6s linear forwards; }
+.ult > .ult-in:active { transform: none; }
+.ult > .ult-in.ready { animation: ultFade 0s forwards, ultPulse 1.12s linear infinite; }
 @keyframes ultFade { to { opacity: 1; } }
 @keyframes ultPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.82); } }
+.ult-pic { --y: 170; width: min(calc(var(--u) * 512), calc(var(--v) * 512)); height: min(calc(var(--u) * 512), calc(var(--v) * 512)); }
+.ult-name { --y: -150; width: calc(var(--u) * 560); font-family: var(--font); font-size: calc(var(--u) * 40); color: #fff; }
+.ult-pair { --y: -207; width: calc(var(--u) * 480); font-family: var(--font); font-size: calc(var(--u) * 24); color: #ffa8f4; }
+.ult-l, .ult-r { --y: -150; width: calc(var(--u) * 64); height: calc(var(--u) * 64); padding: 0; border: none; background: center / 100% 100% no-repeat; }
+.ult-l { --x: -260; } .ult-r { --x: 260; }
+.ult-l:disabled, .ult-r:disabled { opacity: 0.1; }
+.ult-line { --y: -255; width: calc(var(--u) * 420); height: calc(var(--u) * 4); background: center / 100% 100% no-repeat; filter: brightness(0.157); }
+.combos > .ult-eff { top: calc(50% + var(--v) * 295); transform: translateX(-50%); width: calc(var(--u) * 640); font-family: var(--font); font-size: calc(var(--u) * 24); line-height: 1.5; color: #fff; }
+.ult > .ult-pick { --x: 0; --y: -530; width: calc(var(--u) * 300); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); padding: 0; }

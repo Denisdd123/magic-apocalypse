@@ -124,7 +124,10 @@ export function testCrowd() {
 /** Сначала стартовый класс (если нужен), потом пункт */
 export function startTestItem(key: string) {
   testReset();
-  if (testNeedsClass(key)) applyClass(1);
+  if (key.startsWith('ult:')) { // ульта: класс из её условия (궁극기 조건; 25 — только подопытный, класс 1)
+    const u = COMBOS.find((x) => x.id === Number(key.slice(4)))?.ultimate;
+    applyClass(u && u.classId >= 1 && u.classId <= 24 ? u.classId : 1);
+  } else if (testNeedsClass(key)) applyClass(1);
   return applyTest(key);
 }
 

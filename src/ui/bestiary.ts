@@ -8,16 +8,17 @@ import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
 import { UNIT_STAT, ABILITY } from '../data/orig';
 import { MOB_METRIC, MOB_SPRITE, mobFile, ucolor } from '../game/mobLook';
 import { CHECK_QUEUE, CHECK_ORIG } from '../data/check_queue';
+import { ULT_DONE, ultPortrait } from '../data/ult';
 
 type Flag = 'ok' | 'look' | 'mech';
 interface Mark { f: Flag[]; note: string; t: number }
 interface Entry { key: string; tab: TabId; num: string; name: string; img: string; big?: boolean; tint?: string; sub: string; body: string }
-type TabId = 'spell' | 'combo' | 'art' | 'syn' | 'mob';
+type TabId = 'spell' | 'combo' | 'ult' | 'art' | 'syn' | 'mob';
 /** вкладка списка: обычные + «Проверка» (очередь CHECK_QUEUE) */
 type ListTab = TabId | 'chk';
 
-const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', 'Комбинации'], ['art', 'Артефакты'], ['syn', 'Синергии'], ['mob', 'Враги']];
-const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', art: 'Артефакт', syn: 'Синергия', mob: 'Враг' };
+const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', 'Комбинации'], ['ult', 'Ультимейты'], ['art', 'Артефакты'], ['syn', 'Синергии'], ['mob', 'Враги']];
+const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', ult: 'Ультимейт', art: 'Артефакт', syn: 'Синергия', mob: 'Враг' };
 const FLAGS: [Flag, string][] = [['ok', 'Всё хорошо'], ['look', 'Вид не так'], ['mech', 'Работает не так']];
 const LS = 'ma-bestiary-v1';
 /** выбранные свойства заклинаний для режима проверки: { id заклинания: [id свойств] } */
@@ -47,6 +48,15 @@ function entries(): Entry[] {
     const props = Object.entries(s.props).map(([lv, ps]) => `<div class="bst-prow" data-lv="${lv}"><span class="bst-mut">ур. ${lv}</span><button data-p="0">—</button>${ps.map((p) => `<button data-p="${p.id}">${esc(p.name)}</button>`).join('')}</div>`).join('');
     out.push({ key: 'spell:' + s.id, tab: 'spell', num: String(s.id), name: s.name, img: artUrl('spell_' + s.key), sub: `макс. ур. ${s.maxLevel}`,
       body: `<p>${esc(s.desc)}</p><p class="bst-mut">${esc(s.base.note)}</p>${props ? `<h4>Свойства для проверки</h4><div class="bst-props" data-sid="${s.id}">${props}</div>` : ''}` });
+  }
+  // ультимейты (궁극기): по слияниям с условием-классом; «сделан» — есть ветка в заклинании (ULTIMATES.md)
+  for (const c of COMBOS) {
+    const u = c.ultimate;
+    if (!u || !u.classId) continue;
+    const done = ULT_DONE.has(c.id);
+    out.push({ key: 'ult:' + c.id, tab: 'ult', num: String(c.id), name: u.name, img: ultPortrait(c.id), big: true,
+      sub: `${esc(c.name)} · ${u.classId === 25 ? 'подопытный «Тыквоголовый Джек»' : `класс и подопытный «${esc(u.className)}»`}`,
+      body: `<p>${esc(u.text)}</p><p class="bst-mut">Открывается: пройдено 12 зон, изучено слияние «${esc(c.name)}», 99 уровень. Проверка: класс из условия, слияние и 99 уровень сразу — нажми на экран, листай, «Изучить».</p>${done ? '' : '<p class="bst-chk">Эффект ульты ещё не сделан — экран выбора проверить можно, усиления нет.</p>'}` });
   }
   for (const c of COMBOS) {
     const nm = (id: number) => SPELL_BY_ID[id]?.name ?? ABILITY[id]?.name ?? '?';
