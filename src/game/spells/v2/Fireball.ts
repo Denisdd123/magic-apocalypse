@@ -218,10 +218,10 @@ class Fireball extends DataSpell {
       alpha: (b) => (b.t < live ? 1 : 1 - 0.2 * Math.floor((b.t - live) / TICK)),
       step: (b) => {
         const d = b.data;
-        // тик 0.03 с: смещение BulletSpeed·0.02·0.6·100/(100+11n) ед.
+        // тик 0.03 с: смещение BulletSpeed·0.018·100/(100+11n) ед. (Constellation_Moving, 0x635ffc = 0.018; fireball.md:259)
         while (d.acc + TICK <= b.t && d.n < 100) {
           d.acc += TICK; d.n++;
-          const v = MSPEED * this.speedMul * 0.02 * 0.6 * 100 / (100 + 11 * d.n) * U;
+          const v = MSPEED * this.speedMul * 0.018 * 100 / (100 + 11 * d.n) * U;
           d.ox += Math.cos(b.ang) * v; d.oy += Math.sin(b.ang) * v;
         }
         b.x = W.player.x + d.ox; b.y = W.player.y + d.oy;
@@ -253,7 +253,7 @@ class Fireball extends DataSpell {
       // коллайдер 0.6 × 0.5; кадры Bullet26_01..03 по 0.06 с (Fireball_Com01_Animation)
       const sx = S * 0.5, sy = S * 0.4 + 0.16;
       this.bullets.fire({
-        x: P.x, y: P.y, ang, sp: 0.6 * MSPEED * this.speedMul * U, life: 60 * TICK,
+        x: P.x, y: P.y, ang, sp: (MSPEED * this.speedMul * 0.018 / TICK) * U, life: 60 * TICK,   // Fireball_Com01_Moving: pos += BulletSpeed·0.018 за тик (fireball.md:367)
         tex: B26[0], frames: B26, frameDt: 0.06, scaleX: sx, scaleY: sy, normal: true,
         hl: 0.3 * sx * U, hw: 0.25 * sy * U, pierce: 999, dmg, src: this.def.id,
         // ExplosionAttack 26: Explosion26_01..11, окно урона 0.03 с, затем кадр 0.05 с
