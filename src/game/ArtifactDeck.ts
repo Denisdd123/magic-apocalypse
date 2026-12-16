@@ -71,10 +71,13 @@ export class ArtifactDeck {
   /** ApplyLegendaryArtifactRanObtain_ON («Золотая рулетка») */
   roulette = false;
 
-  constructor() {
+  /** zone — Game_AreaID: в зонах 13/14 из пулов обеих колод убраны 95 «Пространственно-временной контур» (P), в 14 ещё 152 «Ясновидение» (A) — spawn.md:1017, :1119 */
+  constructor(zone = 1) {
+    const zoneCut = (A: number[], P: number[]) => { if (zone === 13 || zone === 14) remove(P, 95, 8); if (zone === 14) remove(A, 152, 8); };
     // ---- колода сундуков ----
     const pools = gradePools();
     const [, , A, P, S] = pools;
+    zoneCut(A, P);
     remove(P, 66, 2); remove(P, 116); remove(P, 162); remove(P, 168, 8); remove(P, 193, 3);
     remove(P, 214, 2); remove(P, 222, 2); remove(A, 218);
     const reserved: number[] = [];
@@ -103,6 +106,7 @@ export class ArtifactDeck {
     // ---- колода торговца ---- (легендарных у него нет)
     const m = gradePools();
     const [, mB, mA, mP] = m;
+    zoneCut(mA, mP);
     remove(mP, 66, 2); remove(mP, 116); remove(mP, 162, 2); remove(mP, 168, 4); remove(mP, 193, 4);
     remove(mA, 69, 8); remove(mP, 182, 8); remove(mP, 198, 8); remove(mP, 214, 8); remove(mP, 222, 8);
     remove(mB, 217, 8); remove(mA, 218, 8); remove(mA, 219, 8);

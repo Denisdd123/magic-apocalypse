@@ -389,7 +389,7 @@ const MASK = 8191;
 export class ArtifactSet {
   owned: string[] = [];
   /** колоды сундуков и торговца этого забега */
-  deck = new ArtifactDeck();
+  deck = new ArtifactDeck(W.waves?.zone ?? 1);
   /** MerchantNum: сколько раз приходил торговец (растёт на отметке времени) */
   merchantNum = 0;
   synergies = new Set<string>();

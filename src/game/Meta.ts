@@ -125,8 +125,9 @@ export function applyMetaStart() {
   });
   W.player.hp = s.maxHp; // макс. HP мог вырасти (Живучесть)
   const sel = SUBJECTS[meta.sel - 1];
-  // «Чародей» + Game_AreaMaxNum ≥ 12 → артефакт 209 — у нас одна зона, условие не выполняется
-  for (const num of sel?.arts ?? []) { const id = artifactIdByNum(num); if (id) W.artifacts.add(id); }
+  // подопытный 1 + Game_AreaMaxNum > 11 → ещё артефакт 209 «Свободный стрелок» (Start_Ability, V_Ability_Manager.c:4611, 0xd1)
+  const arts = [...(sel?.arts ?? []), ...(meta.sel === 1 && maxZone() > 11 ? [209] : [])];
+  for (const num of arts) { const id = artifactIdByNum(num); if (id) W.artifacts.add(id); }
   run.cellGold = 0; run.killGold = 0; run.killInc = 0.05; run.credited = false;
   run.applyInc = killApply();
 }
