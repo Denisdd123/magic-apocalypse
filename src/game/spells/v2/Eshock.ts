@@ -82,7 +82,7 @@ interface Shock {
  * 472 Сверхпроводимость (ID 57: по одному каждые 0.15 с в ближайшего, ±12°, Incinerate16, жизнь 0.63 с).
  * Слияния (StartInformation_B, docs/orig/spells/eshock.md §9.3–9.5):
  *  34 Сердце грозы — Play_Electric, ID 92 (ElectricF): масштаб ElectricSize, высота 0.18, на 0.13 с заряд делится на 2
- *     (каждый ×0.8 урона и размера), глубина 1–3, урон ×8; ульта «Арка» (ID 114) не делается;
+ *     (каждый ×0.8 урона и размера), глубина 1–3, урон ×8; ульта «Арка» (ID 114) — arc(), ElectricFU_Animation;
  *  22 Буйство — Play_Electric_Com01: 3–7 залпов через 0.16 с, ID 85 (Incinerate28, масштаб 1.05×0.925·Size, +1.285 ед., ElectricE), урон ×8;
  *  47 Дыхание молнии — Play_Electric_Com03: Num раз по 4 разряда ID 101 по направлению движения, веер Aim 240 (±48°), через 0.075 с
  *     (Incinerate32, масштаб 1.8 × (0.5·Size + 0.8), +1.25 ед., ElectricG), урон ×6 в коде (текст ×7);
@@ -96,6 +96,9 @@ class Eshock extends DataSpell {
   private shocks: Shock[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
   private seq: { done: boolean; co: Co }[] = [];
+
+  /** ульта: Z.List_ApplyUltimateON.Contains(n) (Play_Electric @0x106793c) */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
   // ———— числа (StartInformation_B) ————
   private get sizePct(): number { return this.pctOf('size') + W.stats.size * 100; }
@@ -156,6 +159,12 @@ class Eshock extends DataSpell {
         const P = W.player;
         for (let k = 0; k < this.count; k++) {
           const ang = Math.random() * Math.PI * 2;
+          if (this.ult(34)) {
+            // Ульта 34 «Арка» (Play_Electric, eshock.md стр. 52): разряды по одному, после каждого (и последнего) Wait(0.03); BulletID 114
+            this.run(this.arc(P.x, P.y, ang));
+            yield 0.03;
+            continue;
+          }
           if (this.hasCombo(34)) this.run(this.heart(P.x, P.y, ang));
           else if (this.hasProp(471)) this.run(this.high(P.x, P.y, ang));
           else {
@@ -165,7 +174,8 @@ class Eshock extends DataSpell {
         }
         if (i < this.attackNum) yield 0.225;
       }
-      yield this.pSpeed * this.fifth();
+      // ульта 34: wait = ElectricPSpeed + 0.3 (0x7363e0), дальше та же логика castNum / ×0.5
+      yield (this.pSpeed + (this.ult(34) ? 0.3 : 0)) * this.fifth();
     }
   }
 
@@ -228,6 +238,7 @@ class Eshock extends DataSpell {
     if (k === 472) this.run(this.superB(P.x, P.y, Math.atan2(ty - P.y, tx - P.x) + rnd(-60, 60) * 0.2 * DEG));
     else if (k === 10022) this.run(this.shockE(P.x, P.y, ang));
     else if (k === 10047) this.run(this.shockG(P.x, P.y, Math.atan2(P.faceY, P.faceX)));
+    else if (this.ult(34)) this.run(this.arc(P.x, P.y, ang));
     else if (this.hasCombo(34)) this.run(this.heart(P.x, P.y, ang));
     else if (this.hasProp(471)) this.run(this.high(P.x, P.y, ang));
     else this.run(this.shockA(P.x, P.y, ang, this.size * rnd(0.92, 1.15), this.hasProp(470) ? ((1 + Math.random() * 3) | 0) * 10 : 0));
@@ -340,6 +351,45 @@ class Eshock extends DataSpell {
         }
       }
       yield w;
+    }
+    this.remove(sh);
+  }
+
+  /**
+   * ElectricFU_Animation (ульта 34 «Арка», ID 114; C_Battle_AllyBullet.c:2446 / BulletAttack case 0x72 :22438).
+   * Геометрия и кадры — как у 472 (ElectricB): коллайдер высота 0.85, корень +0.8 ед. вперёд (+0.45 первому), SV = Random(2,5)·10;
+   * масштаб (S·0.9 + 0.185, S·0.8 + c); на шаге 7 при SV ≥ 10 — ОДНА ветка из EndPoint01 (не две, урон не падает ×0.8, размер ×0.925), SV − 9.
+   * Паузы шагов: 0.03 0.03 0.03 0.04 0.05 0.03 0.05 0.05 0.03 0.05 0.04 0.03 0.03 0.03. Урон ×12 (levelup.md §7b, строка 34) поверх ×8 слияния.
+   * TODO ульта 34: константа y-масштаба (S·0.8 + ?) в декомпиляции потеряна (fVar38) — взято 0.185 как у x; BulletSize — как у ID 92 (ElectricSize);
+   * вид ульты 34 — спрайтов Incinerate (SpriteList[16] ID 114) нет, берём Incinerate16 (кадры 472, та же сетка шагов).
+   */
+  private *arc(px: number, py: number, ang: number, bs = this.size, chain = -1): Generator<number, void, unknown> {
+    const dmg = this.damage * 12;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    let ox = px + c * 0.8 * U, oy = py + s * 0.8 * U;
+    if (chain === -1) { ox += c * 0.45 * U; oy += s * 0.45 * U; chain = (2 + ((Math.random() * 3) | 0)) * 10; }
+    const sx = bs * 0.9 + 0.185, sy = bs * 0.8 + 0.185;
+    const sh = this.add(ox, oy, ang, sx, dmg, 0.85 * sy / 2 * U, I16[0]);
+    sh.on = true;
+    const W_ = [0.03, 0.03, 0.03, 0.04, 0.05, 0.03, 0.05, 0.05, 0.03, 0.05, 0.04, 0.03, 0.03, 0.03];
+    const d = 2.85 * sx * U;
+    for (let i = 0; i < STEPS_B.length; i++) {
+      const [vis, cx, w0] = STEPS_B[i];
+      if (i === 7 && chain >= 10) {
+        // EndPoint01 = корень + 5.7·scale; k = SV mod 10: чётное — назад к началу (Aim 200), нечётное — к EndPoint02 (6.0), Aim 80
+        const ex = ox + c * 5.7 * sx * U, ey = oy + s * 5.7 * sx * U, k = chain % 10;
+        const tx = k % 2 === 0 ? px : ox + c * 6.0 * sx * U, ty = k % 2 === 0 ? py : oy + s * 6.0 * sx * U;
+        const aim = k % 2 === 0 ? 200 : 80;
+        const a = Math.atan2(ty - ey, tx - ex) + rnd(-aim, aim) * 0.2 * DEG;
+        // ребёнок: BulletAttack в EndPoint01, корень +0.8 ед. вперёд добавляет сам arc (как в оригинале)
+        this.run(this.arc(ex, ey, a, bs * 0.925, chain - 9));
+      }
+      if (i === 12) sh.on = false;
+      else if (w0 > 0) { sh.a = cx - w0 / 2 + 2.85; sh.b = cx + w0 / 2 + 2.85; }
+      const f = FRAMES_B[i];
+      sh.img.setVisible(vis && f >= 0);
+      if (f >= 0) sh.img.setTexture(I16[f]).setPosition(sh.x + c * d, sh.y + s * d).setScale(sx * PX, sy * PX);
+      yield W_[i];
     }
     this.remove(sh);
   }

@@ -56,14 +56,17 @@ class Frostnova extends DataSpell {
   private rifts: Rift[] = [];
   /** StunResistance врагов (по id): 1 → ×0.67 после каждого оглушения */
   private stunRes = new Map<number, number>();
+  private ground: Phaser.GameObjects.Rectangle | null = null;
 
   /** Area = (100 + AreaU − AreaD + MSizeU)% */
   private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 5.5) * this.cdGlobal); }
   /** FreezeTime 1.0 с × (100 + эффект 75)% */
   private get freezeT(): number { return this.stat('duration', 1) * W.stats.durMul; }
+  /** ульта: Z.List_ApplyUltimateON.Contains(n) */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
   private get bulletId(): number {
-    if (this.hasCombo(24)) return 87;
+    if (this.hasCombo(24)) return this.ult(24) ? 117 : 87;   // ульта 24: BulletID_IceNova = 117 (@0x11dbd70, levelup.md §7b)
     if (this.hasCombo(31)) return 91;
     if (this.hasProp(398)) return 30;
     if (this.hasProp(399)) return 35;
@@ -78,7 +81,7 @@ class Frostnova extends DataSpell {
   }
 
   destroy() {
-    this.co = null; this.hits.length = 0; this.stunRes.clear();
+    this.co = null; this.hits.length = 0; this.stunRes.clear(); this.ground?.destroy(); this.ground = null;
     for (const r of this.rifts) { r.main.destroy(); r.sub.destroy(); r.gr.destroy(); }
     this.rifts.length = 0;
   }
@@ -103,8 +106,8 @@ class Frostnova extends DataSpell {
           this.nova(x, y, this.dmg * k, this.area * k, 1.33, 3.3, false, 0, true);
           if (n < 2) yield 0.33;
         }
-      } else if (id === 87) {
-        yield* this.blossom();
+      } else if (id === 87 || id === 117) {
+        yield* this.blossom(id === 117);
       } else if (id === 48) {
         this.quake(P.x, P.y, 0.875, 5);
       } else if (id === 91) {
@@ -127,7 +130,13 @@ class Frostnova extends DataSpell {
     // Абсолютный ноль: ещё 0.03 с коллайдер ×1.25 без урона — только заморозка (список задетых тот же)
     if (abs) this.hits.push({ x, y, t: 0, half: half * 1.25, dmg: 0, hits: hitSet, kind: 'abs', done: false });
     const sc = base * area * PX;
-    if (base === 1.45) {
+    if (base === 1.2) {
+      // Explosion117_Animation (frostnova.md «7-й круг»): как 87 — 8 кадров по 0.03 с, z = Random(0, 361)°.
+      // TODO ульта 24: вид ульты — спрайтов Explosion117_01..08 нет в game/public, берём Explosion87; цвет кадров 1/2/7/8 не снят — тинт как у 87
+      W.fx.anim(x, y, EX87, 0.03, 0.03, sc, sc, {
+        hook: (img, _t, f) => { img.setRotation(rot).setTint(f === 0 ? 0xe7faff : 0xbcf0ff).setAlpha(0.9); },
+      });
+    } else if (base === 1.45) {
       // Explosion87_Animation: 8 кадров по 0.03 с (01 — окно коллайдера), поворот z = Random(0, 361)°, масштаб area (с k) × 1.45;
       // цвет кадра 01 (0.905, 0.98, 1, 0.9), кадры 02..08 (0.737, 0.941, 1, 0.9)
       W.fx.anim(x, y, EX87, 0.03, 0.03, sc, sc, {
@@ -213,10 +222,23 @@ class Frostnova extends DataSpell {
     });
   }
 
-  /** Снежное цветение (87): до 24 взрывов через 0.04 с, каждый в новом ближайшем враге (≤ 28 ед.) */
-  private *blossom(): Generator<number, void, unknown> {
+  /**
+   * Снежное цветение (87): до 24 взрывов через 0.04 с, каждый в новом ближайшем враге (≤ 28 ед.).
+   * Ульта 24 (BulletID 117; Play_IceNova @0x1073898, frostnova.md «третий круг»): до 45 взрывов через 0.035 с, k = 1/(1 + 0.0235·n),
+   * BaseScale 1.2 + Area_Plus 0.15, коллайдер 2.65; Damage ×2 (levelup.md §7b-числа, строка 24); подложка EffectGround
+   * (0.94, 0.98, 1, 0.25) на серию, потом alpha 0.25 − 0.025·i, i = 1..9, шаг 0.04 с.
+   */
+  private *blossom(ult = false): Generator<number, void, unknown> {
     const used = new Set<number>();
-    for (let n = 0; n < 24; n++) {
+    const N = ult ? 45 : 24, wait = ult ? 0.035 : 0.04;
+    let ground: Phaser.GameObjects.Rectangle | null = null;   // чистится в destroy() через this.ground
+    if (ult) {
+      // TODO ульта 24: размер/позиция EffectGround не сняты — рисуем на весь экран
+      ground = W.scene.add.rectangle(0, 0, 1, 1, 0xf0faff, 0.25).setOrigin(0).setDepth(0.5);
+      this.ground = ground;
+      const v = W.scene.cameras.main.worldView; ground.setPosition(v.x, v.y).setSize(v.width, v.height);
+    }
+    for (let n = 0; n < N; n++) {
       const P = W.player;
       let best: Enemy | null = null, bd = Infinity;
       for (const e of W.enemies.list) {
@@ -226,9 +248,20 @@ class Frostnova extends DataSpell {
       }
       if (!best || bd > BLOSSOM_RANGE) break;
       used.add(best.id);
-      const k = 1 / (1 + 0.05 * (n + 1));
-      this.nova(best.x, best.y, this.dmg * k, this.area * k, 1.45, 3, false, Math.random() * Math.PI * 2);
-      if (n < 23) yield 0.04;
+      if (ult) {
+        const k = 1 / (1 + 0.0235 * (n + 1));
+        // Area = IceNovaArea·k; scale = BaseScale·Area + Area_Plus → пересчитываем в «area» для nova(base 1.2)
+        const area = (1.2 * this.area * k + 0.15) / 1.2;
+        this.nova(best.x, best.y, this.dmg * 2 * k, area, 1.2, 2.65, false, Math.random() * Math.PI * 2);
+      } else {
+        const k = 1 / (1 + 0.05 * (n + 1));
+        this.nova(best.x, best.y, this.dmg * k, this.area * k, 1.45, 3, false, Math.random() * Math.PI * 2);
+      }
+      if (n < N - 1) yield wait;
+    }
+    if (ground) {
+      for (let i = 1; i < 10; i++) { ground.setAlpha(0.25 - 0.025 * i); yield 0.04; }
+      ground.destroy(); this.ground = null;
     }
   }
 

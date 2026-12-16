@@ -18,6 +18,8 @@ import { ORIG_UNIT as ORIG_U } from '../game/Enemies';
 interface StandOpts {
   key?: string; keys?: string[]; cls?: number; sec?: number;
   cat?: 0 | 1 | 2 | 4; mob?: number; n?: number; dist?: number; hp?: number; still?: boolean; level?: number;
+  /** номер слияния: сразу взять его ультимейт (Button_Ultimate_Decision) */
+  ult?: number;
 }
 interface Row { src: string; dmg: number; hits: number; dps: number; perHit: number; targets: number }
 
@@ -31,6 +33,7 @@ export async function dmgStand(o: StandOpts) {
   sc.testQ = []; sc.startRun(keys[0]);
   if (o.cls) applyClass(o.cls);
   for (const k of keys) applyTest(k);
+  if (o.ult) W.book.learnUlt(o.ult);
   if (o.level) W.player.level = o.level;
   W.enemies.updateSpawner = () => {};
   W.zone.update = () => {};

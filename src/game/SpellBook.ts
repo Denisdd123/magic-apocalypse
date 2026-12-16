@@ -616,6 +616,10 @@ export class SpellBook {
     if (this.classId === 19 && P.level % 10 === 0) W.pickups.chestAt(5);
     this.ultOn = j;
     if (!meta.ultBook.includes(j)) { meta.ultBook.push(j); saveMeta(); }
+    // StartInformation_B пересчитывает ветку ульты: перезапуск основы слияния, как в applyCombo
+    const c = COMBOS.find((x) => x.id === j);
+    const base = c && this.spells.get(KEY_BY_ID[c.base.spell]);
+    if (base) { base.destroy(); base.onChange(); }
     this.refunds = 0;
   }
 

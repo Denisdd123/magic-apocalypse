@@ -66,6 +66,11 @@ class Blizzard extends DataSpell {
   private coldT = 0;
   private coldStack = 0;
 
+  /** ульта: Z.List_ApplyUltimateON.Contains(n) (Play_Blizzard_Com03 @0x106576c) */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+  /** затемнение земли ульты 51 (SpriteRenderer(this+0x6c8) = (0, 0, 0, 0.2)) */
+  private dim: Phaser.GameObjects.Rectangle | null = null;
+
   private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 6) * this.cdGlobal); }
   private get aSpeed(): number { return Math.max(0.01, this.stat('interval', ASPEED)); }
@@ -78,6 +83,7 @@ class Blizzard extends DataSpell {
 
   destroy() {
     this.coldEnd();
+    this.dim?.destroy(); this.dim = null;
     for (const v of this.vis) v.img.destroy();
     for (const i of this.pool) i.destroy();
     this.vis = []; this.pool = []; this.co = null; this.frzRes.clear();
@@ -86,6 +92,7 @@ class Blizzard extends DataSpell {
   update(dt: number) {
     if (!this.co) this.onChange();
     this.co!.update(dt);
+    if (this.dim) { const v = W.scene.cameras.main.worldView; this.dim.setPosition(v.x, v.y).setSize(v.width, v.height); }   // затемнение ульты 51 — на весь экран
     if (this.storm && this.hasProp(506) && !this.hasProp(508)) {
       // ColdSeason: стек +1 сразу и далее раз в 1.0 с
       this.coldT -= dt;
@@ -154,11 +161,13 @@ class Blizzard extends DataSpell {
    *  «КД уменьшается пропорционально количеству» (при 20 шт. ≈ 0.12 с между сосульками, а не 4 с) */
   private get genPSpeed(): number {
     const p = this.cdOrig(this.data.base.cd ?? 6) * this.cdGlobal;
-    return Math.max(0.05, (p + 2) / (this.count * 0.5 + 40));
+    // ульта 51: BlizzardPSpeed ×12.5 поверх (levelup.md §7b-числа, строка 51; StartInformation_B 0x11debac)
+    return Math.max(0.05, (p + 2) / (this.count * 0.5 + 40)) * (this.ult(51) ? 12.5 : 1);
   }
 
   /** Play_Blizzard_Com03 (51): по одной сосульке D, k = 1..3, между ними wait(PSpeed) — бесконечно, PSpeed см. genPSpeed */
   private *genesis(): Generator<number, void, unknown> {
+    if (this.ult(51)) { yield* this.cosmos(); return; }
     yield this.genPSpeed;
     for (;;) {
       for (let k = 1; k < 4; k++) {
@@ -171,6 +180,34 @@ class Blizzard extends DataSpell {
         this.fall(x, y, rnd(70, 75) * DEG, 17.5, 0.35, 50, NEEDLE_D[0], 1, 0, () => this.explode(x, y, d, ex, true, 6 * 0.045), NEEDLE_D, 0.06);
         yield this.genPSpeed * this.fifth();
       }
+    }
+  }
+
+  /**
+   * Ульта 51 «Космос» (Play_Blizzard_Com03, ветка Contains(51), blizzard.md §9 / «10.2»; BulletID 119, Bullet_Create 0x1041ba8, ExplosionAttack 0x11935c8):
+   * затемнение земли (0, 0, 0, 0.2); wait(PSpeed); 10 волн × 5 сосулек (SV01 = 1..5), после каждой волны wait 0.045; затем wait 0.1 и wait(PSpeed) (×0.5 синергия).
+   * Точка = маг + (Random(±3.7), Random(±5.9)); сосулька BlizzardE: старт 20 ед., 40 тиков × 0.5 ед. (1.2 с), −70…−75°, scale 1, кадры D по 0.06 с;
+   * взрыв: Explosion105 (кадры) с паузой 0.04, коллайдер 3.0, r = Random(0.7, 0.85): Area·r, урон ×r·0.85, scale = 0.33·Area·r + 0.25, заморозка как у 105.
+   * Урон ×3.25 поверх ×30 слияния (levelup.md §7b), PSpeed ×12.5 — в genPSpeed.
+   * TODO ульта 51: когда гаснет затемнение — не найдено (держим, пока жива метель); спрайт Explosion119 отдельный не нужен (Explosion105_Animation), размер затемнения — весь экран.
+   */
+  private *cosmos(): Generator<number, void, unknown> {
+    this.dim = W.scene.add.rectangle(0, 0, 1, 1, 0x000000, 0.2).setOrigin(0).setDepth(DEPTH.zone);
+    yield this.genPSpeed;
+    for (;;) {
+      for (let t = 1; t <= 10; t++) {
+        for (let k = 1; k <= 5; k++) {
+          const x = W.player.x + rnd(-3.7, 3.7) * U, y = W.player.y - rnd(-5.9, 5.9) * U;
+          const r = rnd(0.7, 0.85);
+          const ex: Ex = { base: 0.33 * r, plus: 0.25, coll: 3, frames: EX105F, vb: 0.33 * r, vp: 0.25, anim: { f0: 0.04, f: 0.04, last: 0.08 } };
+          const d = this.dmg * 3.25 * r * 0.85;   // урон фиксируется при Bullet_Create
+          // BlizzardE_AnimationB: старт 20, 40 × 0.5, scale 1; TODO ульта 51: Trail (0.6 с) не рисуем, как и у D
+          this.fall(x, y, rnd(70, 75) * DEG, 20, 0.5, 40, NEEDLE_D[0], 1, 0, () => this.explode(x, y, d, ex, true, 6 * 0.04), NEEDLE_D, 0.06);
+        }
+        yield 0.045;
+      }
+      yield 0.1;
+      yield this.genPSpeed * this.fifth();
     }
   }
 

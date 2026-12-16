@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
+import { classDmgMul } from '../../classState';
 import { DataSpell, defFromData } from '../DataSpell';
 import { boxDamage, Co, OrigBullets, PX, U, TICK } from './_orig';
 
@@ -73,6 +74,9 @@ const ELEC: [number, number, number][] = [[0, 0.03, 0], [1, 0.03, 1], [-1, 0.03,
   [-1, 0.03, 0], [4, 0.06, 1], [5, 0.05, 1], [6, 0.04, 1], [7, 0.03, 1]];
 const ELEC_T = ELEC.map((_, i) => ELEC.slice(0, i).reduce((s, e) => s + unityWait(e[1]), 0));
 
+/** ульта 14: Explosion118_Animation_A (C_Battle_AllyExplosion.c:5767): [время от начала, сторона коллайдера] — 4.5 → 7.3, на кадре 9 (0.49 с) размер 7.5 и сразу выкл. */
+const BOOM: [number, number][] = [[0, 4.5], [0.04, 5], [0.09, 5.5], [0.14, 6.2], [0.19, 6.5], [0.25, 6.7], [0.31, 6.9], [0.37, 7.1], [0.43, 7.3]];
+
 type Kind ='a' | 'c' | 'b' | 'orbit' | 'neutron' | 'typhoon' | 'super' | 'hole';
 
 interface Wind {
@@ -91,6 +95,8 @@ interface Wind {
   /** 104: ApplyCulVar (альфа) и UnitApply_StunTime (тают каждый тик) */
   cul: number; stun: number;
   ox: number; oy: number;
+  /** ульта 14 «Омега»: вихрь Омега (взрыв в конце); a0 — альфа ульты 10 «Тьма» (0.8 вместо 0.7) */
+  ult?: boolean; a0?: number;
   img: Phaser.GameObjects.Image;
   tex: string;
 }
@@ -115,6 +121,10 @@ class Cyclone extends DataSpell {
   private alive = 0;
   /** артефакт 141: счётчик вихрей до усиленного */
   private powerN = 0;
+  /** ульта 10 «Тьма»: Apply_TornadoCastNumB (Play_Void) — каждый второй каст силён */
+  private voidAlt = false;
+  /** взрывы ульты 14 (Explosion118_Animation_A): коллайдер растёт по кадрам */
+  private booms: { x: number; y: number; sc: number; dmg: number; t: number; i: number; hits: Set<number> }[] = [];
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.2, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
@@ -129,7 +139,7 @@ class Cyclone extends DataSpell {
   destroy() {
     for (const w of this.winds) w.img.destroy();
     for (const i of this.pool) i.destroy();
-    this.winds = []; this.pool = []; this.co = null;
+    this.winds = []; this.pool = []; this.co = null; this.booms = [];
     this.bolts.destroy();
   }
 
@@ -137,6 +147,16 @@ class Cyclone extends DataSpell {
     if (!this.co) this.onChange();
     this.co!.update(dt);
     this.bolts.update(dt);
+    for (let i = this.booms.length - 1; i >= 0; i--) {
+      const b = this.booms[i];
+      b.t += dt;
+      while (b.i < BOOM.length && b.t >= BOOM[b.i][0]) {
+        const h = (BOOM[b.i][1] / 2) * b.sc * U;
+        boxDamage(b.x, b.y, 0, h, h, b.dmg, this.def.id, b.hits);
+        b.i++;
+      }
+      if (b.i >= BOOM.length) { this.booms[i] = this.booms[this.booms.length - 1]; this.booms.pop(); }
+    }
     for (let i = this.winds.length - 1; i >= 0; i--) {
       const w = this.winds[i];
       if (!this.step(w, dt)) {
@@ -152,18 +172,23 @@ class Cyclone extends DataSpell {
     if (this.once) { yield* this.pandora(); this.castDone = true; return; }
     if (this.hasCombo(50)) { yield* this.blackHole(); return; }
     if (this.hasCombo(39)) { yield* this.superTyphoon(); return; }
-    if (!this.once) yield this.pSpeed;
+    if (!this.once) yield this.pSpeed * (this.ult(10) ? 0.85 : 1);   // ульта 10: TornadoPSpeed ×0.85 (StartInformation_B)
     for (;;) {
       if (this.hasCombo(50)) { yield* this.blackHole(); return; }
       if (this.hasCombo(39)) { yield* this.superTyphoon(); return; }
       if (this.hasProp(463)) {
         // Play_Void: по одному через 0.35 с, Num штук, затем КД. Слияние 10 (StartInformation_B @0x11da834) — та же Play_Void
         // (+ Play_TornadoMid_Rotation01), только ApplyID 76; ветка «+461» (Num−2, время ×0.5, КД ×2) недостижима: 461 и 463 взаимоисключающие
-        for (let i = 0; i < this.num; i++) {
-          this.make(this.hasCombo(10) ? 'orbit' : 'b', this.hasCombo(10) ? rnd(0, 24) * DEG : 0);
-          if (i < this.num - 1) yield VOID_DELAY;
+        // Ульта 10 «Тьма» (Play_Void, C_Battle_AllyUnit.c:32580-32610): в начале серии первый каст — обычный (SpecialVar01 = 0),
+        // каждый второй — SpecialVar01 = 1, серия из ОДНОГО вихря (ApplyTornadoNum = 0): урон ×4, коллайдер 2.5, scale Size·0.225 + 0.65, α 0.8
+        const u10 = this.ult(10), strong = u10 && this.voidAlt;
+        if (u10) this.voidAlt = !this.voidAlt;
+        const cnt = strong ? 1 : this.num;
+        for (let i = 0; i < cnt; i++) {
+          this.make(this.hasCombo(10) ? 'orbit' : 'b', this.hasCombo(10) ? rnd(0, 24) * DEG : 0, undefined, strong);
+          if (i < cnt - 1) yield VOID_DELAY;
         }
-        yield this.pSpeed * this.fifth();
+        yield this.pSpeed * (u10 ? 0.85 : 1) * this.fifth();
         continue;
       }
       const P = W.player;
@@ -259,14 +284,32 @@ class Cyclone extends DataSpell {
     return this.dmgOf(this.data.base.dmgPct ?? 100, 3 * time) * (3 * this.num + 8) / 8;
   }
 
+  /**
+   * Ульта 14 «Омега» (levelup.md §7b-числа): TornadoDamage = BaseDamage × (100 + MTimeU)% × clamp × Attack × 50 — длительность превращается в урон,
+   * бонус урона слияния ×10 заменяется (процент урона заклинания в формуле не участвует). MTimeU — как в holeDmg: % длительности + общий.
+   * TODO ульта 14: clamp (100 − MTimeD) не учтён (понижения длительности нет в нашей модели); % урона заклинания/магии в формуле отсутствует (по библии) — проверить на живом.
+   */
+  private omegaDmg(): number {
+    const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
+    const pct = (this.data.base.dmgPct ?? 100) * (1 + time / 100) * 50 * this.dmgMul * this.castDmg * classDmgMul(this.data.key);
+    return W.stats.spellDamage(pct, 1 + W.stats.comboDmg, true);
+  }
+
+  /** Конец Омеги (Tornado_AnimationE_U @0x11bf3a4): ExplosionAttack ID 118, урон = FirstAttack × 3, Area = scale вихря, взрыв scale = Area·0.5 */
+  private omegaBoom(w: Wind) {
+    // TODO ульта 14: кадры Explosion83_01..12 (research/orig_sprites/effects) не в game/public — вид взрыва не рисуется, только урон; оглушение/заморозка вихря не перенесены
+    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set() });
+  }
+
   // ———— создание (TornadoAttack) ————
-  private make(kind: Kind, ang: number, pw?: [number, number]) {
+  private make(kind: Kind, ang: number, pw?: [number, number], strong = false) {
     const P = W.player;
     const [pd, ps] = pw ?? this.power(kind);   // typhoon: общий pw на серию из 3 залпов
     // 39: размер +20 % за каждый объединённый вихрь, урон ×4 (StartInformation_B @0x11ddb38); ×ps — PowerVar02 множит размер S
     const S = (this.size + (kind === 'super' ? 0.2 * (this.num - 1) : 0)) * ps;
     let x = P.x, y = P.y, tex = T.a, sc = S * 0.375, coll = 2.5, v = 3.0 * 0.026 / TA, grow = S * 0.375 * 0.0075, expand = 0;
     let life = this.durSec, fade = 3, fadeA = 0.1875, tint = 0xffffff;
+    const u14 = kind === 'neutron' && this.ult(14), u10 = kind === 'orbit' && this.ult(10);
     switch (kind) {
       case 'c': tex = T.c; v = 3.0 * 0.022 / TC; grow = 0; break;
       case 'b': case 'hole':
@@ -277,11 +320,20 @@ class Cyclone extends DataSpell {
         break;
       // fade — только картинка: AnimationD гаснет 5 шагов по 0.04, G — 10 тиков (урона при угасании нет)
       // 76: Expand = −0.00125 (0xbaa3d70a в TornadoAttack @0x12bc8f0) — «сужение», AnimationD прибавляет раз в 5 шагов по 0.04 с
-      case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC; break;
+      case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC;
+        // ульта 10, сильный каст (TornadoAttack @0x11bc104, C_Battle_AllyTornado.c:3894): коллайдер 2.5, scale Size·0.225 + 0.65, α 0.8
+        // TODO ульта 10: цвет G/B сильного вихря (_UNK_00736d98) не прочитан из libil2cpp — оставлен цвет слияния (1, 0.26, 1)
+        if (strong) { sc = S * 0.225 + 0.65; coll = 2.5; grow = sc; }
+        break;
       // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
       // 14: StartInformation_B @0x11dabe4 — TornadoSize = база·(100 + бонусы + 25·(Num − 1))% → S + 0.25·(Num − 1), затем масштаб S·0.12 + 0.3
       // шаг за тик = TornadoSpeed(3.0)·0.025 ед. (AnimationE @012beb98); v — ед/с при нашем тике TA (0.0333), а не 2.5 (то было при 0.03)
-      case 'neutron': { const Sn = S + 0.25 * (this.num - 1) * ps; sc = Sn * 0.12 + 0.3; coll = 5; v = 3.0 * 0.025 / TA; grow = 0; expand = Sn * 0.05625; } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
+      case 'neutron': {
+        const Sn = S + 0.25 * (this.num - 1) * ps; sc = Sn * 0.12 + 0.3; coll = 5; v = 3.0 * 0.025 / TA; grow = 0; expand = Sn * 0.05625;
+        // Ульта 14 «Омега» (TornadoAttack @0x11bc798, C_Battle_AllyTornado.c:3975-3998): коллайдер 3.5, scale Size·0.2 + 0.45, Expand = Size·6.5·SizeExpand,
+        // TornadoTime = Random(2.2, 3.0), AnimationE_U: скорость 3.0·0.0225, без угасания — в конце взрыв ID 118 (omegaBoom)
+        if (u14) { sc = Sn * 0.2 + 0.45; coll = 3.5; expand = Sn * 6.5 * 0.0075; v = 3.0 * 0.0225 / TA; life = rnd(2.2, 3.0); fade = 0; }
+      } tint = this.hasOrig() ? 0xffffff : 0xffe0a0; break;
       // 25 (ID 88): Expand 0.01 (×0.998), скорость Speed·CulVar·0.06 за тик, CulVar ×0.99 (AnimationF); угасание 4 тика
       case 'typhoon': sc = S * 0.1 + 0.35; coll = 3.5; grow = 0; expand = 0.01; v = 3.0 * 0.06 / TC; fade = 4; tint = this.hasOrig() ? 0xffffff : 0xd0f0ff; break;
       // 39 (ID 95): Expand 0.008; DurationG стартует на 13-м тике появления (AnimationG)
@@ -296,7 +348,8 @@ class Cyclone extends DataSpell {
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
-      dmg: (kind === 'hole' ? this.holeDmg() : this.dmg) * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
+      // ульта 10 (@0x11da834+): TornadoDamage ×5 у всех вихрей, сильный каст ещё ×4; ульта 14: см. omegaDmg
+      dmg: (u14 ? this.omegaDmg() : (kind === 'hole' ? this.holeDmg() : this.dmg) * (u10 ? (strong ? 20 : 5) : 1)) * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ult: u14, a0: strong ? 0.8 : undefined, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
     };
     this.winds.push(w);
     this.draw(w, 0.75);
@@ -348,8 +401,9 @@ class Cyclone extends DataSpell {
         case 'neutron': {
           // Tornado_AnimationE: раз в 7 тиков scale += Expand, Expand ×0.705 (на угасании прибавка ×0.7); скорость 0.025 → 0.02
           const on = w.acc <= w.life;
-          if (w.n % 7 === 0) { w.sc += w.expand * (on ? 1 : 0.7); w.expand *= 0.705; }
-          w.v = 3.0 * (on ? 0.025 : 0.02) / TA;
+          // Омега (AnimationE_U): Expand ×0.85, скорость 0.0225, без угасания
+          if (w.n % 7 === 0) { w.sc += w.expand * (on ? 1 : 0.7); w.expand *= w.ult ? 0.85 : 0.705; }
+          w.v = w.ult ? 3.0 * 0.0225 / TA : 3.0 * (on ? 0.025 : 0.02) / TA;
           break;
         }
         case 'super': {
@@ -387,23 +441,29 @@ class Cyclone extends DataSpell {
     }
     // жизнь + затухание
     const over = w.t - w.life;
+    if (w.ult && over >= 0) { this.omegaBoom(w); return false; }
     if (over >= w.fade * TC) return false;
     if (w.kind === 'hole') this.draw(w, Math.min(1, w.cul) * (over < 0 ? 1 : 1 - 0.05 * (Math.floor(over / TC) + 1)));
     else this.draw(w, over < 0 ? 0.75 : 0.75 - w.fadeA * (Math.floor(over / TC) + 1));
     return true;
   }
 
+  /** ульта слияния N выбрана (Z.List_ApplyUltimateON.Contains(N)) */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
   private hasOrig() { return W.scene.textures.exists(FA[0]); }
 
   /** кадры слияний 10/14/25/39: Tornado_AnimationD/E/F/G (кадр, альфа, поворот — по коду) */
   private drawFusion(w: Wind) {
     const over = w.t - w.life;
-    let f: string, a = 0.85, rot = w.h;
+    let f: string, a = w.ult ? 0.9 : 0.85, rot = w.h;   // Омега α 0.9
+    // TODO ульта 14: спрайты TornadoI2/I3 (розово-красный шар, слоты 01/04 пусты) не в game/public — кадры TornadoE слияния 14
     if (w.kind === 'orbit') {
       // D0 белый непрозрачный 0.09 с; затем период 5 шагов: D1 D1 D2 D2 D3; цвет (1, 0.26, 1, 0.7), угасание −0.15 за шаг
       const first = w.t < D0;
       f = first ? FD[0] : FD[[1, 1, 2, 2, 3][Math.floor((w.t - D0) / TD) % 5]];
-      a = first ? 1 : over < 0 ? 0.7 : 0.7 - 0.15 * (Math.floor(over / TD) + 1);
+      const b0 = w.a0 ?? 0.7;   // ульта 10, сильный вихрь: α 0.8
+      a = first ? 1 : over < 0 ? b0 : b0 - 0.15 * (Math.floor(over / TD) + 1);
       w.img.setTint(first ? 0xffffff : 0xff42ff);
       rot += w.n * 1.95 * DEG;                       // дочерний к вращающемуся центру
     } else if (w.kind === 'super') {

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
@@ -38,13 +38,19 @@ interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: num
 interface Job { t: number; fn: () => void }
 
 /** параметры взрыва ExplosionAttack: scale = Area·base + plus; коллайдер cw×ch × scale */
-interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number; fr?: string[]; dt0?: number; dt?: number; k?: number }
+interface Expl { base: number; plus: number; cw: number; ch: number; delay?: number; cy?: number; stun?: number; fr?: string[]; dt0?: number; dt?: number; k?: number }
 const EX9: Expl = { base: 0.95, plus: 0.25, cw: 3, ch: 2.5 };          // ID 9 (база, 444)
 const XP32: Expl = { base: 1.05, plus: 0, cw: 3.15, ch: 2.65, fr: EX32 };       // 443: Explosion32 ×14 по 0.06 (MeteorB_Animation → Explosion9_Animation, c:19944) (Plus по умолчанию 0 — C_Battle_AllyExplosion.c, ExplosionAttack)
 const XP54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6, cy: 0.5, fr: EX54 };          // 445: Explosion54 ×15 по 0.06; коллайдер center (0, 0.5) (c:25888)
 // Explosion9_Animation берёт кадры Explosion{ID}_NN (SpriteList_Explosion01..15[Apply_ExplosionID], c:18186-18300), паузы Delay_BoxCollider (кадр 1) / Delay_ExplosionAni (остальные)
 const XP25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4, fr: EX25, dt0: 0.04, dt: 0.04 };   // слияние 5: Explosion25 ×11, 0.04/0.04 (case 0x19, c:25469+)
 const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 };  // слияние 35: Explosion93 ×12, 0.06; Area_Plus 0x3f0ccccd = 0.55 (первый: 0.9, урон ×1.5), c:26194
+// ульта 5 «Граунд Зеро» (ID 25, SpecialVar03 = 1, ExplosionAttack case 0x19): Material_MeteorH, BaseExplosionScale 0.6, Area_Plus 0.6, коллайдер (4.65, 4.25, 4), Apply_ExplosionID 0x7a (122)
+// TODO ульта 5: вид H — спрайты MeteorH1..3, Explosion122 (кадры) и MeteorLand8 есть в research/orig_sprites/effects, но не в game/public — пока кадры слияния 5 (EX25, MeteorD, MeteorLand1)
+const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX25, dt0: 0.04, dt: 0.04 };
+const TR_H: Trail = { time: 0.8, color: 0xff1601 };   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); TODO ульта 5: цвет Material_MeteorH не найден — взят от MeteorD
+// ульта 35 «Гигантский удар» (ID 93, SpecialVar03 = 1, case 0x5d): Area_Plus 1.5, коллайдер (7.5, 10, 4) center (0, 0.5, 5), StunTime 0.15 (C_Battle_AllyExplosion.c:26194+)
+const XPU: Expl = { base: 0.23, plus: 1.5, cw: 7.5, ch: 10, cy: 0.5, fr: EX93, stun: 0.15 };
 const XP97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03, fr: EX97, dt0: 0.03, dt: 0.04, k: 2 }; // слияние 41: Explosion97 ×13, 0.03/0.04 (case 0x61, c:26272; 0x366c0/c4)
 
 /**
@@ -56,7 +62,7 @@ const XP97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03, fr:
  * Свойства: 443 Извержение (без падения, лесенка SV01·0.15 с, взрыв 3.15×2.65 × Area·1.05, лавовый кратер ×0.25:
  * квадрат 1.25 ед. × Size, удар раз в 0.495 с, живёт 1.0 с + 0.6 с угасания, на 0.92 ед. ниже), 444 Дождь (данные ×3, пауза 0.1),
  * 445 Астероид (один, Area + 50 %·Num, падение 2:1 за 22 тика, взрыв 6.5×6 × (Area·0.3 + 0.5)).
- * Слияния (числа §9.3/§9.4; полностью — партия 6): 5 Военный климат (Com01: поток в ±4.6 × ±5.8 ед., урон ×7),
+ * Слияния (числа §9.3/§9.4; полностью — партия 6; ульты 5 и 35 — ult(5) в warClimate/warFall, giantStrike/giantFall): 5 Военный климат (Com01: поток в ±4.6 × ±5.8 ед., урон ×7),
  * 35 Великое столкновение (3 падения через 0.3 с почти вертикально), 41 Пламенный шторм (Com03: «ромашка» 5–8 лучей).
  */
 class Meteor extends DataSpell {
@@ -128,6 +134,7 @@ class Meteor extends DataSpell {
   private *loop(): Generator<number, void, unknown> {
     if (this.once) { yield* this.pandora(); this.castDone = true; return; }
     if (this.hasCombo(5)) { yield* this.warClimate(); return; }
+    if (this.ult(35)) { yield* this.giantStrike(); return; }
     yield this.pSpeed;
     for (;;) {
       // 129 Небесный календарь (эффект 336 = 3): каждый 4-й залп — урон и взрыв ×1.5 (и у Com01/Com03 — C_Battle_AllyUnit.c:16928, :17230)
@@ -162,14 +169,55 @@ class Meteor extends DataSpell {
     }
   }
 
+  /** ульта слияния N выбрана (Z.List_ApplyUltimateON.Contains(N), @0x790) */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
+  /**
+   * Ульта 35 «Гигантский удар» — ветка Contains(35) в Play_Meteor (C_Battle_AllyUnit.c:16715-16770, @0x1077554):
+   * wait PSpeed; затем один метеор (MeteorNum = 1) строго в точке мага — без мешка ячеек и без разброса, без «первого» ×1.5;
+   * Apply_MeteorPower в Bullet_Create не передаётся (= 1). Допкаст (AddCastRan, 140 Портал): wait 0.9 и повтор;
+   * иначе wait PSpeed + 0.5 (синергия КД-каста — fifth()).
+   */
+  private *giantStrike(): Generator<number, void, unknown> {
+    yield this.pSpeed;
+    for (;;) {
+      this.calPower();   // счётчик 129 крутится, но в ульте Power не передаётся (Bullet_Create без PowerVar)
+      this.giantFall(W.player.x, W.player.y);
+      if (!this.extraCast && (W.stats.artFx[338] ?? 0) >= 1 + Math.floor(Math.random() * 100)) {
+        this.extraCast = true;
+        yield 0.9;
+        continue;
+      }
+      this.extraCast = false;
+      yield (this.pSpeed + 0.5) * this.fifth();
+    }
+  }
+
+  /**
+   * Один метеор ульты 35 (ID 93, SpecialVar03 = 1): MeteorEU_AnimationB (meteor.md §9.4): строго вертикально, старт +10 ед., 22 × 0.375,
+   * камень scale Area·0.25 + 1.0; взрыв Area·0.23 + 1.5, коллайдер 7.5 × 10, оглушение 0.15 с; ObjExplosion сдвинут по y на Random(1, 4) ед.;
+   * след MeteorLand 6: Size = Area·0.35 + 1.2, scale Size·1.45, на 0.15 ед. выше точки. Урон: данные ×12 (слияние) × 4 (ульта, @0x11dd4b0).
+   */
+  private giantFall(x: number, y: number) {
+    const area = this.area, dmg = this.dmg * 4;
+    // TODO ульта 35: знак сдвига ObjExplosion по y (Random(1,4), C_Battle_AllyExplosion.c:26232) выведен из текста декомпилятора (+ = вверх по экрану) — не проверен по asm
+    const ey = y - rnd(1, 4) * U;
+    this.fall(x - 0.1 * U, ey + 0.2 * U, Math.PI / 2, 10, 0.375, 22, TICK, area * 0.25 + 1.0, () => {
+      this.explode(x, ey, area, dmg, XPU);
+      this.scorch(x, ey - 0.15 * U, (area * 0.35 + 1.2) * 1.45, T.land3);
+    }, ROCK_E, null);   // Trail выключен (case 0x5d)
+  }
+
   /**
    * Ящик Пандоры, ветка 2 (Play_Pandora, C_Battle_AllyUnit.c:18337): wait 0.5; изучено 10041 (слияние 41) — кольца
    * как у Пламенного шторма; иначе MeteorNum метеоров текущего BulletID_Meteor из того же мешка 12 ячеек,
    * пауза 0.2 с (у Play_Meteor — DSpeed 0.15). Без Небесного календаря и Портала (их нет в Play_Pandora).
-   * Ульта 35 (один метеор в точке мага) — ультимейтов в бете нет.
+   * Ульта 35 — см. giantStrike / giantFall; ульта 5 — warFall.
    */
   private *pandora(): Generator<number, void, unknown> {
     yield 0.5;
+    // ульта 35 проверяется раньше 41 (Play_Pandora @0x107aabc, c:18346): один метеор ульты в точке мага
+    if (this.ult(35)) { this.giantFall(W.player.x, W.player.y); return; }
     if (this.hasCombo(41)) { yield* this.flameStorm(1); return; }
     const n = this.hasCombo(35) ? 3 : this.hasProp(445) ? 1 : this.count;
     const area = this.hasProp(445) && !this.hasCombo(35) ? this.area + this.count * 0.5 : this.area;
@@ -286,12 +334,15 @@ class Meteor extends DataSpell {
    */
   private *warClimate(): Generator<number, void, unknown> {
     const ps = () => Math.max(0.02, (this.pSpeed + 2) / (this.count * 0.5 + 23));
+    // Ульта 5 «Граунд Зеро» (Contains(5) в Play_Meteor_Com01, c:17020-17070): область (1.0, 2.5) вместо (0.6, 1.8) → ±5.0 × ±6.5 ед.;
+    // все паузы ровно PSpeed (без Random(0.2, 1.0) между метеоритами и без Random(0.7, 1.0) в конце)
+    const ult = this.ult(5), ax = ult ? 5.0 : 4.6, ay = ult ? 6.5 : 5.8;
     yield ps();   // состояние 0: WaitForSeconds(UnitApply_MeteorPSpeed)
     for (;;) {
       const pw = this.calPower();   // 129: Bullet_Create(..., Apply_MeteorPower) у Com01 (C_Battle_AllyUnit.c:16928, :16990)
       for (let i = 1; i <= this.count; i++) {
-        this.warFall(W.player.x + rnd(-4.6, 4.6) * U, W.player.y - rnd(-5.8, 5.8) * U, pw);
-        if (i < this.count) yield ps() * rnd(0.2, 1.0);
+        this.warFall(W.player.x + rnd(-ax, ax) * U, W.player.y - rnd(-ay, ay) * U, pw);
+        if (i < this.count) yield ps() * (ult ? 1 : rnd(0.2, 1.0));
       }
       if (!this.extraCast && (W.stats.artFx[338] ?? 0) >= 1 + Math.floor(Math.random() * 100)) {
         this.extraCast = true;
@@ -299,13 +350,22 @@ class Meteor extends DataSpell {
         continue;
       }
       this.extraCast = false;
-      yield ps() * this.fifth() * rnd(0.7, 1.0);
+      yield ps() * this.fifth() * (ult ? 1 : rnd(0.7, 1.0));
     }
   }
 
-  /** один метеор ID 25 (MeteorD) */
+  /** один метеор ID 25 (MeteorD; при ульте 5 — MeteorH) */
   private warFall(x: number, y: number, pw = 1) {
     const area = this.area * pw, dmg = this.dmg * (7 / 6) * pw;   // данные ×6, код ×7
+    if (this.ult(5)) {
+      // MeteorH_AnimationB (§9.4): старт −20 ед., 35 × 0.52 ед. по 0.035 с (1.225 с), scale 1.8, шлейф 0.8 с; урон ещё ×9 (@0x11da09c);
+      // кратер MeteorLand 9 — чисто визуальный, без урона (§9.1)
+      this.fall(x, y, rnd(68, 75) * DEG, 20, 0.52, 35, unityWait(0.035), 1.8, () => {
+        this.explode(x, y, area, dmg * 9, XPH);
+        this.scorch(x, y, area * 1.1, T.land1);   // TODO ульта 5: MeteorLand8 (Size×1.1, белый) нет в public — подложка слияния 5
+      }, ROCK_D, TR_H);   // TODO ульта 5: камень MeteorH1..3 нет в public — кадры MeteorD
+      return;
+    }
     this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {
       this.explode(x, y, area, dmg, XP25);
       this.scorch(x, y, area * 1.1, T.land1);
@@ -338,7 +398,15 @@ class Meteor extends DataSpell {
     const sc = area * ex.base + ex.plus;
     const hl = (ex.cw / 2) * sc * U, hw = (ex.ch / 2) * sc * U;
     const oy = -(ex.cy ?? 0) * sc * U;
-    this.after(ex.delay ?? 0, () => boxDamage(x, y + oy, 0, hl, hw, dmg, this.def.id));
+    this.after(ex.delay ?? 0, () => {
+      boxDamage(x, y + oy, 0, hl, hw, dmg, this.def.id);
+      // ульта 35: UnitApply_StunTime у ExplosionAttack — оглушение тех, кого задел коллайдер
+      if (ex.stun) {
+        W.enemies.grid.query(x, y + oy, Math.hypot(hl, hw) + 40, (e) => {
+          if (Math.abs(e.x - x) <= hl + e.r && Math.abs(e.y - (y + oy)) <= hw + e.r) W.enemies.stun(e, ex.stun!);
+        });
+      }
+    });
     // Explosion9_01..10 по 0.06 с, localScale = Area·base + plus
     W.fx.anim(x, y, ex.fr ?? EXP, ex.dt0 ?? 0.06, ex.dt ?? 0.06, sc * PX / (ex.k ?? 1));
   }

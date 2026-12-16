@@ -65,6 +65,10 @@ class Ray extends DataSpell {
   private ground: Phaser.GameObjects.Rectangle | null = null;
   private gA = 0;
 
+  /** ульта: Z.List_ApplyUltimateON.Contains(n) */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+  /** слияние 16: число лучей по PSpeed (StartInformation_B @0x11dafa4): <=1 → 7, <=2 → 6, <=3 → 5, иначе 4 */
+  private c16n(): number { const ps = this.pSpeed; return ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4; }
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100 * 0.5; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
   /** ASpeed × (100 + interval%) — 515 даёт −50 % из данных */
@@ -89,7 +93,9 @@ class Ray extends DataSpell {
     // Play_ArcaneRayMid_Rotation: +2° за 0.03 с против часовой (на экране угол уменьшается)
     if (this.hasProp(516) || this.hasCombo(16)) {
       this.rotAcc += dt;
-      while (this.rotAcc >= TICK) { this.rotAcc -= TICK; this.rot -= 2 * DEG; }
+      // ульта 16: ArcaneRayCom01_Angle = [2.85, 3.0, 3.15, 3.3][n-4] вместо 2.0 (ray.md §10.1, таблица 0x654a4c)
+      const stepDeg = this.ult(16) ? [2.85, 3.0, 3.15, 3.3][this.c16n() - 4] : 2;
+      while (this.rotAcc >= TICK) { this.rotAcc -= TICK; this.rot -= stepDeg * DEG; }
     }
     this.gA = 0;
     this.beams.update(dt);
@@ -152,7 +158,7 @@ class Ray extends DataSpell {
       if (this.hasCombo(58)) { this.ray('c58', Math.random() * Math.PI * 2); yield 0.2; yield (this.pSpeed + 0.1) * this.fifth(); continue; }
       if (this.hasCombo(16)) {
         // постоянные лучи по кругу: 7/6/5/4 по PSpeed; пересоздаём только если изменилось их число (StartInformation_B)
-        const ps = this.pSpeed, m = ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4;
+        const m = this.c16n();
         if (this.c16.length !== m || this.c16.some((b) => !b.alive)) {
           for (const b of this.c16) this.beams.end(b);
           this.c16 = [];
@@ -192,7 +198,8 @@ class Ray extends DataSpell {
     const size = this.pctOf('size') + W.stats.size * 100;
     if (mode === 'c58') return this.dmgOf(base, size) * 4 * this.count;
     const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
-    return this.dmgOf(base, size + time) * (this.count + 1);
+    // ульта 16: Damage *= n (4..7) поверх (Num+1) (ray.md §10.1, StartInformation_B 0x11dafa4..0x11db35c)
+    return this.dmgOf(base, size + time) * (this.count + 1) * (this.ult(16) ? this.c16n() : 1);
   }
 
   /** Bullet_Create 4 / 51 / 67 / 40 / 23 / 10016 / 90 / 94 / 111 */
@@ -222,6 +229,8 @@ class Ray extends DataSpell {
     let vsy = sy, dotK = ((S - 0.5) * 0.8 + 0.5) * 0.7;
     if (mode === 'c58') dotK = S * 0.5 + 0.3;
     if (mode === 'c4' || mode === 'c16') { vsy = 1; dotK = 1; }
+    // ульта 16: BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5097): толщина спрайта (Transform_ObjBulletSprite) y = 1.5 при n<7, 1.7 при n>=7. Хитбокс не трогаем (коллайдер на другом объекте; TODO ульта 16: не доказано, масштабируется ли он)
+    if (mode === 'c16' && this.ult(16)) vsy = this.c16n() < 7 ? 1.5 : 1.7;
     if (mode === 'c38') { vsy = ((S - 0.5) * 0.85 + 0.5) * 1.15 + 0.75; dotK = (S - 0.5) * 0.85 + 0.5; }
     const rotating = mode === 'hyper' || mode === 'c16';
     const dot = this.dots.find((d) => !d.visible) ?? (() => { const d = W.scene.add.image(0, 0, R('Incinerate13_01')); this.dots.push(d); return d; })();
@@ -296,7 +305,9 @@ class Ray extends DataSpell {
       // ArcaneRayF_Animation (C_Battle_AllyArcaneRay.c, d__81): луч 25_04 / кружок 25_01 → 25_05 / 25_02 → 25_06 / 25_03, по 0.06 с; цвет (0, 1, 0.4)
       const k = d.n % 3;
       setBeam(b.img, `Incinerate25_0${4 + k}`); d.dot.setTexture(R(`Incinerate25_0${1 + k}`));
-      b.img.setTint(0x00ff66); d.dot.setTint(0x00ff66);
+      // ульта 16: n<7 — бирюзовый (0.145, 1, 0.929), n>=7 — розовый (1, 0.42, 0.89) (там же :5097)
+      const uc = this.ult(16) ? (this.c16n() < 7 ? 0x25ffed : 0xff6be3) : 0x00ff66;
+      b.img.setTint(uc); d.dot.setTint(uc);
     }
     else if (!em) {
       // 0–0.06 с: 36_03 + кружок 13_01; дальше шаги 0.06 с: n нечётный — 13_03/13_01, чётный — 13_04/13_02
