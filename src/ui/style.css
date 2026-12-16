@@ -788,3 +788,10 @@ button:disabled { opacity: 0.38; }
 #ui .modal :is(h1, h2, h3, .mt-rtitle, .ctitle, .ptitle) { pointer-events: none; }
 #ui .modal :is(.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out) { z-index: 30; }
 #ui .modal :is(.close, .mt-x, .clx, .en-out)::after { content: ""; position: absolute; inset: -16px; }
+
+/* выбор зоны (ui/zoneSelect.ts): рамка и кнопки — как у окна классов */
+.zonesel .zinfo{position:absolute;left:8%;right:8%;top:calc(var(--k) * 700);text-align:center}
+.zonesel .ztext{margin-top:14px;color:#cfcac2;font-size:15px;line-height:1.45}
+.zonesel .zarrows{position:absolute;left:0;right:0;top:calc(var(--k) * 1350);display:flex;justify-content:center;gap:28%}
+.zonesel .zarrows button{width:64px;height:64px;font-size:28px;background:#141214;color:#ebe7df;border:1px solid #3a3438;border-radius:50%}
+.zonesel .zarrows button:disabled{opacity:.3}

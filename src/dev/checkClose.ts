@@ -37,13 +37,14 @@ const click = (q: string) => (document.querySelector<HTMLElement>(q))?.click();
 export async function checkClose(): Promise<string[]> {
   const bad: string[] = [];
   const clear = () => document.querySelectorAll('#ui .modal').forEach((m) => { if (!m.classList.contains('mainmenu')) m.remove(); });
-  // меню: Исследование, покупка очка, Подопытные, выбор класса
+  // меню: Исследование, покупка очка, Подопытные, выбор зоны, выбор класса
   clear();
   click('.mt-ico.res'); await sl(400); probe('Исследование', bad);
   click('.mt-res .mt-rb'); await sl(200); probe('Исследование (выбрано)', bad);
   click('.mt-res .mt-pts'); await sl(400); probe('Покупка очка', bad);
   clear(); click('.mt-ico.subj'); await sl(500); click('.mt-subj [data-n]'); await sl(300); probe('Подопытные', bad);
-  clear(); click('button.play'); await sl(600); probe('Выбор класса', bad);
+  clear(); click('button.play'); await sl(600); probe('Выбор зоны', bad);
+  click('.zonesel button.go'); await sl(600); probe('Выбор класса', bad);
   // бой: пауза и списки (нужен забег)
   if (!W.book) { click('button.clitem'); await sl(300); click('button.go'); await sl(1500); }
   if (W.player) W.player.hurt = () => {};

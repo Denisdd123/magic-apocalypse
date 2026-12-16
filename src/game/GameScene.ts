@@ -40,6 +40,7 @@ const CRITICAL = /^v2\/(spell_fx|world|spell_icons|passives)\//;
 import { W } from './World';
 import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu } from '../ui/ui';
 import { showClassSelect } from '../ui/classes';
+import { showZoneSelect } from '../ui/zoneSelect';
 import { showDeath, showPause, showRevive } from '../ui/screens';
 import { showChest, toast } from '../ui/chest';
 import { ALL_SPELLS } from './spells/registry';
@@ -130,7 +131,12 @@ export class GameScene extends Phaser.Scene {
   /** Game_BattleClassID: выбранный класс (1–24) */
   private classId = 1;
   /** Главное меню → выбор класса → забег */
-  private menu = (): void => showMenu(() => showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu));
+  /** выбранная зона (Game_AreaID); тест-режим — всегда 1 */
+  private zoneId = 1;
+  private menu = (): void => showMenu(() => showZoneSelect((z) => {
+    this.zoneId = z;
+    showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu);
+  }, this.menu));
 
   create() {
     initLazy(this);
@@ -165,7 +171,7 @@ export class GameScene extends Phaser.Scene {
     W.time = 0; W.kills = 0; W.mana = 0; W.dmgBy = new Map();
     this.freeRevive = true;
     W.stats = new Stats();
-    W.waves = new Waves(1);
+    W.waves = new Waves(test ? 1 : this.zoneId);
     W.fx = new Effects(this);
     W.orbs = new Orbs(this);
     W.projectiles = new Projectiles(this);

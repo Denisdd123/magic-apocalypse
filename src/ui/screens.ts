@@ -7,6 +7,7 @@ import { artIcon, artifactText, synChip, synergyPopup } from './chest';
 import { COMBOS } from '../data/spells_data';
 import { CLASS_EN, classIcon } from '../game/Classes';
 import { creditRun, runReward } from '../game/Meta';
+import { ZONE } from '../data/orig/waves';
 
 /** «Ваши артефакты»: сетка карточек 134×238 (рамка по редкости); пусто — бирюзовая подпись по центру панели */
 function artifactsHtml() {
@@ -83,7 +84,7 @@ export function showHistory() {
     const tinted = sp && sp.tint !== 0xffffff ? ` style="color:${hex(sp.tint)}"` : '';
     html += `<div class="hist"><img src="${icon(def.icon, sp?.tint)}" alt=""><div class="hb"><div class="hn"><span${tinted}>${esc(def.name)}</span><b${v === max ? ' class="top"' : ''}>${Math.round(v).toLocaleString('ru-RU')}</b></div><div class="bar"><div style="width:${((v / max) * 100).toFixed(1)}%"></div></div></div></div>`;
   }
-  subPanel('История боя', 'Разлом <i>:</i> <b>первая зона</b>', html || '<div class="spempty">Урона пока нет</div>', 'sp-hist');
+  subPanel('История боя', `Разлом <i>:</i> <b>${esc(ZONE[W.waves?.zone ?? 1]?.name ?? '')}</b>`, html || '<div class="spempty">Урона пока нет</div>', 'sp-hist');
 }
 
 function statsHtml() {
@@ -201,7 +202,7 @@ function showResult(o: ResultOpts) {
       <button class="ddmg" aria-label="История боя"></button>
       <h1 class="dtitle">${esc(o.title)}</h1>
       <i class="dline"></i>
-      <div class="darea">Разлом · первая зона</div>
+      <div class="darea">Разлом · ${esc(ZONE[W.waves?.zone ?? 1]?.name ?? '')}</div>
       <i class="dico dtime"></i><b class="dnum dtn">${fmtTime(W.time)}</b>
       <i class="dico dkill"></i><b class="dnum dkn">${W.kills}</b>
       ${sheetsHtml}

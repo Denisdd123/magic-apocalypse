@@ -53,6 +53,13 @@ function load(): MetaSave {
 }
 
 export const meta: MetaSave = load();
+/** Game_AreaMaxNum (Z_GPGSManager.MainMenu_Inf, Z_GPGSManager.c:21283): 1, затем N+1 за каждую полученную запись журнала N
+ * (Array_JournalProgress[N] = 1 в End_Battle при победе в зоне N — runReward) */
+export function maxZone(): number {
+  let z = 1;
+  for (const id of meta.journal) if (id >= 1 && id <= 14) z = Math.max(z, id + 1);
+  return z;
+}
 export function saveMeta() { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* приватный режим */ } }
 
 // ---------------- Исследование ----------------
