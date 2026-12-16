@@ -82,6 +82,7 @@ class Satellite extends DataSpell {
   private agUp = true;
   /** AttackDelay (391 / 32): цикл 0.03 с коллайдер ВКЛ + 0.3 с ВЫКЛ */
   private adT = 0;
+  private rehitT = 0;
   private trailT = 0;
   /** пул следов Соул Блейд (List_AfterImg_Satellite_Empty) */
   private ghosts: { img: Phaser.GameObjects.Image; t: number }[] = [];
@@ -275,6 +276,11 @@ class Satellite extends DataSpell {
       this.adT += dt;
       if (this.adT >= TICK + 0.3) { this.adT -= TICK + 0.3; for (const s of this.sats) s.hits.clear(); }
       active = this.adT < TICK;
+    } else {
+      // ОТСТУПЛЕНИЕ (решение Дениса 2026-12-16): в оригинале список поражённых без AttackDelay не чистится никогда
+      // (satellite.md:121–132) — элитки/боссы после 1 удара каждым спутником неуязвимы. У нас — очистка раз в 0.33 с, как у 391
+      this.rehitT += dt;
+      if (this.rehitT >= TICK + 0.3) { this.rehitT -= TICK + 0.3; for (const s of this.sats) s.hits.clear(); }
     }
 
     const frameKey = this.frame(this.t);   // у Гипериона второе солнце берёт свой кадр в цикле
