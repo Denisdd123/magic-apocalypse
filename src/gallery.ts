@@ -167,7 +167,24 @@ function build() {
     <div class="note">Вся графика и контент игры. Анимация — как в игре. Отмечай, что нравится, а что переделать.</div>
     <div class="toc"><a href="#fb-style">Огненный шар — выбор</a><a href="#mage">Маг</a><a href="#mobs">Мобы</a><a href="#items">Предметы</a><a href="#fx">Эффекты</a><a href="#vfx">Effekseer</a><a href="#icons">Иконки</a><a href="#cards">Карточки</a><a href="#arts">Артефакты</a><a href="#syn">Синергии</a></div>`;
 
-  let g = section('mage', 'Маг', 'Анимация «дыхания»: 4 кадра, 3 в секунду (в движении 5). В игре маг размером 18×29 — здесь крупнее.');
+  let g = section('ult-orig', 'Ультимейты 1–8 — кадры оригинала',
+    'Для сравнения с игрой (тест ult:N). Кадры — из Resources/spritedata оригинала, паузы — из его кода. 5 и 14 — свои кадры ульты; у 35, 10, 24, 34, 51 своих спрайтов в оригинале нет: берутся кадры слияния (ульта меняет размер, цвет, число и скорость). 16 — те же лучи слияния, другой цвет.');
+  const umo = (n: string[]) => n.map((x) => `vfx/meteor/orig/${x}.webp`);
+  const n2 = (pre: string, k: number) => Array.from({ length: k }, (_, i) => `${pre}${String(i + 1).padStart(2, '0')}`);
+  imgTile(g, umo(['MeteorH1', 'MeteorH2', 'MeteorH3']), '5 Граунд Зеро: камень MeteorH, 0.04 с', 180, 40);
+  imgTile(g, umo(n2('Explosion122_', 12)), '5: взрыв Explosion122, 12 × 0.04 с', 220, 40, 300);
+  imgTile(g, umo(['MeteorLand8']), '5: кратер MeteorLand8', 160, 1000);
+  imgTile(g, umo(['MeteorE1', 'MeteorE2', 'MeteorE3', 'MeteorE4', 'MeteorE5']), '35 Гигантский удар: камень MeteorE (вертикально)', 180, 60);
+  imgTile(g, umo(n2('Explosion93_', 12)), '35: взрыв Explosion93, 0.06 с', 220, 60, 300);
+  const cyo = (n: string[]) => n.map((x) => `vfx/cyclone/orig/${x}.webp`);
+  imgTile(g, cyo(['TornadoD0', 'TornadoD1', 'TornadoD1', 'TornadoD2', 'TornadoD2', 'TornadoD3']), '10 Тьма: TornadoD (в игре пурпурный)', 140, 40);
+  imgTile(g, cyo(['TornadoI2', 'TornadoI2', 'TornadoI3', 'TornadoI3']), '14 Омега: шар TornadoI2/I3 (в игре мигает: слоты 1 и 4 пустые)', 200, 33);
+  imgTile(g, cyo(n2('Explosion83_', 12)), '14: взрыв в конце, Explosion83, 0.04–0.07 с', 240, 55, 300);
+  imgTile(g, n2('Explosion87_', 8).map((x) => `vfx/frostnova/orig/${x}.webp`), '24 Нулевая нова: Explosion87, 8 × 0.03 с', 200, 30, 300);
+  imgTile(g, Array.from({ length: 11 }, (_, i) => `vfx/eshock/orig/Incinerate16_${String(i + 1).padStart(2, '0')}.webp`), '34 Арка: разряд Incinerate16', 260, 40, 300);
+  imgTile(g, n2('Explosion105_', 7).map((x) => `vfx/blizzard/orig/${x}.webp`), '51 Космос: взрыв Explosion105, 0.04 с', 200, 40, 300);
+
+  g = section('mage', 'Маг', 'Анимация «дыхания»: 4 кадра, 3 в секунду (в движении 5). В игре маг размером 18×29 — здесь крупнее.');
   tile(g, [0, 1, 2, 3].map((f) => 'player_' + f), 'анимация', 1.6, { fps: 3 });
   [0, 1, 2, 3].forEach((f) => tile(g, ['player_' + f], 'кадр ' + (f + 1), 1));
   tile(g, [0, 1, 2, 3].map((f) => 'player_' + f), 'в игре (размер)', 0.33, { fps: 3 });

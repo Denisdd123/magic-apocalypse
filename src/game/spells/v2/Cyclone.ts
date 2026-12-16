@@ -65,9 +65,15 @@ const FD = [0, 1, 2, 3].map((i) => `cy_TornadoD${i}`);
 const FE = [1, 2, 3, 4].map((i) => `cy_TornadoE${i}`);
 const FF = [1, 2, 3, 4].map((i) => `cy_TornadoF${i}`);
 const FG = [1, 2, 3].map((i) => `cy_TornadoG${i}`);
+/** ульта 14 «Омега»: SpriteList_TornadoI[1..4] — есть только I2, I3 (слоты 01 и 04 пустые → шар мигает, cyclone.md:311); взрыв 118 — Explosion83_01..12 */
+const FI = ['', 'cy_TornadoI2', 'cy_TornadoI3', ''];
+const F83 = Array.from({ length: 12 }, (_, i) => `cy_Explosion83_${String(i + 1).padStart(2, '0')}`);
+/** Explosion118_Animation_A (C_Battle_AllyExplosion.c:5760+): паузы кадров 1..12 и цвет (G, B) */
+const F83_DT = [0.04, 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.07];
+const F83_GB: [number, number][] = [[1, 1], [1, 1], [0.95, 1], [0.95, 1], [0.9, 0.95], [0.8, 0.9], [0.6, 0.8], [0.35, 0.65], [0.35, 0.65], [0.35, 0.65], [0.35, 0.65], [0.35, 0.65]];
 /** AnimationD: белый TornadoD0 0.09 с, далее шаг 0.04 с */
 const D0 = unityWait(0.09), TD = unityWait(0.04);
-export const CYCLONE_LOAD: [string, string][] = [...FA, ...FC, ...FB, ...FH, ...FD, ...FE, ...FF, ...FG, ...FL]
+export const CYCLONE_LOAD: [string, string][] = [...FA, ...FC, ...FB, ...FH, ...FD, ...FE, ...FF, ...FG, ...FL, ...FI.filter(Boolean), ...F83]
   .map((k): [string, string] => [k, `${DIR}${k.slice(3)}.webp`]);
 /** ElectricD_Animation: [кадр (-1 пусто), длительность, сдвиг +0.2 ед. на этом шаге] */
 const ELEC: [number, number, number][] = [[0, 0.03, 0], [1, 0.03, 1], [-1, 0.03, 0], [2, 0.06, 1], [3, 0.06, 1],
@@ -124,7 +130,7 @@ class Cyclone extends DataSpell {
   /** ульта 10 «Тьма»: Apply_TornadoCastNumB (Play_Void) — каждый второй каст силён */
   private voidAlt = false;
   /** взрывы ульты 14 (Explosion118_Animation_A): коллайдер растёт по кадрам */
-  private booms: { x: number; y: number; sc: number; dmg: number; t: number; i: number; hits: Set<number> }[] = [];
+  private booms: { x: number; y: number; sc: number; dmg: number; t: number; i: number; hits: Set<number>; img?: Phaser.GameObjects.Image; f?: number; ft?: number }[] = [];
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.2, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
@@ -139,7 +145,7 @@ class Cyclone extends DataSpell {
   destroy() {
     for (const w of this.winds) w.img.destroy();
     for (const i of this.pool) i.destroy();
-    this.winds = []; this.pool = []; this.co = null; this.booms = [];
+    this.winds = []; this.pool = []; this.co = null; for (const b of this.booms) b.img?.destroy(); this.booms = [];
     this.bolts.destroy();
   }
 
@@ -155,7 +161,16 @@ class Cyclone extends DataSpell {
         boxDamage(b.x, b.y, 0, h, h, b.dmg, this.def.id, b.hits);
         b.i++;
       }
-      if (b.i >= BOOM.length) { this.booms[i] = this.booms[this.booms.length - 1]; this.booms.pop(); }
+      // вид: Explosion83 по паузам _A, масштаб +0.015 за 0.03 с (_B); TODO ульта 14: подложка EffectGround_TornadoA (0.8, 0.2, 0.5) не рисуется
+      if (b.img) {
+        while (b.f! < F83.length && b.t >= b.ft! + F83_DT[b.f!]) { b.ft! += F83_DT[b.f!]; b.f!++; }
+        if (b.f! >= F83.length) { b.img.destroy(); b.img = undefined; }
+        else {
+          const [g, bl] = F83_GB[b.f!];
+          b.img.setTexture(F83[b.f!]).setScale(PX * (b.sc + 0.015 * Math.floor(b.t / 0.03))).setTint(Phaser.Display.Color.GetColor(255, Math.round(g * 255), Math.round(bl * 255)));
+        }
+      }
+      if (b.i >= BOOM.length && !b.img) { this.booms[i] = this.booms[this.booms.length - 1]; this.booms.pop(); }
     }
     for (let i = this.winds.length - 1; i >= 0; i--) {
       const w = this.winds[i];
@@ -297,8 +312,9 @@ class Cyclone extends DataSpell {
 
   /** Конец Омеги (Tornado_AnimationE_U @0x11bf3a4): ExplosionAttack ID 118, урон = FirstAttack × 3, Area = scale вихря, взрыв scale = Area·0.5 */
   private omegaBoom(w: Wind) {
-    // TODO ульта 14: кадры Explosion83_01..12 (research/orig_sprites/effects) не в game/public — вид взрыва не рисуется, только урон; оглушение/заморозка вихря не перенесены
-    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set() });
+    // TODO ульта 14: оглушение/заморозка вихря не перенесены
+    const img = this.hasOrig() ? W.scene.add.image(w.x, w.y, F83[0]).setDepth(DEPTH.zone + 1).setScale(PX * w.sc * 0.5) : undefined;
+    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set(), img, f: 0, ft: 0 });
   }
 
   // ———— создание (TornadoAttack) ————
@@ -457,7 +473,6 @@ class Cyclone extends DataSpell {
   private drawFusion(w: Wind) {
     const over = w.t - w.life;
     let f: string, a = w.ult ? 0.9 : 0.85, rot = w.h;   // Омега α 0.9
-    // TODO ульта 14: спрайты TornadoI2/I3 (розово-красный шар, слоты 01/04 пусты) не в game/public — кадры TornadoE слияния 14
     if (w.kind === 'orbit') {
       // D0 белый непрозрачный 0.09 с; затем период 5 шагов: D1 D1 D2 D2 D3; цвет (1, 0.26, 1, 0.7), угасание −0.15 за шаг
       const first = w.t < D0;
@@ -473,7 +488,9 @@ class Cyclone extends DataSpell {
       rot = -Math.floor((w.n + 1) / 3) * 30 * DEG;
     } else {
       // E: период 7 тиков E1 E1 E2 E2 E3 E3 E4; F: по тику F1..F4; угасание 0.85 − 0.2125·i
-      f = w.kind === 'neutron' ? FE[[0, 0, 1, 1, 2, 2, 3][w.n % 7]] : FF[w.n % 4];
+      const k7 = [0, 0, 1, 1, 2, 2, 3][w.n % 7];
+      f = w.kind === 'neutron' ? (w.ult ? FI[k7] : FE[k7]) : FF[w.n % 4];
+      if (w.ult && !f) { w.img.setAlpha(0); f = FI[1]; a = 0; }   // пустой слот TornadoI01/04 — шар не виден
       if (over >= 0) a = 0.85 - 0.2125 * (Math.floor(over / TC) + 1);
     }
     // 14: оригинал шагает раз в 0.03 с вместе со всей игрой (Unity на Android без targetFrameRate = 30 кадр/с — маг и камера тоже по 30);
