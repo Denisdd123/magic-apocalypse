@@ -38,7 +38,8 @@ import { ARMAGEDDON_LOAD } from './spells/v2/Armageddon';
 /** картинки, без которых нельзя начинать бой */
 const CRITICAL = /^v2\/(spell_fx|world|spell_icons|passives)\//;
 import { W } from './World';
-import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu } from '../ui/ui';
+import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu, showUltimate } from '../ui/ui';
+import { COMBOS } from '../data/spells_data';
 import { showClassSelect } from '../ui/classes';
 import { showZoneSelect } from '../ui/zoneSelect';
 import { showDeath, showPause, showRevive } from '../ui/screens';
@@ -263,6 +264,11 @@ export class GameScene extends Phaser.Scene {
     // очередь V_Ability_Manager (levelup.md §6a): уровни → «Выбор заклинания» (эффект 103) → особые пассивки
     const random = P.pendingLevels <= 0 && P.pendingRandom > 0;
     const special = P.pendingLevels <= 0; // и «случайное», и особое: уровень при выборе не растёт
+    if (!random && !special && W.book.ultReady()) { // Create_Ability: ур. 99 → экран ультимейта вместо карточек
+      const list = W.book.ultPossible.map((j) => COMBOS.find((c) => c.id === j)!).filter(Boolean);
+      showUltimate(list, (c) => { W.book.learnUlt(c.id); this.afterChoice(); });
+      return;
+    }
     const scr = random ? W.book.buildRandomScreen() : special ? W.book.buildSpecialScreen() : W.book.buildScreen();
     if (random) P.pendingRandom--; else if (special) P.pendingSpecial--;
     if (!scr.choices.length) { this.afterChoice(true); return; }
@@ -397,7 +403,8 @@ export class GameScene extends Phaser.Scene {
     W.player.update(dt);
     if (W.test) {
       // уровни растут без экранов выбора (артефакты «за уровень» работают)
-      if (W.player.pendingLevels > 0) { W.player.level += W.player.pendingLevels; W.player.pendingLevels = 0; }
+      // кроме экрана ультимейта (тест ult:N)
+      if (W.player.pendingLevels > 0 && !W.book.ultReady()) { W.player.level += W.player.pendingLevels; W.player.pendingLevels = 0; }
       W.player.pendingSpecial = 0;
       testTick(W.test, dt);
       this.testT -= dt;

@@ -6,7 +6,7 @@
  */
 import { W } from '../game/World';
 
-const SEL = '.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out';
+const SEL = '.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick';
 const sl = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function probe(where: string, bad: string[]) {
@@ -63,6 +63,10 @@ export async function checkClose(): Promise<string[]> {
   clear(); ch.showChest(arts.slice(0, 3), () => {}, { type: 5, keys: 0, onDiscard: () => {} }); await sl(400); probe('Сундук', bad);
   clear(); z.showShop(arts.map((a) => ({ a, price: 100, sold: false })), () => {}, () => {}); await sl(400); probe('Торговец', bad);
   clear(); z.showEnhance(() => {}, false, () => {}); await sl(400); probe('Очарование', bad);
+  // экран ультимейта: вход, затем поле с двумя ультимейтами (стрелка, «Выбрать»)
+  const U = await import('../ui/ui'), D = await import('../data/spells_data');
+  clear(); U.showUltimate(D.COMBOS.filter((c) => c.id === 33 || c.id === 7), () => {}); await sl(800); probe('Ультимейт (вход)', bad);
+  click('.ult-in'); await sl(300); probe('Ультимейт', bad);
   clear();
   return bad;
 }

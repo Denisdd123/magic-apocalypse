@@ -467,6 +467,52 @@ function showMerge(list: ComboData[], onLearn: (c: ComboData) => void, onBack: (
   draw();
   root().appendChild(m);
 }
+/** Иконка ультимейта: public/v2/ultimate_icons/ult_<en> */
+const ultIcon = (c: ComboData) => icon('ult_' + (c.ultimate?.en ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
+
+/** Obj_CanvasUltimate (V_Ability_Manager, levelup.md §7b). Play_UltimateStartA: тёмный фон и белая подложка
+ *  проявляются 20 × 0.03 с, затем кнопка Obj_ButtonUltimate_IN становится нажимаемой, подложка мерцает 1 → 0.82 → 1
+ *  (шаг 0.012 × 0.035 с). Нажатие (Button_Ultimate_IN → Play_UltimateStartB) → Obj_FieldUltimate: портрет, имя ультимейта
+ *  (NameA), имя слияния (NameB), описание; стрелки листают List_ApplyUltimatePossible, «Выбрать» — Button_Ultimate_Decision.
+ *  Выхода без выбора в оригинале нет. Вид — по экрану слияния (вёрстку CanvasUltimate оригинала ещё не мерили). */
+export function showUltimate(list: ComboData[], onPick: (c: ComboData) => void) {
+  clearModals();
+  const m = el('div', 'modal combos ult');
+  m.appendChild(el('h1', '', 'Ультимейт'));
+  const go = el('button', 'ult-in', '<span>Ультимейт</span>') as HTMLButtonElement;
+  go.disabled = true;
+  setTimeout(() => { go.disabled = false; go.classList.add('ready'); }, 630); // 21 шаг × 0.03 с
+  const pic = el('img', 'mc-pic') as HTMLImageElement;
+  const name = el('div', 'mc-name'), pair = el('div', 'mc-pair'), eff = el('div', 'mc-eff'), num = el('div', 'mc-num');
+  const L = el('button', 'mc-l', '<i></i>'), R = el('button', 'mc-r', '<i></i>');
+  L.setAttribute('aria-label', 'Предыдущий'); R.setAttribute('aria-label', 'Следующий');
+  const pick = el('button', 'learn mc-learn ult-pick', 'Выбрать');
+  const field = [pic, name, pair, num, L, R, eff, pick];
+  for (const f of field) f.hidden = true;
+  let idx = 0;
+  const draw = () => {
+    const c = list[idx], src = ultIcon(c);
+    pic.hidden = !src;
+    if (src) pic.src = src;
+    name.textContent = c.ultimate?.name ?? '';
+    pair.textContent = c.name;
+    eff.innerHTML = `<div>${esc(c.ultimate?.text ?? '')}</div>`;
+    num.textContent = list.length > 1 ? `${idx + 1} / ${list.length}` : '';
+    L.hidden = idx === 0; R.hidden = idx >= list.length - 1;
+  };
+  go.addEventListener('click', () => {
+    if (go.disabled) return;
+    go.remove();
+    for (const f of field) f.hidden = false;
+    draw();
+  });
+  L.addEventListener('click', () => { if (idx > 0) { idx--; draw(); } });
+  R.addEventListener('click', () => { if (idx < list.length - 1) { idx++; draw(); } });
+  pick.addEventListener('click', () => { m.remove(); onPick(list[idx]); });
+  m.append(go, ...field);
+  root().appendChild(m);
+}
+
 // ---------------- Выбор свойства (преображения) ----------------
 /** Ключ иконки слияния: 'combo_17_lightning_bolts' */
 export const comboIconKey = (c: ComboData) => 'combo_' + String(c.id).padStart(2, '0') + '_' + c.en.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');

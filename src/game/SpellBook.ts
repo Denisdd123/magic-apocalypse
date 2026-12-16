@@ -7,6 +7,7 @@ import { COMBOS, SPELL_BY_ID, type ComboData } from '../data/spells_data';
 import { ABILITY, MERGE } from '../data/orig';
 import { W } from './World';
 import { applyEff } from './Artifacts';
+import { maxZone, meta, saveMeta } from './Meta';
 
 export const SPELLS: SpellDef[] = ALL_SPELLS;
 const KEY_BY_ID: Record<number, string> = Object.fromEntries(Object.values(SPELL_BY_ID).map((d) => [d.id, d.key]));
@@ -151,6 +152,10 @@ export class SpellBook {
   private spPlus: number[] = [];
   /** Game_BattleClassID */
   classId = 0;
+  /** List_ApplyUltimatePossible: слияния, чей ультимейт можно взять (Button_MagicCom_Decision, levelup.md §7b) */
+  ultPossible: number[] = [];
+  /** List_ApplyUltimateON: взятый ультимейт (номер слияния), 0 — нет. В забеге он один */
+  ultOn = 0;
 
   constructor() {
     // Z_Database.ResetInformation: пул = все id 1..39 с 요구레벨 0, по 최대레벨 копий
@@ -589,6 +594,29 @@ export class SpellBook {
     this.mergeNum++;
     this.refunds = 0;
     this.applyCombo(c);
+    this.checkUlt(c);
+  }
+
+  /** Button_MagicCom_Decision: Game_AreaMaxNum ≥ 12, ультимейта ещё нет, 궁극기 조건 = класс забега = подопытный
+   *  (условие 25 — только подопытный «Тыквоголовый Джек»), levelup.md §7b */
+  checkUlt(c: ComboData) {
+    const u = c.ultimate;
+    if (!u || !u.classId || this.ultOn || maxZone() < 12 || this.ultPossible.includes(c.id)) return;
+    const ok = u.classId === 25 ? meta.sel === 25 : u.classId === this.classId && u.classId === meta.sel;
+    if (ok) this.ultPossible.push(c.id);
+  }
+
+  /** Create_Ability: Level == 99 и список не пуст → вместо карточек экран ультимейта (Obj_CanvasUltimate) */
+  ultReady() { return W.player.level === 99 && !this.ultOn && this.ultPossible.length > 0; }
+
+  /** Button_Ultimate_Decision @0x1116ae0: уровень +1, ультимейт в List_ApplyUltimateON и в книгу, AbilityRetrunNum = 0 */
+  learnUlt(j: number) {
+    const P = W.player;
+    P.level++;
+    if (this.classId === 19 && P.level % 10 === 0) W.pickups.chestAt(5);
+    this.ultOn = j;
+    if (!meta.ultBook.includes(j)) { meta.ultBook.push(j); saveMeta(); }
+    this.refunds = 0;
   }
 
   /** Слияние: основа получает модификаторы и механику слияния. Learn донора не трогается (AbilityStatApply ≥ 10001

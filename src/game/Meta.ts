@@ -25,10 +25,12 @@ export interface MetaSave {
   bought: number;
   /** Array_JournalProgress: выполненные записи дневника (id) */
   journal: number[];
+  /** List_Book_Ultimate: номера слияний, чей ультимейт хоть раз выбран (книга ультимейтов) */
+  ultBook: number[];
 }
 
 function fresh(): MetaSave {
-  return { v: VER, gold: 0, gems: 0, subj: SUBJECTS.map((s) => s.n === 1), sel: 1, res: RESEARCH.map(() => 0), bought: 0, journal: [] };
+  return { v: VER, gold: 0, gems: 0, subj: SUBJECTS.map((s) => s.n === 1), sel: 1, res: RESEARCH.map(() => 0), bought: 0, journal: [], ultBook: [] };
 }
 
 function load(): MetaSave {
@@ -48,6 +50,7 @@ function load(): MetaSave {
     const used = d.res.reduce((a, b) => a + b, 0);
     if (d.bought < used) d.bought = used;
     if (Array.isArray(o.journal)) d.journal = o.journal.filter((x) => typeof x === 'number');
+    if (Array.isArray(o.ultBook)) d.ultBook = o.ultBook.filter((x) => typeof x === 'number');
   } catch { /* битое сохранение — с нуля */ }
   return d;
 }

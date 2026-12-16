@@ -14,7 +14,7 @@ import { MOB_RU, testProps } from '../ui/bestiary';
 export const TEST_SEC = 30;
 
 /** Нужен ли классу маг с его стартовыми заклинаниями (для артефактов/синергий/врагов) */
-export const testNeedsClass = (key: string) => !key.startsWith('spell:') && !key.startsWith('combo:');
+export const testNeedsClass = (key: string) => !key.startsWith('spell:') && !key.startsWith('combo:') && !key.startsWith('ult:');
 
 /** Заклинание (или пассивка 30–39) до макс. уровня; props — свойства, каждое занимает один из уровней */
 function give(oid: number, props: number[] = []) {
@@ -71,6 +71,15 @@ export function applyTest(key: string): string {
     if (c.donor.spell) give(c.donor.spell, mergeProps(c.donor.spell, c.donor.prop));
     W.book.learnMerge(c);
     return `Комбинация №${id}: ${c.name}`;
+  }
+  if (kind === 'ult') { // проверка экрана ультимейта: слияние + условие выполнено + ур. 99, полоса маны полная
+    const c = COMBOS.find((x) => x.id === id)!;
+    if (c.base.spell) give(c.base.spell, mergeProps(c.base.spell, c.base.prop));
+    if (c.donor.spell) give(c.donor.spell, mergeProps(c.donor.spell, c.donor.prop));
+    W.book.learnMerge(c);
+    if (!W.book.ultPossible.includes(id)) W.book.ultPossible.push(id);
+    W.player.level = 99; W.player.pendingLevels = 1;
+    return `Ультимейт №${id}: ${c.ultimate?.name ?? '?'} (${c.name})`;
   }
   if (kind === 'art') {
     const a = ARTIFACTS.find((x) => x.num === id);

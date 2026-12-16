@@ -795,3 +795,14 @@ button:disabled { opacity: 0.38; }
 .zonesel .zarrows{position:absolute;left:0;right:0;top:calc(var(--k) * 1350);display:flex;justify-content:center;gap:28%}
 .zonesel .zarrows button{width:64px;height:64px;font-size:28px;background:#141214;color:#ebe7df;border:1px solid #3a3438;border-radius:50%}
 .zonesel .zarrows button:disabled{opacity:.3}
+
+/* Экран ультимейта (showUltimate): основа — экран слияния; кнопка входа мерцает как Play_UltimateStartA */
+.ult h1 { color: #ffd65c; }
+.ult .mc-name { color: #ffd65c; }
+.ult > .mc-learn.ult-pick { --x: 0; }
+.ult > .ult-in { --y: 0; width: calc(var(--u) * 420); height: calc(var(--u) * 420); border-radius: 50%; border: none; padding: 0;
+  background: radial-gradient(circle, #fff 0%, #fff6d0 45%, rgba(255, 214, 92, 0) 70%); opacity: 0; animation: ultFade 0.6s linear forwards;
+  font-family: var(--head); font-size: calc(var(--u) * 44); color: #3a2a00; }
+.ult > .ult-in.ready { animation: ultFade 0s forwards, ultPulse 1.12s ease-in-out infinite; }
+@keyframes ultFade { to { opacity: 1; } }
+@keyframes ultPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.82); } }
