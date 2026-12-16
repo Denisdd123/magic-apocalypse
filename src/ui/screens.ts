@@ -95,12 +95,12 @@ function statsHtml() {
     ['HpOrbRecovery', 'Исцеление от сферы', String(Math.round(s.maxHp * 0.2 * (1 + s.lifeOrbHeal)))],
     ['HitDmg', 'Получаемый урон', pct(-s.dmgTaken)],
     ['Evasion', 'Уклонение', pct(s.evasion, false)],
-    ['MoveSpeed', 'Скорость движения', String(Math.round(100 * (1 + s.speed)))],
+    ['MoveSpeed', 'Скорость движения', String(Math.round(100 * (1 + s.speed)))],   // как в оригинале: (100+U)·(100−D)/100 без «%» (C_Battle_AllyUnit.c:48373)
     ['CriRan', 'Шанс крит. удара', pct(s.crit, false)],
     ['CriMul', 'Усиление крит. удара', pct(s.critMult, false)],
   ];
   const R: Row[] = [
-    ['Attack', 'Сила атаки', String(Math.round(s.atk * 10))],
+    ['Attack', 'Сила атаки', String(s.atk)],   // Display_BattleStatus: UnitApply_Attack как есть (база 100), C_Battle_AllyUnit.c:48546
     ['AttackAmp', 'Приумножение атаки', pct(s.amp + s.tempAmp)],
     ['MagicDmg', 'Весь магический урон', pct(s.magicDmg)],
     ['MagicArea', 'Размер заклинаний', pct(s.size)],
