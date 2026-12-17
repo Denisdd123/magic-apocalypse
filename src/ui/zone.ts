@@ -18,8 +18,8 @@ function div(cls: string, html = '') {
   return e;
 }
 
-/** disc — скидка слота (Img_Discount): 'sale' — UI_MerchantDiscount и зелёная цена, 'free' — UI_MerchantDiscount_Free («Брокер») */
-export interface ShopItem { a: ArtifactDef; price: number; sold: boolean; disc?: 'sale' | 'free' }
+/** disc — скидка слота (Img_Discount): 'sale' — UI_MerchantDiscount и зелёная цена, 'sale35' — UI_MerchantDiscount35 (−35 %, Тип Б), 'free' — UI_MerchantDiscount_Free («Брокер») */
+export interface ShopItem { a: ArtifactDef; price: number; sold: boolean; disc?: 'sale' | 'sale35' | 'free' }
 
 /** Торговец: до 8 артефактов (4×2) за ману; купленный слот исчезает, можно купить несколько; выход — крестик */
 export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClose: () => void) {
@@ -47,7 +47,7 @@ export function showShop(items: ShopItem[], onBuy: (it: ShopItem) => void, onClo
       const c = div('scard' + (it.sold ? ' sold' : '') + (it === sel ? ' sel' : ''), `
         ${artIcon(it.a)}
         <div class="price${W.mana < it.price ? ' no' : it.disc ? ' disc' : ''}"><img src="art/ui/price_mana.webp" alt="">${it.price}</div>
-        ${it.disc ? `<img class="sdisc" src="art/ui/UI_MerchantDiscount${it.disc === 'free' ? '_Free' : ''}.webp" alt="">` : ''}`);
+        ${it.disc ? `<img class="sdisc" src="art/ui/UI_MerchantDiscount${it.disc === 'free' ? '_Free' : it.disc === 'sale35' ? '35' : ''}.webp" alt="">` : ''}`);
       // Field_MerchantSheet (0,386) x.95: слоты x = ±247.5/±82.5, y = −160/−391
       c.style.setProperty('--cx', String([-247.5, -82.5, 82.5, 247.5][i % 4] * 0.95));
       c.style.setProperty('--cy', String(386 + (i < 4 ? -160 : -391) * 0.95));

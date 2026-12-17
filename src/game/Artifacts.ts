@@ -587,17 +587,22 @@ export class ArtifactSet {
    * Create_Merchant (V_Artifact_Manager.c:4270, 4430): товары визита с ценами. Процент слота берётся из List_MerchantSelectCost
    * (переброс 98–108 %, только если список обнулён). Процент < 84 — скидка: цена зелёная, значок UI_MerchantDiscount;
    * с синергией 35 «Брокер» такой товар бесплатный (процент = 0, значок UI_MerchantDiscount_Free).
-   * Скидка появляется только после смены зоны (merchantAreaChange) — у нас смен зон пока нет, поэтому значка не видно (решение Дениса: 1:1).
+   * ТИП Б (решение Дениса 2026-12-17): у оригинала скидка только после смены зоны (12–14); у нас при каждом новом торговце
+   * один случайный товар −25 % (процент 75), с шансом 1/6 — −35 % (процент 65, значок UI_MerchantDiscount35).
    */
   merchantGoods() {
     const mul = VISIT_MUL[Math.min(Math.max(this.merchantNum, 1), 7) - 1];
     const ratio = Math.max(0, 100 + W.stats.merchantCostRatio) * 0.01;
     const C = this.merchantCost;
-    if (C[1] === 0) for (let i = 1; i <= 8; i++) C[i] = 98 + Math.floor(Math.random() * 11);   // Random(98, 109)
-    return this.deck.merchantItems((n) => this.nums.has(n), W.player.level).map((n, i) => {
+    const ids = this.deck.merchantItems((n) => this.nums.has(n), W.player.level);
+    if (C[1] === 0) {
+      for (let i = 1; i <= 8; i++) C[i] = 98 + Math.floor(Math.random() * 11);   // Random(98, 109)
+      if (ids.length) C[1 + Math.floor(Math.random() * ids.length)] = Math.random() < 1 / 6 ? 65 : 75;   // Тип Б
+    }
+    return ids.map((n, i) => {
       const a = BY_ID.get(KEY_BY_NUM.get(n)!)!;
-      let disc: 'sale' | 'free' | undefined;
-      if (C[i + 1] < 84) { disc = 'sale'; if (this.synNums.has(35)) { C[i + 1] = 0; disc = 'free'; } }
+      let disc: 'sale' | 'sale35' | 'free' | undefined;
+      if (C[i + 1] < 84) { disc = C[i + 1] <= 65 && C[i + 1] > 0 ? 'sale35' : 'sale'; if (this.synNums.has(35)) { C[i + 1] = 0; disc = 'free'; } }
       return { a, price: Math.round(C[i + 1] * MERCHANT_BASE[a.grade] * ratio * 0.01 * mul), disc };
     });
   }
