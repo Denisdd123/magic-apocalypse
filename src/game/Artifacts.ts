@@ -580,15 +580,37 @@ export class ArtifactSet {
     return { ...r, items: r.ids.map((n) => BY_ID.get(KEY_BY_NUM.get(n)!)!) };
   }
 
-  /** Create_Merchant: товары визита с ценами. Скидка 25 % по коду бывает только после смены зоны (зоны 12–14) */
+  /** V_Artifact_Manager.List_MerchantSelectCost[1…8]: процент цены слота; все 0 — пора перебросить (Create_Merchant: Random(98,109)) */
+  private merchantCost: number[] = new Array(9).fill(0);
+
+  /**
+   * Create_Merchant (V_Artifact_Manager.c:4270, 4430): товары визита с ценами. Процент слота берётся из List_MerchantSelectCost
+   * (переброс 98–108 %, только если список обнулён). Процент < 84 — скидка: цена зелёная, значок UI_MerchantDiscount;
+   * с синергией 35 «Брокер» такой товар бесплатный (процент = 0, значок UI_MerchantDiscount_Free).
+   * Скидка появляется только после смены зоны (merchantAreaChange) — у нас смен зон пока нет, поэтому значка не видно (решение Дениса: 1:1).
+   */
   merchantGoods() {
     const mul = VISIT_MUL[Math.min(Math.max(this.merchantNum, 1), 7) - 1];
     const ratio = Math.max(0, 100 + W.stats.merchantCostRatio) * 0.01;
-    return this.deck.merchantItems((n) => this.nums.has(n), W.player.level).map((n) => {
+    const C = this.merchantCost;
+    if (C[1] === 0) for (let i = 1; i <= 8; i++) C[i] = 98 + Math.floor(Math.random() * 11);   // Random(98, 109)
+    return this.deck.merchantItems((n) => this.nums.has(n), W.player.level).map((n, i) => {
       const a = BY_ID.get(KEY_BY_NUM.get(n)!)!;
-      const cost = 98 + Math.floor(Math.random() * 11); // Random(98, 109) %
-      return { a, price: Math.round(cost * MERCHANT_BASE[a.grade] * ratio * 0.01 * mul) };
+      let disc: 'sale' | 'free' | undefined;
+      if (C[i + 1] < 84) { disc = 'sale'; if (this.synNums.has(35)) { C[i + 1] = 0; disc = 'free'; } }
+      return { a, price: Math.round(C[i + 1] * MERCHANT_BASE[a.grade] * ratio * 0.01 * mul), disc };
     });
+  }
+
+  /** Button_Merchant_OUT: List_MerchantSelectCost = новый список нулей — следующий торговец перебросит проценты */
+  merchantOut() { this.merchantCost = new Array(9).fill(0); }
+
+  /** Play_AreaChange (C_Battle_Manager.c:5464): проценты 1…8 заново 98–108, один случайный слот Random(1,9) — Random(75,80) = 75–79 %.
+   *  Вызывать при смене зоны (зоны 12–14) — у нас её пока нет. */
+  merchantAreaChange() {
+    const C = this.merchantCost;
+    for (let i = 1; i <= 8; i++) C[i] = 98 + Math.floor(Math.random() * 11);
+    C[1 + Math.floor(Math.random() * 8)] = 75 + Math.floor(Math.random() * 5);
   }
 
   /** Лимиты CreateItem_Character: легендарных ≥ 15 или артефактов > 119 — сундуков больше нет */

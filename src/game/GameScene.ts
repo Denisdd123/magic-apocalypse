@@ -134,8 +134,10 @@ export class GameScene extends Phaser.Scene {
   /** Главное меню → выбор класса → забег */
   /** выбранная зона (Game_AreaID); тест-режим — всегда 1 */
   private zoneId = 1;
-  private menu = (): void => showMenu(() => showZoneSelect((z) => {
-    this.zoneId = z;
+  /** Game_BattleLoopON: «Бесконечный режим» из лобби (Button_AreaStart_Loop) — победы нет, бой идёт дальше */
+  private loopMode = false;
+  private menu = (): void => showMenu(() => showZoneSelect((z, loop) => {
+    this.zoneId = z; this.loopMode = loop; this.land.prepare(z);
     showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu);
   }, this.menu));
 
@@ -173,6 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.freeRevive = true;
     W.stats = new Stats();
     W.waves = new Waves(test ? 1 : this.zoneId);
+    W.waves.loopOn = !test && this.loopMode;
     W.fx = new Effects(this);
     W.orbs = new Orbs(this);
     W.projectiles = new Projectiles(this);
@@ -189,10 +192,10 @@ export class GameScene extends Phaser.Scene {
       W.enemies.clearCircle(3.6 * s * ORIG_U, 6.4 * s * ORIG_U);
       // Sprite_ClearGround_Destroy в сцене имеет α 0 (UI_WhiteGround, цвет (1,1,1,0)), код цвет не меняет — круг невидимый, только коллайдер; белое кольцо убрано (Ж5г)
     };
-    this.zoneQ = []; this.land.newRun();
+    this.zoneQ = []; this.land.newRun(test ? 1 : this.zoneId);
     W.artifacts.onBond = () => { this.zoneQ.push('bond'); };
     W.waves.onClearEnd = () => W.pickups.obelisk();
-    // победа (Game_ClearON на 12:00) → окно → бесконечный режим (Game_BattleLoopON); обелиск ставит onClearEnd
+    // победа (Game_ClearON: 12:00 / 15:00 / 18:00 по зоне) → экран результата; в бесконечном режиме (Game_BattleLoopON) победы нет; обелиск ставит onClearEnd
     W.waves.onVictory = () => { this.zoneQ.push('clear'); };
     // текст при подборе проклятой руны убран (отзыв Дениса Ж5а; в оригинале текста нет — только Play_TransitionEffect)
     W.zone.onMerchant = () => { if (!this.zoneQ.includes('shop')) this.zoneQ.push('shop'); };
@@ -304,12 +307,12 @@ export class GameScene extends Phaser.Scene {
       const items: ShopItem[] = W.artifacts.merchantGoods().map((g) => ({ ...g, sold: false }));
       if (!items.length) return;
       this.inModal = true; this.paused = true; this.joy?.release();
-      showShop(items, (it) => { W.mana -= it.price; W.artifacts.add(it.a.id); }, close);
+      showShop(items, (it) => { W.mana -= it.price; W.artifacts.add(it.a.id); }, () => { W.artifacts.merchantOut(); close(); });   // Button_Merchant_OUT
     } else {
       this.inModal = true; this.paused = true; this.joy?.release();
       document.body.classList.remove('fury');
-      showZoneClear(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); },
-        () => { W.waves.loopOn = true; close(); });
+      // Game_ClearON: в обычном режиме победа заканчивает бой (окна «продолжить?» у оригинала нет — бесконечный выбирают в лобби)
+      showZoneClear(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
     }
   }
 
@@ -378,6 +381,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.running || this.paused) return;
     const dt = Math.min(deltaMs / 1000, 1 / 20);
     if (!W.zone.timeFrozen) W.time += dt;
+    this.land.weather.update(dt, W.player.x, W.player.y);   // Play_Weather_AreaNN (Weather.ts)
     W.waves.update(dt);
     // orthographicSize = база × (100 + VisionRatio + BossWave_VisionRatio) × 0.01 — ставят только Play_BossWave_Enforce / Play_BossWaveEffect_End
     // (C_Battle_Manager.c:7659, 8249): «Ясновидение» (эффект 34) отдаляет камеру с первой волны боссов

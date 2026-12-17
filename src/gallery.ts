@@ -178,7 +178,7 @@ function build() {
   imgTile(g, umo(n2('Explosion93_', 12)), '35: взрыв Explosion93, 0.06 с', 220, 60, 300);
   const cyo = (n: string[]) => n.map((x) => `vfx/cyclone/orig/${x}.webp`);
   imgTile(g, cyo(['TornadoD0', 'TornadoD1', 'TornadoD1', 'TornadoD2', 'TornadoD2', 'TornadoD3']), '10 Тьма: TornadoD (в игре пурпурный)', 140, 40);
-  imgTile(g, cyo(['TornadoI2', 'TornadoI2', 'TornadoI3', 'TornadoI3']), '14 Омега: шар TornadoI2/I3 (в игре мигает: слоты 1 и 4 пустые)', 200, 33);
+  imgTile(g, cyo(['TornadoI1', 'TornadoI1', 'TornadoI2', 'TornadoI2', 'TornadoI3', 'TornadoI3']), '14 Омега: шар TornadoI1/I2/I3 (слот 4 пустой — пропадает на 1 тик из 7)', 200, 33);
   imgTile(g, cyo(n2('Explosion83_', 12)), '14: взрыв в конце, Explosion83, 0.04–0.07 с', 240, 55, 300);
   imgTile(g, n2('Explosion87_', 8).map((x) => `vfx/frostnova/orig/${x}.webp`), '24 Нулевая нова: Explosion87, 8 × 0.03 с', 200, 30, 300);
   imgTile(g, Array.from({ length: 11 }, (_, i) => `vfx/eshock/orig/Incinerate16_${String(i + 1).padStart(2, '0')}.webp`), '34 Арка: разряд Incinerate16', 260, 40, 300);

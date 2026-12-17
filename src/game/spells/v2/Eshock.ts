@@ -363,7 +363,7 @@ class Eshock extends DataSpell {
    * TODO ульта 34: константа y-масштаба (S·0.8 + ?) в декомпиляции потеряна (fVar38) — взято 0.185 как у x; BulletSize — как у ID 92 (ElectricSize);
    * вид ульты 34 — спрайтов Incinerate (SpriteList[16] ID 114) нет, берём Incinerate16 (кадры 472, та же сетка шагов).
    */
-  private *arc(px: number, py: number, ang: number, bs = this.size, chain = -1): Generator<number, void, unknown> {
+  private *arc(px: number, py: number, ang: number, bs = this.size, chain = -1, vx = px, vy = py): Generator<number, void, unknown> {
     const dmg = this.damage * 12;
     const c = Math.cos(ang), s = Math.sin(ang);
     let ox = px + c * 0.8 * U, oy = py + s * 0.8 * U;
@@ -376,13 +376,15 @@ class Eshock extends DataSpell {
     for (let i = 0; i < STEPS_B.length; i++) {
       const [vis, cx, w0] = STEPS_B[i];
       if (i === 7 && chain >= 10) {
-        // EndPoint01 = корень + 5.7·scale; k = SV mod 10: чётное — назад к началу (Aim 200), нечётное — к EndPoint02 (6.0), Aim 80
+        // EndPoint01 = корень + 5.7·scale; k = SV mod 10 (ElectricFU_Animation, C_Battle_AllyBullet.c:2611–2670):
+        // 0/2 — к ApplyPUnit_Vector (у первого — точка каста мага в момент выстрела, у детей — вектор, переданный родителем), Aim 200;
+        // 1/3 — вектор := EndPoint02 (6.0), Aim 80. Ребёнку передаётся вектор родителя (после замены).
         const ex = ox + c * 5.7 * sx * U, ey = oy + s * 5.7 * sx * U, k = chain % 10;
-        const tx = k % 2 === 0 ? px : ox + c * 6.0 * sx * U, ty = k % 2 === 0 ? py : oy + s * 6.0 * sx * U;
+        const tx = k % 2 === 0 ? vx : ox + c * 6.0 * sx * U, ty = k % 2 === 0 ? vy : oy + s * 6.0 * sx * U;
         const aim = k % 2 === 0 ? 200 : 80;
         const a = Math.atan2(ty - ey, tx - ex) + rnd(-aim, aim) * 0.2 * DEG;
         // ребёнок: BulletAttack в EndPoint01, корень +0.8 ед. вперёд добавляет сам arc (как в оригинале)
-        this.run(this.arc(ex, ey, a, bs * 0.925, chain - 9));
+        this.run(this.arc(ex, ey, a, bs * 0.925, chain - 9, tx, ty));
       }
       if (i === 12) sh.on = false;
       else if (w0 > 0) { sh.a = cx - w0 / 2 + 2.85; sh.b = cx + w0 / 2 + 2.85; }

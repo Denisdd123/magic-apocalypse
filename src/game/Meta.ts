@@ -63,6 +63,8 @@ export function maxZone(): number {
   for (const id of meta.journal) if (id >= 1 && id <= 14) z = Math.max(z, id + 1);
   return z;
 }
+/** Array_JournalProgress[зона − 1] ≥ 1: зона хоть раз пройдена (запись дневника N = зона N) */
+export const zoneCleared = (z: number) => meta.journal.includes(z);
 export function saveMeta() { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* приватный режим */ } }
 
 // ---------------- Исследование ----------------

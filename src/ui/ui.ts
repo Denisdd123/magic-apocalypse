@@ -6,7 +6,7 @@ import { ART } from '../data/art';
 import { ABILITY } from '../data/orig';
 import { COMBOS, SPELL_BY_ID, combosForProp, type ComboData } from '../data/spells_data';
 import { showBestiary } from './bestiary';
-import { ultPortrait } from '../data/ult';
+import { ULT_NUMS, ultPortrait } from '../data/ult';
 import { bindMenuMeta, menuMetaHtml } from './meta';
 
 // Интерфейс поверх игры — обычный HTML: чёткий текст на любом экране и простая вёрстка.
@@ -501,6 +501,8 @@ export function showUltimate(list: ComboData[], onPick: (c: ComboData) => void) 
     name.textContent = c.ultimate?.name ?? '';
     pair.textContent = c.name;
     eff.textContent = c.ultimate?.text ?? '';
+    const nums = ULT_NUMS[c.id]?.short;
+    if (nums) eff.append(el('div', 'ult-num', nums));
     // Button_Ultimate_Inf: крайняя стрелка — выключена и α 0.1
     L.disabled = idx === 0; R.disabled = idx >= list.length - 1;
   };

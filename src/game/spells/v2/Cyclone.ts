@@ -65,8 +65,11 @@ const FD = [0, 1, 2, 3].map((i) => `cy_TornadoD${i}`);
 const FE = [1, 2, 3, 4].map((i) => `cy_TornadoE${i}`);
 const FF = [1, 2, 3, 4].map((i) => `cy_TornadoF${i}`);
 const FG = [1, 2, 3].map((i) => `cy_TornadoG${i}`);
-/** ульта 14 «Омега»: SpriteList_TornadoI[1..4] — есть только I2, I3 (слоты 01 и 04 пустые → шар мигает, cyclone.md:311); взрыв 118 — Explosion83_01..12 */
-const FI = ['', 'cy_TornadoI2', 'cy_TornadoI3', ''];
+/** ульта 14 «Омега»: SpriteList_TornadoI[1..4] = Resources.Load("SpriteData/Sprite_UI/TornadoI"+i) (Z_Database.c:2507). Файл I1 в оригинале назван «Tornadoi1» — Resources.Load без учёта регистра его находит; пуст только слот 04 → шар пропадает на 1 тик из 7 (было: считали пустыми 01 и 04 — 3 из 7, слепило, отзыв 2026-12-17); взрыв 118 — Explosion83_01..12 */
+const FI = ['cy_TornadoI1', 'cy_TornadoI2', 'cy_TornadoI3', ''];
+/** Омега: видимый диаметр кадров I1/I2/I3 (356/340/348 px) → множитель, чтобы шар не прыгал по размеру между кадрами */
+const OMEGA_VIS: Record<string, number> = { cy_TornadoI1: 1, cy_TornadoI2: 356 / 340, cy_TornadoI3: 356 / 348 };
+const OMEGA_GLOW = 'cy_omegaGlow';
 const F83 = Array.from({ length: 12 }, (_, i) => `cy_Explosion83_${String(i + 1).padStart(2, '0')}`);
 /** Explosion118_Animation_A (C_Battle_AllyExplosion.c:5760+): паузы кадров 1..12 и цвет (G, B) */
 const F83_DT = [0.04, 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.06, 0.07];
@@ -103,6 +106,12 @@ interface Wind {
   ox: number; oy: number;
   /** ульта 14 «Омега»: вихрь Омега (взрыв в конце); a0 — альфа ульты 10 «Тьма» (0.8 вместо 0.7) */
   ult?: boolean; a0?: number;
+  /** цвет слияния 10 / ульты 10 (Tornado_ColorR/G/B) */
+  col?: number;
+  /** ульта 10: враг → время, когда эта сфера снова может его ударить (Тип Б, HOLES 2026-12-17) */
+  cd?: Map<number, number>;
+  /** ульта 14: красное свечение под шаром (Тип Б, 2026-12-17) */
+  aura?: Phaser.GameObjects.Image;
   img: Phaser.GameObjects.Image;
   tex: string;
 }
@@ -143,7 +152,7 @@ class Cyclone extends DataSpell {
   }
 
   destroy() {
-    for (const w of this.winds) w.img.destroy();
+    for (const w of this.winds) { w.img.destroy(); w.aura?.destroy(); }
     for (const i of this.pool) i.destroy();
     this.winds = []; this.pool = []; this.co = null; for (const b of this.booms) b.img?.destroy(); this.booms = [];
     this.bolts.destroy();
@@ -175,7 +184,7 @@ class Cyclone extends DataSpell {
     for (let i = this.winds.length - 1; i >= 0; i--) {
       const w = this.winds[i];
       if (!this.step(w, dt)) {
-        w.img.setVisible(false); this.pool.push(w.img);
+        w.img.setVisible(false); this.pool.push(w.img); w.aura?.destroy();
         this.winds[i] = this.winds[this.winds.length - 1]; this.winds.pop();
       }
     }
@@ -338,7 +347,9 @@ class Cyclone extends DataSpell {
       // 76: Expand = −0.00125 (0xbaa3d70a в TornadoAttack @0x12bc8f0) — «сужение», AnimationD прибавляет раз в 5 шагов по 0.04 с
       case 'orbit': tex = T.b; sc = S * 0.25 + 0.15; coll = 2.35; v = 0; grow = sc; expand = -0.00125; tint = 0xff42ff; fade = (5 * TD) / TC;
         // ульта 10, сильный каст (TornadoAttack @0x11bc104, C_Battle_AllyTornado.c:3894): коллайдер 2.5, scale Size·0.225 + 0.65, α 0.8
-        // TODO ульта 10: цвет G/B сильного вихря (_UNK_00736d98) не прочитан из libil2cpp — оставлен цвет слияния (1, 0.26, 1)
+        // цвет (TornadoAttack c:3884–3908, числа из libil2cpp): слияние (1, 0.26, 1, 0.7) @0x637390; ульта 10 — обычный (1, 0.2, 0.5, 0.7) @0x6368d0,
+        // сильный (1, 0.05, 0.3, 0.8) @0x636d98
+        if (u10) tint = strong ? 0xff0d4d : 0xff3380;
         if (strong) { sc = S * 0.225 + 0.65; coll = 2.5; grow = sc; }
         break;
       // 14 (ID 80): Expand = Size·7.5·SizeExpand, ×0.705 после каждой прибавки; 2.5 ед/с, на угасании 2.0 (AnimationE)
@@ -356,16 +367,19 @@ class Cyclone extends DataSpell {
       case 'super': sc = S * 0.18 + 0.25; coll = 7; v = 0; grow = 0; expand = 0.008; life += 13 * TC; fade = 10; break;
     }
     const img = (this.pool.pop() ?? W.scene.add.image(0, 0, tex)).setTexture(tex).setVisible(true)
-      .setDepth(DEPTH.zone).setBlendMode(kind === 'a' || kind === 'c' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
+      .setDepth(DEPTH.zone + (strong ? 0.01 : 0)).setBlendMode(kind === 'a' || kind === 'c' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setTint(tint).setAlpha(0.75).setRotation(ang);
     // слияние 10 (Bullet_Create case 0x4c, C_Battle_AllyUnit.c:40384): угол Random(0,1)·2π, радиус по X и по Y отдельно Random(0.95, 4.65) ед.
     // (константы 0.95 / 4.65 из кода; замер кадров оригинала research/orig_videos/combos/10_vortex: кружки на 0.8–4.2 ед. от мага, медиана 2.0 — Random(1, 2) этого не даёт); дочерний к Obj_UnitTornadoMid мага
-    const oa = Math.random() * Math.PI * 2, orad = () => (0.95 + Math.random() * 3.7) * U;
+    // радиус = Random(0.95 + SV02, 4.65 + SV03) по каждой оси (asm 0x103e2a8/0x103e2ac). Play_Void при ульте 10 (c:32580+): обычная серия SV02/03 = (0, 0.5) @0x636528,
+    // сильный вихрь (2.0, 1.5) @0x636e10 → кольцо дальше от мага. Без ульты — (0, 0).
+    const [r0, r1] = u10 ? (strong ? [2.95, 6.15] : [0.95, 5.15]) : [0.95, 4.65];
+    const oa = Math.random() * Math.PI * 2, orad = () => rnd(r0, r1) * U;
     const orbit = kind === 'orbit';
     const w: Wind = {
       kind, x, y, h0: ang, h: ang, t: 0, life, fade, fadeA, sc, coll, grow, expand, v,
       // ульта 10 (@0x11da834+): TornadoDamage ×5 у всех вихрей, сильный каст ещё ×4; ульта 14: см. omegaDmg
-      dmg: (u14 ? this.omegaDmg() : (kind === 'hole' ? this.holeDmg() : this.dmg) * (u10 ? (strong ? 20 : 5) : 1)) * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ult: u14, a0: strong ? 0.8 : undefined, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
+      dmg: (u14 ? this.omegaDmg() : (kind === 'hole' ? this.holeDmg() : this.dmg) * (u10 ? (strong ? 20 : 5) : 1)) * pd * (kind === 'super' ? 4 : 1), hitT: kind === 'typhoon' ? 0.15 : 0.3, hitK: 1, acc: 0, n: 0, cul: kind === 'hole' ? 1.1 : kind === 'typhoon' ? 1 : 0.75, stun: 0.35, ult: u14, a0: strong ? 0.8 : undefined, cd: u10 ? new Map() : undefined, col: kind === 'orbit' ? tint : undefined, ox: orbit ? Math.cos(oa) * orad() : x - P.x, oy: orbit ? Math.sin(oa) * orad() : y - P.y, img, tex,
     };
     this.winds.push(w);
     this.draw(w, 0.75);
@@ -444,6 +458,13 @@ class Cyclone extends DataSpell {
         if (!w.hits) w.hits = new Set();
         boxDamage(w.x, w.y, w.h, h, h, d, this.def.id, w.hits);
         if (w.t >= w.hitT + 0.15) { w.hitT += 0.45; w.hits = undefined; }
+      } else if (w.cd) {
+        // ульта 10 (Тип Б, решение Дениса 2026-12-17): в оригинале коллайдер вспыхивает на 0.03 с раз в 0.33 с — быстрая сфера
+        // проскакивает врага между вспышками. У нас касание проверяется каждый кадр, каждого врага эта сфера бьёт не чаще раза в 0.33 с.
+        const skip = new Set<number>();
+        for (const [id, t] of w.cd) { if (w.t < t) skip.add(id); else w.cd.delete(id); }
+        const before = skip.size ? new Set(skip) : null;
+        if (boxDamage(w.x, w.y, w.h, h, h, d, this.def.id, skip) > 0) for (const id of skip) if (!before?.has(id)) w.cd.set(id, w.t + 0.33);
       } else {
         w.hitT += 0.33;
         boxDamage(w.x, w.y, w.h, h, h, d, this.def.id, new Set());
@@ -479,7 +500,7 @@ class Cyclone extends DataSpell {
       f = first ? FD[0] : FD[[1, 1, 2, 2, 3][Math.floor((w.t - D0) / TD) % 5]];
       const b0 = w.a0 ?? 0.7;   // ульта 10, сильный вихрь: α 0.8
       a = first ? 1 : over < 0 ? b0 : b0 - 0.15 * (Math.floor(over / TD) + 1);
-      w.img.setTint(first ? 0xffffff : 0xff42ff);
+      w.img.setTint(first ? 0xffffff : w.col ?? 0xff42ff);
       rot += w.n * 1.95 * DEG;                       // дочерний к вращающемуся центру
     } else if (w.kind === 'super') {
       // появление +0.05 за тик до 0.6; поворот +30° на каждом 3-м тике (Unity против часовой)
@@ -490,7 +511,9 @@ class Cyclone extends DataSpell {
       // E: период 7 тиков E1 E1 E2 E2 E3 E3 E4; F: по тику F1..F4; угасание 0.85 − 0.2125·i
       const k7 = [0, 0, 1, 1, 2, 2, 3][w.n % 7];
       f = w.kind === 'neutron' ? (w.ult ? FI[k7] : FE[k7]) : FF[w.n % 4];
-      if (w.ult && !f) { w.img.setAlpha(0); f = FI[1]; a = 0; }   // пустой слот TornadoI01/04 — шар не виден
+      // Омега (Тип Б, решение Дениса 2026-12-17): в оригинале 4-й слот кадров пуст — шар пропадает 1 тик из 7 (мигание ~4 Гц).
+      // Убрано: на пустом слоте держим I3. Кадры I1–I3 разного размера (356/340/348 px) — выравниваем, чтобы шар не «пульсировал».
+      if (w.ult && !f) f = FI[2];
       if (over >= 0) a = 0.85 - 0.2125 * (Math.floor(over / TC) + 1);
     }
     // 14: оригинал шагает раз в 0.03 с вместе со всей игрой (Unity на Android без targetFrameRate = 30 кадр/с — маг и камера тоже по 30);
@@ -500,7 +523,30 @@ class Cyclone extends DataSpell {
       const d = Math.min(Math.max(0, w.t - w.acc), TA) * w.v * U;
       px += Math.cos(w.h) * d; py += Math.sin(w.h) * d;
     }
-    w.img.setTexture(f).setPosition(px, py).setScale(PX * w.sc).setRotation(rot).setAlpha(Math.max(0, a));
+    let sc = w.sc;
+    if (w.ult) {
+      // плавный рост: картинка между шагами «scale += Expand раз в 7 тиков» (хитбокс — по шагам, как в коде)
+      const fr = Math.min(1, ((w.n % 7) + Math.max(0, w.t - w.acc) / TA) / 7);
+      sc = (w.sc + w.expand * fr) * (OMEGA_VIS[f] ?? 1);
+      this.omegaAura(w, px, py, w.sc + w.expand * fr);
+    }
+    w.img.setTexture(f).setPosition(px, py).setScale(PX * sc).setRotation(rot).setAlpha(Math.max(0, a));
+  }
+
+  /** Омега: красная аура (ADD) под шаром, растёт и разгорается к взрыву. Не из оригинала — Тип Б (REPORT_ULT2) */
+  private omegaAura(w: Wind, x: number, y: number, sc: number) {
+    const tx = W.scene.textures;
+    if (!tx.exists(OMEGA_GLOW)) {
+      const c = tx.createCanvas(OMEGA_GLOW, 256, 256)!, g = c.getContext();
+      const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+      gr.addColorStop(0.7, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256); c.refresh();
+    }
+    w.aura ??= W.scene.add.image(x, y, OMEGA_GLOW).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff1a3c).setDepth(DEPTH.zone - 0.005);
+    const p = Math.min(1, w.t / Math.max(0.1, w.life));
+    // видимый шар ≈ 356 px оригинала × scale; аура 1.6 → 2.3 его диаметра, α 0.3 → 0.75 (плавно, без вспышек)
+    w.aura.setPosition(x, y).setScale((356 * PX * sc * (1.6 + 0.7 * p)) / 256).setAlpha(0.3 + 0.45 * p * p).setVisible(true);
   }
 
   private draw(w: Wind, a: number) {

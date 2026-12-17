@@ -8,7 +8,7 @@ import { ART_DATA, SYN_DATA } from '../data/artifacts_data';
 import { UNIT_STAT, ABILITY } from '../data/orig';
 import { MOB_METRIC, MOB_SPRITE, mobFile, ucolor } from '../game/mobLook';
 import { CHECK_QUEUE, CHECK_ORIG } from '../data/check_queue';
-import { ULT_DONE, ultPortrait } from '../data/ult';
+import { ULT_DONE, ULT_NUMS, ultPortrait } from '../data/ult';
 
 type Flag = 'ok' | 'look' | 'mech';
 interface Mark { f: Flag[]; note: string; t: number }
@@ -56,7 +56,7 @@ function entries(): Entry[] {
     const done = ULT_DONE.has(c.id);
     out.push({ key: 'ult:' + c.id, tab: 'ult', num: String(c.id), name: u.name, img: ultPortrait(c.id), big: true,
       sub: `${esc(c.name)} · ${u.classId === 25 ? 'подопытный «Тыквоголовый Джек»' : `класс и подопытный «${esc(u.className)}»`}`,
-      body: `<p>${esc(u.text)}</p><p class="bst-mut">Открывается: пройдено 12 зон, изучено слияние «${esc(c.name)}», 99 уровень. Проверка: класс из условия, слияние и 99 уровень сразу — нажми на экран, листай, «Изучить».</p>${done ? '' : '<p class="bst-chk">Эффект ульты ещё не сделан — экран выбора проверить можно, усиления нет.</p>'}` });
+      body: `<p>${esc(u.text)}</p>${ULT_NUMS[c.id] ? `<h4>Числа</h4><ul>${ULT_NUMS[c.id].full.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}<p class="bst-mut">Открывается: пройдено 12 зон, изучено слияние «${esc(c.name)}», 99 уровень. Проверка: класс из условия, слияние и 99 уровень сразу — нажми на экран, листай, «Изучить».</p>${done ? '' : '<p class="bst-chk">Эффект ульты ещё не сделан — экран выбора проверить можно, усиления нет.</p>'}` });
   }
   for (const c of COMBOS) {
     const nm = (id: number) => SPELL_BY_ID[id]?.name ?? ABILITY[id]?.name ?? '?';
@@ -194,9 +194,9 @@ export function showBestiary(onClose?: () => void, only?: string) {
       ${e.img ? pic(e, 'pic' + (e.big ? '' : ' small')) : ''}
       <div class="bst-mut" style="text-align:center">${e.sub}</div>
       ${hint ? `<div class="bst-chk"><b>Проверь:</b> ${esc(hint)}</div>` : ''}
+      ${testHook ? '<button class="tst-go">▶ Запустить проверку в игре — по 30 с, с этого и дальше</button>' : ''}
       ${CHECK_ORIG[key] ? `<div class="bst-orig"><h4>Как в оригинале — кадры из файлов игры, скорость из её кода</h4><div class="row">${CHECK_ORIG[key].map((a, j) => `<figure><img data-o="${j}" src="${import.meta.env.BASE_URL}${a.fr[0]}" style="${a.tint ? 'filter:' + a.tint : ''}"><figcaption>${esc(a.t)}</figcaption></figure>`).join('')}</div></div>` : ''}
       ${e.body}
-      ${!only && testHook ? '<button class="tst-go">▶ Проверить в игре — по 30 с, с этого и дальше</button>' : ''}
       <div class="bst-flags">${FLAGS.map(([f, t]) => `<button data-f="${f}" class="${mk.f.includes(f) ? 'on' : ''}">${t}</button>`).join('')}</div>
       <textarea placeholder="Что не так? Например: цвет должен быть синим, шары должны кружить вокруг мага…">${esc(mk.note)}</textarea>
       <div class="bst-nav"><button class="prev" ${i > 0 ? '' : 'disabled'}>‹ Пред.</button><button class="next" ${i >= 0 && i < vis.length - 1 ? '' : 'disabled'}>${tab === 'chk' ? 'Дальше ›' : 'След. ›'}</button></div>`;
@@ -235,7 +235,9 @@ export function showBestiary(onClose?: () => void, only?: string) {
     d.querySelector('.back')!.addEventListener('click', () => { commit(); d.remove(); if (only) { m.remove(); onClose?.(); } else render(); });
     d.querySelector('.tst-go')?.addEventListener('click', () => {
       commit(); d.remove(); m.remove();
-      const q = vis.length ? vis : [e];
+      if (only) onClose?.(); // открыто из полоски проверки — снять паузу, очередь начнётся заново
+      const inQ = queue().some((x) => x.key === e.key);
+      const q = inQ ? queue() : vis.length ? vis : [e];
       testHook!(q.map((x) => x.key), Math.max(0, q.findIndex((x) => x.key === e.key)));
     });
     document.body.appendChild(d);

@@ -493,6 +493,8 @@ button:disabled { opacity: 0.38; }
 .scard .price { position: absolute; left: calc(var(--u) * 36.1); top: calc(var(--u) * 163.8); height: calc(var(--u) * 30.4); display: flex; align-items: center; gap: calc(var(--u) * 8); font-family: var(--num); font-size: calc(var(--u) * 20.5); color: #00e1ff; } /* Img_Price (−38,−95) 35, Text_Price (40,−95) size 27 */
 .scard .price img { width: calc(var(--u) * 26.6); height: calc(var(--u) * 26.6); }
 .scard .price.no { color: #ff6a6a; }
+.scard .price.disc { color: #40ff52; } /* скидка: Text_Price (0.25, 1, 0.32) */
+.scard .sdisc { position: absolute; left: calc(var(--u) * -26.6); top: calc(var(--u) * -32.8); width: calc(var(--u) * 97.3); height: calc(var(--u) * 99.7); pointer-events: none; z-index: 2; } /* Img_Discount (−74,118) 128×128 ×(1, 1.025), слот ×0.8×0.95 */
 .shop .sexpl { position: absolute; left: 0; right: 0; top: calc(50% + var(--u) * 210); height: calc(var(--u) * 120); line-height: calc(var(--u) * 120); text-align: center; font-size: calc(var(--u) * 24); color: #ffe1b9; } /* Text_MerchantExplain (0,−270) size 24 */
 .shop .sinfo { position: absolute; inset: 0; pointer-events: none; }
 .shop .sinfo > * { position: absolute; left: 50%; margin: 0; text-align: center; pointer-events: auto; }
@@ -789,12 +791,20 @@ button:disabled { opacity: 0.38; }
 #ui .modal :is(.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out) { z-index: 30; }
 #ui .modal :is(.close, .mt-x, .clx, .en-out)::after { content: ""; position: absolute; inset: -16px; }
 
-/* выбор зоны (ui/zoneSelect.ts): рамка и кнопки — как у окна классов */
-.zonesel .zinfo{position:absolute;left:8%;right:8%;top:calc(var(--k) * 700);text-align:center}
-.zonesel .ztext{margin-top:14px;color:#cfcac2;font-size:15px;line-height:1.45}
-.zonesel .zarrows{position:absolute;left:0;right:0;top:calc(var(--k) * 1350);display:flex;justify-content:center;gap:28%}
-.zonesel .zarrows button{width:64px;height:64px;font-size:28px;background:#141214;color:#ebe7df;border:1px solid #3a3438;border-radius:50%}
-.zonesel .zarrows button:disabled{opacity:.3}
+/* выбор зоны (ui/zoneSelect.ts) — Field_Area оригинала, координаты кадра orig_zone_select.png (1080×2340) */
+.zonesel .zname { position: absolute; left: calc(var(--k) * 200); top: calc(var(--k) * 255); width: calc(var(--k) * 680); height: calc(var(--k) * 90); line-height: calc(var(--k) * 90); text-align: center; white-space: nowrap; font-size: calc(var(--k) * 58); font-weight: 500; color: #fff; pointer-events: none; } /* имя (540,300) */
+.zonesel :is(.zl, .zr) { position: absolute; top: calc(var(--k) * 265); width: calc(var(--k) * 54); height: calc(var(--k) * 80); padding: 0; border: none; border-radius: 0; box-shadow: none; background: center / contain no-repeat; } /* стрелки (167,305) и (912,305) */
+.zonesel .zl { left: calc(var(--k) * 140); background-image: url("/art/ui/UI_AreaMove_L.webp"); }
+.zonesel .zr { left: calc(var(--k) * 885); background-image: url("/art/ui/UI_AreaMove_R.webp"); }
+.zonesel :is(.zl, .zr)::after { content: ""; position: absolute; inset: -20px; }
+.zonesel :is(.zl, .zr):disabled { opacity: 0.35; }
+.zonesel .zpic { position: absolute; left: calc(var(--k) * 155); top: calc(var(--k) * 470); width: calc(var(--k) * 770); height: calc(var(--k) * 770); object-fit: contain; pointer-events: none; } /* Img_AreaPortrait */
+.zonesel .ztext { position: absolute; left: calc(var(--k) * 70); top: calc(var(--k) * 1700); width: calc(var(--k) * 940); text-align: center; color: #cfcac2; font-size: calc(var(--k) * 38); line-height: 1.45; pointer-events: none; } /* Text_AreaExplain (540,1830) */
+.zonesel .zbtns { position: absolute; left: 0; top: calc(var(--k) * 2075); width: 100%; height: calc(var(--k) * 120); display: flex; justify-content: center; gap: calc(var(--k) * 40); }
+.zonesel .zbtns .go { position: static; width: calc(var(--k) * 500); height: 100%; line-height: 1.1; }
+.zonesel .zbtns .go.loop { display: none; }
+.zonesel .zbtns.two .go { width: calc(var(--k) * 400); font-size: calc(var(--k) * 46); } /* PositionX_ButtonAreaStart_A/B = ∓115 */
+.zonesel .zbtns.two .go.loop { display: block; }
 
 /* Экран ультимейта (showUltimate) — Canvas_Ultimate оригинала, координаты от центра 720×1280 (y вверх) */
 .ult h1 { --y: 510; font-size: calc(var(--u) * 45); color: #fff; }
@@ -813,4 +823,5 @@ button:disabled { opacity: 0.38; }
 .ult-l:disabled, .ult-r:disabled { opacity: 0.1; }
 .ult-line { --y: -255; width: calc(var(--u) * 420); height: calc(var(--u) * 4); background: center / 100% 100% no-repeat; filter: brightness(0.157); }
 .combos > .ult-eff { top: calc(50% + var(--v) * 295); transform: translateX(-50%); width: calc(var(--u) * 640); font-family: var(--font); font-size: calc(var(--u) * 24); line-height: 1.5; color: #fff; }
+.combos > .ult-eff > .ult-num { margin-top: calc(var(--u) * 10); font-size: calc(var(--u) * 21); color: #6edcff; }
 .ult > .ult-pick { --x: 0; --y: -530; width: calc(var(--u) * 300); height: calc(var(--u) * 80); font-size: calc(var(--u) * 38); padding: 0; }

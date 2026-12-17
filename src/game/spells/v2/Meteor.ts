@@ -15,10 +15,10 @@ const seq = (pre: string, n: number, w = 1) => Array.from({ length: n }, (_, i) 
 const EXP = seq('mt_Explosion9_', 10, 2);   // Explosion9_01..10 (11–15 пустые)
 const EX32 = seq('mt_Explosion32_', 14, 2), EX54 = seq('mt_Explosion54_', 15, 2);   // 443 / 445: SpriteList_Explosion01..15[Apply_ExplosionID] (холсты 600 / 720 px, pivot по центру)
 const EX25 = seq('mt_Explosion25_', 11, 2), EX93 = seq('mt_Explosion93_', 12, 2), EX97 = seq('mt_Explosion97_', 13, 2).map((k) => k + '_s');   // 41: кадры сглажены ×2 (research/tools/smooth_meteor.py), масштаб /2
-const RD = seq('mt_MeteorD', 3), RH = seq('mt_MeteorH', 3).map((k) => k + '_s'), EX122 = seq('mt_Explosion122_', 12, 2).map((k) => k + '_s');   // ульта 5: сглажены ×2 (research/tools/smooth_ult5.py), масштаб /2   // H/122 — ульта 5 (кадры Resources/spritedata оригинала)
+const RD = seq('mt_MeteorD', 3), RH = seq('mt_MeteorH', 3), EX122 = seq('mt_Explosion122_', 12, 2);   // H/122 — ульта 5: кадры Resources/spritedata оригинала КАК ЕСТЬ (сглаженные _s размывали — отзыв 2026-12-17)
 const RA = seq('mt_MeteorA', 3), RC = seq('mt_MeteorC', 5), RE = seq('mt_MeteorE', 5);
 const LAND2 = ['mt_MeteorLand2A', 'mt_MeteorLand2B', 'mt_MeteorLand2C'];
-const T = { land8: 'mt_MeteorLand8_s', land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6_s' };   // land6 — подложка слияния 41, сглажена ×2
+const T = { land8: 'mt_MeteorLand8', land1: 'mt_MeteorLand1', land3: 'mt_MeteorLand3', land6: 'mt_MeteorLand6_s' };   // land6 — подложка слияния 41, сглажена ×2
 /** [ключ, путь от public] — грузит GameScene.preload */
 export const METEOR_LOAD: [string, string][] = [
   ...EXP, ...EX32, ...EX54, ...EX25, ...EX122, ...RH, T.land8, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
@@ -31,9 +31,10 @@ const TR_D: Trail = { time: 0.3, color: 0xff1601 };    // Material_MeteorD (1,0.
 interface Rock { fr: string[]; dt: number; rot: 'ang' | 'up' | 0; k?: number }
 const ROCK_A: Rock = { fr: RA, dt: 0.04, rot: 'ang' };    // MeteorA_AnimationA 0.04 с
 const ROCK_D: Rock = { fr: RD, dt: 0.04, rot: 'ang' };
-const ROCK_H: Rock = { fr: RH, dt: 0.04, rot: 'ang', k: 2 };    // ульта 5: MeteorH1..3, пауза как у D    // MeteorD_AnimationA 0.04 с (C_Battle_AllyExplosion.c:20551, Z+0x398, кадры 1..3)
+const ROCK_H: Rock = { fr: RH, dt: 0.04, rot: 'ang' };    // ульта 5: MeteorH_AnimationA — MeteorH1..3 по 0.04 с (d__100, 0x736040)    // MeteorD_AnimationA 0.04 с (C_Battle_AllyExplosion.c:20551, Z+0x398, кадры 1..3)
 const ROCK_C: Rock = { fr: RC, dt: 0.06, rot: 0 };        // MeteorC_AnimationA 0.06 с
 const ROCK_E: Rock = { fr: RE, dt: 0.06, rot: 'up' };     // MeteorE_AnimationA 0.06 с (кадр смотрит вниз)
+const ROCK_EU: Rock = { fr: RE, dt: 0.05, rot: 'up' };    // ульта 35: MeteorEU_AnimationA — те же 5 кадров MeteorE, шаг 0.05 с (C_Battle_AllyExplosion.c d__109, 0x735f14)
 /** Визуальный объект с временной шкалой: step(t) вернул false — убрать */
 interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: number) => boolean }
 interface Job { t: number; fn: () => void }
@@ -47,8 +48,11 @@ const XP54: Expl = { base: 0.3, plus: 0.5, cw: 6.5, ch: 6, cy: 0.5, fr: EX54 }; 
 const XP25: Expl = { base: 0.55, plus: 0.3, cw: 4, ch: 4, fr: EX25, dt0: 0.04, dt: 0.04 };   // слияние 5: Explosion25 ×11, 0.04/0.04 (case 0x19, c:25469+)
 const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 };  // слияние 35: Explosion93 ×12, 0.06; Area_Plus 0x3f0ccccd = 0.55 (первый: 0.9, урон ×1.5), c:26194
 // ульта 5 «Граунд Зеро» (ID 25, SpecialVar03 = 1, ExplosionAttack case 0x19): Material_MeteorH, BaseExplosionScale 0.6, Area_Plus 0.6, коллайдер (4.65, 4.25, 4), Apply_ExplosionID 0x7a (122)
-const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04, k: 2 };
+const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04 };   // Delay_BoxCollider = Delay_ExplosionAni = 0.04 (case 0x19, SpecialVar03 = 1, c:25509)
+/** ульта 5: ускорение падения (Тип Б, 2026-12-17) */
+const ULT5_FALL = 1.25;
 const TR_H: Trail = { time: 0.8, color: 0xff1601 };   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); TODO ульта 5: цвет Material_MeteorH не найден — взят от MeteorD
+const TR_H5: Trail = { ...TR_H, time: TR_H.time / ULT5_FALL };
 // ульта 35 «Гигантский удар» (ID 93, SpecialVar03 = 1, case 0x5d): Area_Plus 1.5, коллайдер (7.5, 10, 4) center (0, 0.5, 5), StunTime 0.15 (C_Battle_AllyExplosion.c:26194+)
 const XPU: Expl = { base: 0.23, plus: 1.5, cw: 7.5, ch: 10, cy: 0.5, fr: EX93, stun: 0.15 };
 const XP97: Expl = { base: 0.55, plus: 0.55, cw: 2.25, ch: 3.5, delay: 0.03, fr: EX97, dt0: 0.03, dt: 0.04, k: 2 }; // слияние 41: Explosion97 ×13, 0.03/0.04 (case 0x61, c:26272; 0x366c0/c4)
@@ -200,12 +204,13 @@ class Meteor extends DataSpell {
    */
   private giantFall(x: number, y: number) {
     const area = this.area, dmg = this.dmg * 4;
-    // TODO ульта 35: знак сдвига ObjExplosion по y (Random(1,4), C_Battle_AllyExplosion.c:26232) выведен из текста декомпилятора (+ = вверх по экрану) — не проверен по asm
+    // Transform_ObjExplosion = корень префаба ExplosionAlly_Meteor (C_BattleField.unity) → сдвигается ВСЁ (взрыв, поле камня, затем след):
+    // y += Random(1, 4) вверх — подтверждено asm (VA 0x1193d88: fadd s1, s9, s10). След: (ObjExplosion.x, ObjExplosion.y + 0.15) (asm 0x11b39b0, 0x6358c4 = +0.15).
     const ey = y - rnd(1, 4) * U;
     this.fall(x - 0.1 * U, ey + 0.2 * U, Math.PI / 2, 10, 0.375, 22, TICK, area * 0.25 + 1.0, () => {
       this.explode(x, ey, area, dmg, XPU);
       this.scorch(x, ey - 0.15 * U, (area * 0.35 + 1.2) * 1.45, T.land3);
-    }, ROCK_E, null);   // Trail выключен (case 0x5d)
+    }, ROCK_EU, null);   // Trail выключен (case 0x5d)
   }
 
   /**
@@ -360,10 +365,12 @@ class Meteor extends DataSpell {
     if (this.ult(5)) {
       // MeteorH_AnimationB (§9.4): старт −20 ед., 35 × 0.52 ед. по 0.035 с (1.225 с), scale 1.8, шлейф 0.8 с; урон ещё ×9 (@0x11da09c);
       // кратер MeteorLand 9 — чисто визуальный, без урона (§9.1)
-      this.fall(x, y, rnd(68, 75) * DEG, 20, 0.52, 35, unityWait(0.035), 1.8, () => {
+      // Тип Б (решение Дениса 2026-12-17, REPORT_ULT2): падение в 1.25 раза быстрее оригинала — шаг 0.05 с (WaitForSeconds 0.035 при 60 кадр/с) → 0.04 с,
+      // 1.75 с → 1.4 с. Путь, кадры камня (0.04 с), взрыв, кратер не меняются; шлейф той же длины (time ×0.8)
+      this.fall(x, y, rnd(68, 75) * DEG, 20, 0.52, 35, unityWait(0.035) / ULT5_FALL, 1.8, () => {
         this.explode(x, y, area, dmg * 9, XPH);
-        this.scorch(x, y, area * 1.1 / 2, T.land8);   // MeteorLand8 (Size×1.1)
-      }, ROCK_H, TR_H);
+        this.scorch(x, y, area * 1.1, T.land8);   // MeteorLand8 (Size×1.1)
+      }, ROCK_H, TR_H5);
       return;
     }
     this.fall(x, y, rnd(68, 75) * DEG, 20, 0.76, 24, TICK, 1.5, () => {

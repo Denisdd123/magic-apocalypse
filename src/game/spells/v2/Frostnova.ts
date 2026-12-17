@@ -91,6 +91,7 @@ class Frostnova extends DataSpell {
     this.co!.update(dt);
     this.updateHits(dt);
     this.updateRifts(dt);
+    this.ground?.setPosition(W.player.x, W.player.y); // подложка — ребёнок мага в оригинале: идёт за ним каждый кадр
   }
 
   // ———— Play_IceNova ————
@@ -233,10 +234,11 @@ class Frostnova extends DataSpell {
     const N = ult ? 45 : 24, wait = ult ? 0.035 : 0.04;
     let ground: Phaser.GameObjects.Rectangle | null = null;   // чистится в destroy() через this.ground
     if (ult) {
-      // TODO ульта 24: размер/позиция EffectGround не сняты — рисуем на весь экран
-      ground = W.scene.add.rectangle(0, 0, 1, 1, 0xf0faff, 0.25).setOrigin(0).setDepth(0.5);
+      // Sprite_EffectGround_IceNova (C_BattleField.unity): ребёнок юнита мага (Field_AllyUnit/1000), pos 0, scale 2,
+      // спрайт UI_WhiteGround 720×1280 px / 100 ppu, сплошной белый → 14.4 × 25.6 ед. по центру мага (экран 14.5 ед. в высоту — края не видны).
+      // Было: прямоугольник по кадру камеры в момент каста, стоял на месте → при беге видны края (отзыв 2026-12-16).
+      ground = W.scene.add.rectangle(W.player.x, W.player.y, 14.4 * U, 25.6 * U, 0xf0faff, 1).setAlpha(0.25).setDepth(0.5); // альфа — у объекта, иначе затухание ниже умножалось на 0.25
       this.ground = ground;
-      const v = W.scene.cameras.main.worldView; ground.setPosition(v.x, v.y).setSize(v.width, v.height);
     }
     for (let n = 0; n < N; n++) {
       const P = W.player;
