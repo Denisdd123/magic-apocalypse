@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID, type Mod } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
@@ -79,6 +79,13 @@ const SM5 = seq('sp_smoke5', 3);
 const SM5_PIVOT: [number, number][] = [[0.16023408, 1 - 0.50124055], [-0.1762373, 1 - 0.49954122], [-0.7421597, 1 - 0.4680934]];
 /** Мечи 22: 5 шагов взмаха → кадры клинка 1, 2, 3, 4 и 8 (коллайдер шагов 1–4 совпадает с кадрами 1–4 клинка, шаг 5 — OFF = кадр 8) */
 const SWORD_FR = [0, 1, 2, 3, 7];
+/**
+ * Ульта 2 «Аура Блейд» (ID 122, SpiritBulletF_Animation, decomp C_Battle_AllyBullet.c:15767): списки SpriteList_Incinerate01..09,
+ * обычный взмах — [40] (крит Духа ≥ 100 — [42]), сильный — [41] ([43]); 9 кадров по 0.035 с, коллайдер × 0.25 по высоте:
+ * кадр 1 — 0.5 (центр −0.76), 2 — 2.05, 3 — 2.15, 4 — 1.5 (0.3), 5 — 1.0 (0.55), 6–9 — OFF.
+ */
+const U122 = ([40, 41, 42, 43] as const).map((k) => seq(`sp_inc${k}`, 9));
+const U122_L = [0.5, 2.05, 2.15, 1.5, 1.0], U122_C = [-0.76, 0, 0, 0.3, 0.55];
 /** пауза кадра D «выстрел» (SpiritMotionFirstDelay 0xC70): база 0.2 (не найдено — как было), Ракета 0.18, Клинок 0.5, Фамильяр 0.1 */
 const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 
@@ -95,6 +102,7 @@ export const SPIRIT_LOAD: [string, string][] = [
   ...SM5.map((k, i): [string, string] => [k, `${D}BulletSmoke5_0${i + 1}.webp`]),
   ...seq('Incinerate18', 8).map((k, i): [string, string] => [BLADE[i], `${D}${k}.webp`]),
   ...seq('Incinerate22', 8).map((k, i): [string, string] => [SWORDS[i], `${D}${k}.webp`]),
+  ...([40, 41, 42, 43] as const).flatMap((n, j) => seq(`Incinerate${n}`, 9).map((k, i): [string, string] => [U122[j][i], `${D}${k}.webp`])),
   ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u9${l}`, `${D}UnitSpirit9Motion${l}_s.webp`]),
   ...seq('Incinerate20', 10).map((k, i): [string, string] => [SPEAR[i], `vfx/bolt/orig/${k}.webp`]),
   ...([19, 31, 43] as const).flatMap((n) => seq(`BulletSmoke${n}`, 4).map((k, i): [string, string] => [`sp_smoke${n}_0${i + 1}`, `${D}${k}.webp`])),
@@ -369,7 +377,7 @@ class Spirit extends DataSpell {
   }
 
   private fireFrom(o: { x: number; y: number }, tx: number, ty: number) {
-    if (this.blade && this.hasCombo(2)) { this.swordsAt(tx, ty); return; }
+    if (this.blade && this.hasCombo(2)) { if (this.ult(2)) this.aura122(tx, ty); else this.swordsAt(tx, ty); return; }
     if (this.blade) { this.bladeAt(o, tx, ty); return; }
     const ang = aimAngle(o.x, o.y, tx, ty, 10);
     const S = this.bSize, cs = Math.cos(ang), sn = Math.sin(ang);
@@ -435,6 +443,50 @@ class Spirit extends DataSpell {
    * всего ⌊(1−КД)·6.65+1⌋ взмахов; список поражённых чистится один раз — каждый враг получает урон от снаряда 1 раз.
    * Урон: мод слияния ×3 → итог ×⌊(1−КД)·6.65+3⌋ (код умножает на это число; при КД ≥ 0.85 с это и есть ×3 текста).
    */
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+  /** UnitApply_Spirit_CriRan (C_Battle_AllyUnit static +0x208): шанс крита Духа в % — у нас общий шанс крита */
+  private get criRan(): number { return Math.round(W.stats.crit * 100); }
+
+  /**
+   * Снаряд 122 — ульта 2 «Аура Блейд» (StartInformation_B @0x11d98b8: SpiritDamage ×(1 + 0.5·(1 + n·0.01)), n = крит Духа;
+   * SpiritPowerRan = clamp(6·(1 + n·0.01), 6, 12) %). Перед КАЖДЫМ взмахом (и первым): бросок Random(0,100) < PowerRan →
+   * сильный (урон ×5 от первого, масштаб (2·S + 2, 0.5·S + 0.5), белый, кадры [41]) или обычный (урон ×1, (0.95·S + 0.65, 0.5·S + 0.25),
+   * цвет (0.968, 0.912, 1), кадры [40]); прыжок cos·R(1,1.5), sin·R(1,1.5) ед., поворот Random(0,360)°. Взмахов — как у мечей 22;
+   * список поражённых не чистится → каждый враг получает урон от снаряда 1 раз (урон того взмаха, которым задет).
+   */
+  private aura122(tx: number, ty: number) {
+    const S = this.bSize, n = this.swordSwings, fr = unityWait(0.035), sw = 9 * fr, cri = this.criRan;
+    const base = this.shotDmg * (this.swordMul / 3) * (1 + 0.5 * (1 + cri * 0.01));
+    const powerRan = Math.min(Math.max(6 * (1 + cri * 0.01), 6), 12);
+    const set = cri < 100 ? 0 : 2;
+    this.bullets.fire({
+      x: tx, y: ty, ang: 0, tex: U122[set][0], normal: true, scaleX: 1, scaleY: 1, life: n * sw, dmg: base, pierce: 999,
+      hw: 0.125 * U, src: this.def.id, data: { k: -1, sx: 1, sy: 1, fr: U122[set].slice() },
+      step: (b: OBullet) => {
+        const k = Math.floor(b.t / sw);
+        if (k > b.data.k) {
+          b.data.k = k;
+          const strong = Math.random() * 100 < powerRan;
+          b.dmg = strong ? base * 5 : base;
+          b.data.sx = strong ? 2 * S + 2 : 0.95 * S + 0.65;
+          b.data.sy = strong ? 0.5 * S + 0.5 : 0.5 * S + 0.25;
+          // сильный меняет все 9 кадров (Sprite_Bullet01..09), обычный — только 01..06: хвост 07..09 остаётся от прошлого взмаха (SpiritBulletF_Animation)
+          const src = U122[set + (strong ? 1 : 0)];
+          for (let i = 0; i < (strong ? 9 : 6); i++) b.data.fr[i] = src[i];
+          b.img.setTint(strong ? 0xffffff : 0xf7e8ff);
+          const a = Math.random() * Math.PI * 2;
+          b.x += Math.cos(a) * (1 + Math.random() * 0.5) * U;
+          b.y += Math.sin(a) * (1 + Math.random() * 0.5) * U;
+          b.ang = Math.floor(Math.random() * 360) * (Math.PI / 180);   // Random(0,360) целое, Transform.rotation
+          b.img.setRotation(b.ang);   // поворот картинки, не только коллайдера
+        }
+        const f = Math.min(8, Math.floor((b.t - k * sw) / fr)), sx = b.data.sx, sy = b.data.sy;
+        if (f < 5) { b.hl = (U122_L[f] / 2) * sx * U; b.cx = U122_C[f] * sx * U; b.hw = 0.125 * sy * U; } else b.hl = 0;
+        b.img.setTexture(b.data.fr[f]).setScale(PX * sx, PX * sy);
+      },
+    });
+  }
+
   private swordsAt(tx: number, ty: number) {
     const S = this.bSize, sx = S + 0.5, sy = S + 0.2, n = this.swordSwings, sw = 5 * TICK;
     const dmg = this.shotDmg * (this.swordMul / 3);
@@ -449,6 +501,7 @@ class Spirit extends DataSpell {
           b.x += Math.cos(a) * (1 + Math.random() * 0.5) * U;
           b.y += Math.sin(a) * (1 + Math.random() * 0.5) * U;
           b.ang = Math.random() * Math.PI * 2;
+          b.img.setRotation(b.ang);
         }
         const f = Math.floor((b.t - k * sw) / TICK);
         if (f < 4) { b.hl = (SWORD_L[f] / 2) * sx * U; b.cx = SWORD_C[f] * sx * U; } else b.hl = 0;

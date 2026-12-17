@@ -2,6 +2,8 @@
 // Порядок = порядок листания кнопкой «Дальше». После отзыва — убрать проверенное, добавить новую пачку.
 // 2026-12-16: 30 «Призменная лихорадка» закрыта (Денис: всё хорошо). Пачка 1 ультимейтов (ULTIMATES.md «В»).
 // 2026-12-17: проверка №2 закрыта — ульты 5, 10, 14, 16, зоны (пол, погода, выбор), торговец: Денис «всё отлично». Очередь пуста.
+// 2026-12-17: пачка 2а ультимейтов (1, 17, 2, 6, 19, 23, 29). 2026-12-18 отчёт №3: 1, 29 приняты; 17, 19 = оригинал (закрыты); 2, 6 исправлены; 23 — эстафета (Тип Б). Отзыв 2: 6 принята. Отзыв 3: 2 принята, 23 — «черепица» рядов.
+// 2026-12-18: пачка 2а закрыта целиком (1, 17, 2, 6, 19, 23, 29 — Денис «всё супер»). Очередь пуста.
 export const CHECK_QUEUE: [key: string, what: string][] = [];
 /** «Как в оригинале»: кадры из файлов игры-оригинала, крутятся с таймингом из её кода (dt, с). Это не запись боя — только сами картинки. */
 export type OrigAnim = { t: string; fr: string[]; dt: number; tint?: string };
@@ -29,6 +31,21 @@ export const CHECK_ORIG: Record<string, OrigAnim[]> = {
   'ult:24': [{ t: 'взрыв Explosion87', fr: s('frostnova', 'Explosion87', 8), dt: 0.03 }],
   'ult:34': [{ t: 'разряд Incinerate16', fr: s('eshock', 'Incinerate16', 11), dt: 0.04 }],
   'ult:51': [{ t: 'взрыв Explosion105', fr: s('blizzard', 'Explosion105', 7), dt: 0.04 }],
+  // ультимейты пачки 2а (у 1/17 своих спрайтов нет — кадры слияния)
+  'ult:2': [
+    { t: 'обычный взмах Incinerate40 (оттенок #f7e8ff)', fr: s('spirit', 'Incinerate40', 9), dt: 0.035 },
+    { t: 'сильный взмах Incinerate41 (6–12 %, ×5)', fr: s('spirit', 'Incinerate41', 9), dt: 0.035 },
+  ],
+  'ult:6': [
+    { t: 'шар Bullet121', fr: s('fireball', 'Bullet121', 3), dt: 0.05 },
+    { t: 'взрыв Explosion121', fr: s('fireball', 'Explosion121', 11), dt: 0.03 },
+  ],
+  'ult:19': [{ t: 'облако Incinerate26', fr: s('incinerate', 'Incinerate26', 10), dt: 0.05 }],
+  'ult:23': [{ t: 'волна Incinerate38', fr: s('tsunami', 'Incinerate38', 3), dt: 0.08 }],
+  'ult:29': [
+    { t: 'шар Incinerate39', fr: s('ebolt', 'Incinerate39', 4), dt: 0.05 },
+    { t: 'взрыв Explosion120 (кадры 1,2,4,6,7)', fr: l('ebolt', ['Explosion120_01', 'Explosion120_02', 'Explosion120_04', 'Explosion120_06', 'Explosion120_07']), dt: 0.03 },
+  ],
   'combo:53': [{ t: 'дух UnitSpirit12 (D держится, потом A→B→C по 0.2 с)', fr: l('spirit', ['UnitSpirit12MotionA', 'UnitSpirit12MotionB', 'UnitSpirit12MotionC']), dt: 0.2 }],
   'spell:10': [{ t: '443: Explosion32', fr: s('meteor', 'Explosion32', 14), dt: 0.06 }, { t: '445: Explosion54', fr: s('meteor', 'Explosion54', 15), dt: 0.06 }],
   'combo:1': [

@@ -177,6 +177,8 @@ export interface OBullet {
   smokeFrames?: string[]; smokeScale: number;
   /** pivot (Unity, y снизу→сверху уже перевёрнут в Phaser) каждого кадра дымка; нет — центр */
   smokePivot?: [number, number][];
+  /** след под снарядом (оригинал: дымок на z + 0.001, за пулей — Fireball121_Animation) и свой масштаб по Y */
+  smokeUnder?: boolean; smokeScaleY?: number;
 }
 
 /** normal — обычная альфа (как EffectSprite_Mat оригинала); по умолчанию — сложение (старые заглушки) */
@@ -201,7 +203,7 @@ export class OrigBullets {
     b.alpha = o.alpha ?? null; b.smokeDt = unityWait(o.smokeDt ?? 0); b.smokeT = b.smokeDt; b.smokeTint = o.smokeTint ?? 0xffffff;
     b.src = o.src ?? ''; b.step = o.step; b.onHit = o.onHit; b.onEnd = o.onEnd; b.data = o.data;
     b.frames = o.frames; b.frameDt = unityWait(o.frameDt ?? 0.06);
-    b.smokePivot = o.smokePivot; b.smokeFrames = o.smokeFrames; b.smokeScale = o.smokeScale ?? PX; b.smokeT = o.smoke0 ?? b.smokeDt;
+    b.smokePivot = o.smokePivot; b.smokeUnder = o.smokeUnder; b.smokeScaleY = o.smokeScaleY; b.smokeFrames = o.smokeFrames; b.smokeScale = o.smokeScale ?? PX; b.smokeT = o.smoke0 ?? b.smokeDt;
     b.img.setOrigin(0.5).setTexture(o.tex).setVisible(true).setAlpha(1).setPosition(b.x, b.y).setRotation(b.ang)
       .setScale(PX * o.scaleX, PX * (o.scaleY ?? o.scaleX))
       .setBlendMode(o.normal ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
@@ -235,8 +237,9 @@ export class OrigBullets {
         if (b.smokeT <= 0) {
           b.smokeT += b.smokeDt;
           // след повёрнут по курсу снаряда (BulletSmokeAngle = BulletAngle), иначе чёрточки ложатся поперёк
-          if (b.smokeFrames) { const tn = b.smokeTint, an = b.ang, pv = b.smokePivot; W.fx.anim(b.x, b.y, b.smokeFrames, 0.05, 0.05, b.smokeScale, b.smokeScale,
-            { hook: (im, _t, n) => { im.setRotation(an); if (tn !== 0xffffff) im.setTint(tn); if (pv) im.setOrigin(pv[n][0], pv[n][1]); } }); }
+          if (b.smokeFrames) { const tn = b.smokeTint, an = b.ang, pv = b.smokePivot, under = b.smokeUnder;
+            W.fx.anim(b.x, b.y, b.smokeFrames, 0.05, 0.05, b.smokeScale, b.smokeScaleY ?? b.smokeScale,
+            { hook: (im, _t, n) => { im.setRotation(an); if (tn !== 0xffffff) im.setTint(tn); if (pv) im.setOrigin(pv[n][0], pv[n][1]); if (under) im.setDepth(DEPTH.projectile - 0.01); } }); }
           else smoke(b.x, b.y, b.smokeTint);
         }
       }

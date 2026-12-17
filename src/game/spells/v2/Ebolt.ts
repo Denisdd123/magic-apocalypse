@@ -21,7 +21,7 @@ const TK = TICK;
 const CHILD = 0.6;
 const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
 
-type Mode = 'a' | 'back' | 'spark' | 'flare' | 'c3' | 'c9' | 'c29';
+type Mode = 'a' | 'back' | 'spark' | 'flare' | 'c3' | 'c9' | 'c29' | 'u29';
 
 // ——— кадры оригинала (холсты Unity: Incinerate2/17 256², Incinerate7 460², Incinerate6 256², Explosion33 300²; PPU 100) ———
 const O = 'vfx/ebolt/orig/';
@@ -32,14 +32,18 @@ const BOOM28 = seq('Explosion28', 7), BOOM89 = seq('Explosion89', 9);
 const C3F = seq('Incinerate21', 3);
 /** комбо 29 (ID 89): BulletAttack 0x103097c — SpriteList_Incinerate01..04[30] = белые шарики Incinerate30_01..04 (256²) */
 const C29F = seq('Incinerate30', 4);
+/** ульта 29 «Блиц» (ID 120): BulletAttack 0x1032090 — SpriteList_Incinerate01..04[39] = Incinerate39_01..04 (256²);
+ *  взрыв 120 (Explosion120_Animation, C_Battle_AllyExplosion.c:6333): кадры 01, 02, 04, 06, 07 по 0.03 с, коллайдер — первые 2 кадра */
+const U29F = seq('Incinerate39', 4), BOOM120 = seq('Explosion120', 8);
+const BOOM120_SHOW = [0, 1, 3, 5, 6].map((i) => BOOM120[i]);
 /** комбо 9 (ID 28): BulletAttack case 0x1c берёт SpriteList_Incinerate02..04[24] — белые электрические искры Incinerate24_01..03 (холст 512², PPU 100) */
 const C9F = seq('Incinerate24', 3);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const EBOLT_LOAD: [string, string][] = [
-  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F, C9F, C29F].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
+  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F, C9F, C29F, U29F, BOOM120].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
 ];
 /** кадры пули по режиму (спрайт Sprite_Bullet01..03 / 01..04) */
-const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, c9: C9F, c29: C29F };
+const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, c9: C9F, c29: C29F, u29: U29F };
 
 /**
  * #16 Энергетическая пуля — 1:1 по коду оригинала (docs/orig/spells/ebolt.md, карточка tasks/ebolt.md):
@@ -56,7 +60,7 @@ class Ebolt extends DataSpell {
   private co: Co | null = null;
   private bullets = new OrigBullets();
   /** взрывы 89: коллайдер держится 0.195 с, каждому врагу — 1 раз */
-  private booms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number> }[] = [];
+  private booms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number>; win?: number }[] = [];
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.3) * this.cdGlobal); }
@@ -84,7 +88,7 @@ class Ebolt extends DataSpell {
     for (let i = this.booms.length - 1; i >= 0; i--) {
       const e = this.booms[i];
       e.t += dt;
-      if (e.t < 0.195) boxDamage(e.x, e.y, 0, e.half, e.half, e.dmg, this.def.id, e.hits);
+      if (e.t < (e.win ?? 0.195)) boxDamage(e.x, e.y, 0, e.half, e.half, e.dmg, this.def.id, e.hits);
       else this.booms.splice(i, 1);
     }
   }
@@ -101,8 +105,10 @@ class Ebolt extends DataSpell {
         continue;
       }
       if (this.hasCombo(29)) {
-        for (let i = 0; i < n; i++) this.fire('c29', Math.random() * Math.PI * 2);
-        yield (this.pSpeed + 0.1) * this.fifth(0.7);   // Com02: ×0.7
+        // ульта 29 (Play_EnergyBullet_Com02 при Contains(29), ebolt.md §8): BulletID 120, пауза PSpeed + 0.35 (у слияния + 0.1)
+        const u = this.ult(29);
+        for (let i = 0; i < n; i++) this.fire(u ? 'u29' : 'c29', Math.random() * Math.PI * 2);
+        yield (this.pSpeed + (u ? 0.35 : 0.1)) * this.fifth(0.7);   // Com02: ×0.7
         continue;
       }
       if (this.hasProp(499)) {
@@ -137,14 +143,16 @@ class Ebolt extends DataSpell {
   bulletCreate(tx: number, ty: number) {
     const P = W.player;
     if (this.hasCombo(3)) { this.fire('c3', Math.random() * Math.PI * 2); return; }
-    if (this.hasCombo(29)) { this.fire('c29', Math.random() * Math.PI * 2); return; }
+    if (this.hasCombo(29)) { this.fire(this.ult(29) ? 'u29' : 'c29', Math.random() * Math.PI * 2); return; }
     if (this.hasProp(499)) { this.fire('flare', Math.random() * Math.PI * 2); return; }
     const mode: Mode = this.hasCombo(9) ? 'c9' : this.hasProp(498) ? 'spark' : this.hasProp(497) ? 'back' : 'a';
     this.fire(mode, Math.atan2(ty - P.y, tx - P.x) + (mode === 'c9' ? rnd(-100, 100) : rnd(-AIM, AIM)) * DEG);
   }
 
   /** Bullet_Create + BulletAttack (кейсы 16 / 66 / 36 / 33 / 20 / 28 / 89) */
-  private fire(mode: Mode, ang: number, child?: { x: number; y: number; size: number; speed: number }) {
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
+  private fire(mode: Mode, ang: number, child?: { x: number; y: number; size: number; speed: number; dmg?: number; area?: number }) {
     const P = W.player, S = this.size;
     let size = S, speed = this.mSpeed, root = 0.575, coll = 1.45, val = 0.905, tint = 0xffffff;
     let time = this.time * rnd(0.8, 1.1), area = 1, x = P.x, y = P.y, wait = 0;
@@ -165,32 +173,47 @@ class Ebolt extends DataSpell {
         size = S * rnd(0.5, 1.0); time = C29_TIME * rnd(0.5, 1.5);
         const off = rnd(0.25, 4.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; wait = rnd(0.03, 0.4); break;
       }
+      case 'u29': {
+        // BulletAttack 120 + DurationF/MovingF (ebolt.md §11 F): Size·Random(0.5, 1.0), время EnergyBullet_Time·Random(0.5, 1.25);
+        // корневая пуля (SV01 = 2): ждёт Random(0.05, 0.25), сдвиг по курсу Random(0.1, 4.5) ед.
+        size = S * rnd(0.5, 1.0); time = C29_TIME * rnd(0.5, 1.25);
+        const off = rnd(0.1, 4.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; wait = rnd(0.05, 0.25); break;
+      }
     }
     // 131 Хекстековый модуль (эффект 499 = 22 %): время ×0.6, в конце — две дочерние пули ±40° (Size, Speed ×0.8); 499 «Вспышка» не делится
     let split = false;
-    if (child) { size = child.size; speed = child.speed; x = child.x; y = child.y; wait = 0; }
+    if (child) { size = child.size; speed = child.speed; x = child.x; y = child.y; wait = 0; area = child.area ?? area; }
+    else if (mode === 'u29') split = true;   // корень ульты 29 делится всегда (SplitON = true при SV01 = 2), дочерние — нет
     else if (mode !== 'flare' && (W.stats.artFx[499] ?? 0) >= 1 + Math.floor(Math.random() * 100)) { split = true; time *= 0.6; }
     const sc = size * root * CHILD;        // мировой масштаб сгустка
     const half = (coll * sc / 2) * U;      // хитбокс (механику не трогаем)
     // ВИД комбо 3: BulletAttack 20 (C_Battle_AllyBullet.c:19232) — localScale = BulletSize·0.225 + 0.35 (у базы — BulletSize·0.575), коллайдер в оригинале 1.55
     // ВИД комбо 29: BulletAttack 89 (0x103097c) — localScale = Size·0.3 + 0.3 (× дочерний 0.6)
-    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'c29' ? (size * 0.3 + 0.3) * CHILD : sc;
-    const dmg = this.dmg;
+    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'c29' || mode === 'u29' ? (size * 0.3 + 0.3) * CHILD : sc;
+    // ульта 29: EnergyBulletDamage ×2.25 (поверх ×12 слияния); корень с шансом SplitRan % — Attack ×1.25; дочерние — Attack ×0.7
+    let dmg = this.dmg * (mode === 'u29' ? 2.25 : 1);
+    if (mode === 'u29') dmg = child ? (child.dmg ?? dmg) : dmg * ((W.stats.artFx[499] ?? 0) >= 1 + Math.floor(Math.random() * 100) ? 1.25 : 1);
     const fadeN = mode === 'spark' ? 3 : 4, fadeA = mode === 'spark' ? 0.25 : 0.2;
     const nb = this.bullets.fire({
       // c29: DurationD идёт с рождения параллельно MovingD → взрыв на max(wait, time), затухания нет (MovingD @0127c4b8)
-      x, y, ang, sp: 0, life: mode === 'c29' ? Math.max(wait, time) + TK : 99, // остальные гаснут сами (фаза 2)
+      x, y, ang, sp: 0, life: mode === 'c29' || mode === 'u29' ? Math.max(wait, time) + TK : 99, // остальные гаснут сами (фаза 2)
       // Sprite_Bullet03 стоит до начала цикла кадров; холст в px оригинала → масштаб = мировой scale
-      tex: mode === 'c29' ? C29F[0] : FRAMES[mode][FRAMES[mode].length - 1], scaleX: vsc, tint, normal: true,
+      tex: mode === 'c29' || mode === 'u29' ? FRAMES[mode][0] : FRAMES[mode][FRAMES[mode].length - 1], scaleX: vsc, tint, normal: true,
       hl: 0, hw: half, pierce: 999, dmg, src: this.def.id,
       data: { acc: 0, n: 0, fn: 0, ratio: 1, up: 0.05, phase: 0, m: 0, half, turnT: 0, speed, val, time, wait, boomT: 0, boomN: 0, area },
       step: (b) => this.move(b, mode, fadeN, fadeA),
       onEnd: (b) => {
+        if (mode === 'u29') {
+          // ExplosionAttack 120 (Damage = FirstAttack·2, SV01 = 2 у корня / 1 у дочерних); дочерние ±40°: Attack ×0.7, Area ×0.7, Size ×0.7
+          this.explode(120, b.x, b.y, b.dmg * 2, b.data.area, 0, child ? 1 : 2);
+          if (split) for (const s of [40, -40]) this.fire(mode, b.ang + s * DEG, { x: b.x, y: b.y, size: size * 0.7, speed, dmg: b.dmg * 0.7, area: b.data.area * 0.7 });
+          return;
+        }
         if (mode === 'flare' || mode === 'c29') this.explode(mode === 'c29' ? 89 : 33, b.x, b.y, b.dmg * 2, b.data.area);
         if (split) for (const s of [40, -40]) this.fire(mode, b.ang + s * DEG, { x: b.x, y: b.y, size: size * 0.8, speed: speed * 0.8 });
       },
     });
-    if (mode === 'c29') nb.img.setAlpha(0);   // до конца ожидания MovingD спрайт пустой
+    if (mode === 'c29' || mode === 'u29') nb.img.setAlpha(0);   // до конца ожидания MovingD спрайт пустой
   }
 
   /** MovingA / MovingB / MovingC / MovingD / MovingE — тик 0.03 */
@@ -198,11 +221,12 @@ class Ebolt extends DataSpell {
     const d = b.data;
     // c29: BulletAttack 89 ставит пустой спрайт (Database+0x18), Sprite_Bullet01 и белый цвет — только после WaitForSeconds(0.03–0.4) в MovingD.
     // Раньше до первого тика (≈0.03 с) все пули залпа были видны сразу белыми кадрами 01 — «как будто уже взорвались».
-    if (mode === 'c29' && d.acc < d.wait) b.img.setAlpha(0);
+    if ((mode === 'c29' || mode === 'u29') && d.acc < d.wait) b.img.setAlpha(0);
     while (d.acc + TK <= b.t) {
       d.acc += TK; d.n++;
       const t = d.acc;
-      if (mode === 'c29') {
+      if (mode === 'c29' || mode === 'u29') {
+        const fr = FRAMES[mode];
         // MovingD (@0127c4b8): ждёт Random(0.03, 0.4) (спрайт пустой), сдвиг по курсу; затем пока ApplyTimeON — шаг right·ratio·5.0·0.025,
         // ratio ×= ApplySpeedRatio_Val 0.95 (путь ≤ 2.5 ед.); кадры по старому ApplyTimeNum: 2 → 02, 4 → 03, 6 → 04 и сброс в 1. Коллайдер выкл.
         if (t < d.wait) { b.img.setAlpha(0); continue; }
@@ -211,7 +235,7 @@ class Ebolt extends DataSpell {
         b.x += Math.cos(b.ang) * d.ratio * 0.125 * U; b.y += Math.sin(b.ang) * d.ratio * 0.125 * U;
         d.ratio *= 0.95;
         const k = d.fn; d.fn = k === 6 ? 1 : k + 1;
-        if (k === 2) b.img.setTexture(C29F[1]); else if (k === 4) b.img.setTexture(C29F[2]); else if (k === 6) b.img.setTexture(C29F[3]);
+        if (k === 2) b.img.setTexture(fr[1]); else if (k === 4) b.img.setTexture(fr[2]); else if (k === 6) b.img.setTexture(fr[3]);
         continue;
       }
       // фаза вперёд
@@ -264,8 +288,15 @@ class Ebolt extends DataSpell {
   /** взрывы по ExplosionAttack (коллайдер стоит на объекте спрайта → растёт вместе с ним); Area ×(1 + общий размер).
    *  33: масштаб A, коробка 1.35, 9 кадров по 0.06 с. 89: масштаб 0.4 + 0.2·A, коробка 4, 9 кадров (0.03 + 0.033), урон 0.195 с.
    *  28: масштаб 0.3 + SV02 + 0.4·A (SV02 = 0.15·n), коробка 3.5, 7 кадров по 0.03 с. Урон 33 и 28 — в 1-й кадр. */
-  private explode(id: 33 | 89 | 28, x: number, y: number, dmg: number, area: number, sv02 = 0) {
+  private explode(id: 33 | 89 | 28 | 120, x: number, y: number, dmg: number, area: number, sv02 = 0, sv01 = 0) {
     const a = area * Math.max(0, 1 + W.stats.size);
+    if (id === 120) {
+      // ExplosionAttack 0x78: BaseScale 0.185, Expand = SV01·0.065 + 0.25, коробка 4 × 4 на объекте спрайта, Delay 0.03 / 0.03
+      const sc = 0.25 + 0.065 * sv01 + 0.185 * a, half = (4 * sc / 2) * U;
+      this.booms.push({ x, y, t: 0, half, dmg, hits: new Set(), win: 2 * TK });
+      W.fx.anim(x, y, BOOM120_SHOW, 0.03, 0.03, sc * PX);
+      return;
+    }
     const sc = id === 33 ? a : id === 89 ? 0.4 + 0.2 * a : 0.3 + sv02 + 0.4 * a;
     const half = ((id === 33 ? 1.35 : id === 89 ? 4 : 3.5) * sc / 2) * U;
     if (id === 89) this.booms.push({ x, y, t: 0, half, dmg, hits: new Set() });

@@ -4,7 +4,7 @@ import { SPELL_BY_ID } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
-import { boxDamage, Co, OrigBullets, type OBullet, PX, TICK, U } from './_orig';
+import { boxDamage, Co, OrigBullets, type OBullet, type OBulletInit, PX, TICK, U } from './_orig';
 
 const DEG = Math.PI / 180;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -15,11 +15,20 @@ const POLE_D: [number, number][] = [[6.259, 7.272], [9.588, -0.359], [5.697, -7.
 const FLOOD_Y = [-4.2, -2.1, 0, 2.1, 4.2];
 /** 48 Феникс: веер относительно джойстика, без повторов до опустошения */
 const PHOENIX_FAN = [-40, -20, 0, 20, 40];
+/** ульта 23 «Мега-цунами» (ID 115, BulletAttack case 0x73): localPosition по SpecialVar02 = 1..9 — клин остриём к центру */
+// оригинал ульты 23: клин MEGA_POS [[-6,-8],[-5,-6],[-4,-4],[-3,-2],[-2,0],[-3,2],[-4,4],[-5,6],[-6,8]], порядок ID {5,4,6,3,7,2,8,1,9} — заменён «черепицей» (Тип Б)
+/** порядок ID в List_ApplyMotionID (Play_Tsunami 0x73, C_Battle_AllyUnit.c:29587) — от центра клина наружу */
+/** ульта 23, Тип Б «черепица»: пауза между рядами, с; сдвиг ряда поперёк, доля шага */
+const MEGA_ROW = 0.2, MEGA_TILE = 0.35;
+/** шахматка: сдвиг волны вдоль хода Random(0.25, 0.75) ед. (знак через одну), вбок до ±0.15 шага */
+const MEGA_JIT: [number, number] = [0.25, 0.75], MEGA_JL = 0.15;
+/** поправка урона волны к «черепице» (стенд 2026-12-18): ×1.1 → элиты ~500k, толпа ~890k (чистая страница; после тестового забега стенд завышает) — как клин оригинала (511k / 914k) */
+const MEGA_DMG = 1.1;
 
 // ——— кадры оригинала (холсты spritedata: Incinerate4/8/29 800×300, 9 1280×300, 33 1120×620, 44 600×225; PPU 100, pivot центр → масштаб = localScale × PX) ———
-type Kind = 'water' | 'ice' | 'lava' | 'flood' | 'phoenix' | 'glacium';
+type Kind = 'water' | 'ice' | 'lava' | 'flood' | 'phoenix' | 'glacium' | 'mega';
 /** номер Incinerate и число кадров (у 33 Феникса — 4, у остальных 3) */
-const REAL: Record<Kind, [number, number]> = { water: [4, 3], ice: [9, 3], lava: [8, 3], flood: [29, 3], phoenix: [33, 4], glacium: [44, 3] };
+const REAL: Record<Kind, [number, number]> = { water: [4, 3], ice: [9, 3], lava: [8, 3], flood: [29, 3], phoenix: [33, 4], glacium: [44, 3], mega: [38, 3] };
 const texKey = (k: Kind, f: number) => `tsu_Incinerate${REAL[k][0]}_0${f + 1}`;
 /** Explosion102_Animation (C_Battle_AllyExplosion.c:2925): SpriteList_Explosion01..15[50] = Explosion50_01..14 (380×380; индекс списка = номер спрайта, как у 105 → Explosion105; 15-го кадра нет), кадры 0.03, 0.03, затем Delay_ExplosionAni 0.04; BaseExplosionScale 0.7 */
 const EXPL = Array.from({ length: 14 }, (_, i) => `tsu_Explosion50_${String(i + 1).padStart(2, '0')}`);
@@ -105,11 +114,11 @@ class Tsunami extends DataSpell {
   }
 
   /** подложка 48 (Play_Tsunami, BulletID 0x66): цвет (0.5, 0, 0), альфа α; null — выключить */
-  private setGround(a: number | null) {
+  private setGround(a: number | null, color = 0x800000) {
     if (!this.ground) this.ground = W.scene.add.rectangle(0, 0, 1, 1, 0x800000).setOrigin(0).setDepth(DEPTH.zone).setVisible(false);
     if (a === null) { this.ground.setVisible(false); return; }
     const v = W.scene.cameras.main.worldView;
-    this.ground.setVisible(true).setPosition(v.x, v.y).setSize(v.width, v.height).setFillStyle(0x800000, a);
+    this.ground.setVisible(true).setPosition(v.x, v.y).setSize(v.width, v.height).setFillStyle(color, a);
   }
 
   /** джойстик (экран, y вниз): текущее направление или последнее */
@@ -132,6 +141,36 @@ class Tsunami extends DataSpell {
         // ID 123: кольцо, все в одном кадре
         const a0 = rnd(0, 90);
         for (let x = 0; x < n; x++) this.glacium(bx, by, -(a0 + (360 / n) * x) * DEG);
+      } else if (this.hasCombo(23) && this.ult(23)) {
+        // ульта 23 (Play_Tsunami case 0x73, C_Battle_AllyUnit.c:29566): ApplyTsunamiNum = Num·5; подложка (0, 0.09, 0.095) — проявление 5 × 0.05 с;
+        // точка каста — маг на итерации 0, курс — джойстик; ID волны — первый из списка {5,4,6,3,7,2,8,1,9} (удаляется);
+        // пустой список пересобирается и из него удаляется последний выданный ID; пауза 0.2 с только после волны с ID 9
+        for (let i = 0; i < 6; i++) { this.setGround(0.05 * i, 0x001718); yield 0.05; }
+        // Тип Б (решение Дениса 2026-12-18, отзыв 3): «черепица» рядов. Всего волн N = Num·5 (как в оригинале). Ряд — k волн бок о бок
+        // поперёк курса, k = сколько нужно, чтобы плотно (шаг 0.8 видимой высоты волны 2.83·sy) закрыть экран поперёк курса; рядов
+        // round(N / k), по одному раз в MEGA_ROW с; каждый следующий ряд сдвинут поперёк на +/−MEGA_TILE шага (как черепица).
+        // Ряд стартует за краем экрана позади мага и проходит весь экран. Клин/ID оригинала здесь не используются.
+        const ang = this.joy(), fx = P.x, fy = P.y, ca = Math.cos(ang), sa = Math.sin(ang);
+        const v = W.scene.cameras.main.worldView;
+        const S = this.size, sx = S * 0.5 + 0.65, sy = S * 0.5 + 0.35;
+        const gap = 2.83 * sy * 0.8 * U;
+        const across = v.width * Math.abs(sa) + v.height * Math.abs(ca), along = v.width * Math.abs(ca) + v.height * Math.abs(sa);
+        const k = Math.ceil(across / gap) + 1, rows = Math.max(1, Math.round((n * 5) / k));
+        const back = along / 2 + 3.4 * sx * U;
+        for (let r = 0; r < rows; r++) {
+          const sh = (r === 0 ? 0 : r % 2 ? MEGA_TILE : -MEGA_TILE) * gap;
+          for (let j = 0; j < k; j++) {
+            // шахматка (отзыв 4): соседние волны по очереди чуть впереди/позади (знак меняется и от ряда к ряду),
+            // величина каждый раз своя — MEGA_JIT вдоль хода и до ±MEGA_JL шага вбок, чтобы вода «бушевала», а не стояла ровно
+            const dz = ((j + r) % 2 ? 1 : -1) * rnd(MEGA_JIT[0], MEGA_JIT[1]) * U;
+            const lat = (j - (k - 1) / 2) * gap + sh + rnd(-MEGA_JL, MEGA_JL) * gap;
+            const bk = back - dz;
+            this.mega(fx - ca * bk - sa * lat, fy - sa * bk + ca * lat, ang);
+          }
+          if (r < rows - 1) yield MEGA_ROW;
+        }
+        for (let i = 0; i <= 10; i++) { this.setGround(0.25 - 0.025 * i, 0x001718); yield 0.05; }
+        this.setGround(null);
       } else if (this.hasCombo(23)) {
         // Play_Tsunami case 0x56 (C_Battle_AllyUnit.c:29415): на итерации 0 Tsunami_PosX/Y = ТЕКУЩАЯ позиция мага (после wait 0.5, не Base),
         // курс = джойстик в этот миг; все итерации стартуют из этой точки, между итерациями Wait(0.2) (по 5 волн ID 86 за раз)
@@ -178,7 +217,7 @@ class Tsunami extends DataSpell {
 
   // ———— волны ————
   /** общий коллайдер префаба Tusnami: (3.4, 2.8), центр (1.1, 0) × scale */
-  private baseWave(kind: Kind, x: number, y: number, ang: number, step: number, sc: number, life: number, o: Partial<OBullet> = {}): OBullet {
+  private baseWave(kind: Kind, x: number, y: number, ang: number, step: number, sc: number, life: number, o: Partial<OBulletInit> = {}): OBullet {
     const b = this.bullets.fire({
       x, y, ang, sp: (step * this.flow / TICK) * U, life,
       tex: texKey(kind, 0), scaleX: sc,
@@ -255,6 +294,37 @@ class Tsunami extends DataSpell {
     const b = this.baseWave('flood', x, y, ang, rnd(0.25, 0.35), sc, 16 * fd + 1e-4, {
       data: { kind: 'flood', fd, i: 0, nextT: 0, phase: 0, freeze: false } as WaveData,
       step: (bb) => this.animC(bb, hl),
+    });
+    b.hl = 0; b.img.setAlpha(0); b.alpha = () => 0;
+  }
+
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
+  /**
+   * ID 115 — ульта 23 «Мега-цунами» (§9/§9.1): TsunamiDamage ×9 (поверх ×8 слияния); scale (S·0.5 + 0.65, S·0.5 + 0.35);
+   * старт — точка ряда «черепицы» (в оригинале клин MEGA_POS от точки каста, сдвиг (r, r) и 5.25 ед. назад); MovingDU — шаг FlowSpeed·0.3, сдвиг (r, r), r = Random(±0.7), и 5.25 ед. назад;
+   * AnimationDU — кадр Random(0.078, 0.082) с, проявление 4 кадра (α 0.25·i, на 2-м коллайдер ВКЛ), затем 24 кадра α 1 − 0.042·i,
+   * коллайдер ВЫКЛ с 21-го; коллайдер префаба 3.4 × 2.8 (центр +1.1) × scale.
+   */
+  private mega(x: number, y: number, ang: number) {
+    const S = this.size;
+    const sx = S * 0.5 + 0.65, sy = S * 0.5 + 0.35, fd = rnd(0.078, 0.082);
+    const hl = 1.7 * sx * U;
+    const b = this.baseWave('mega', x, y, ang, 0.3, sx, 28 * fd + 1e-4, {
+      scaleX: sx, scaleY: sy, hw: 1.4 * sy * U, cx: 1.1 * sx * U, dmg: this.dmg * this.sumDmg * 9 * MEGA_DMG,
+      data: { kind: 'mega', fd, i: 0, nextT: 0, phase: 0, freeze: false } as WaveData,
+      step: (bb) => {
+        const d = bb.data as WaveData;
+        while (bb.t >= d.nextT && d.i < 28) {
+          d.i++; d.nextT += d.fd;
+          const f = d.i <= 4 ? d.i : d.i - 4;
+          const a = d.i <= 4 ? 0.25 * f : 1 - 0.042 * f;
+          bb.img.setTexture(texKey('mega', seqC(d.i - 1)));
+          bb.alpha = () => a;
+          if (d.i === 2) { bb.hits.clear(); bb.hl = hl; }
+          if (d.i > 4 && f >= 21) bb.hl = 0;
+        }
+      },
     });
     b.hl = 0; b.img.setAlpha(0); b.alpha = () => 0;
   }

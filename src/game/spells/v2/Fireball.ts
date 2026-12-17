@@ -4,6 +4,7 @@ import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
 import { boxDamage, Co, OrigBullets, PX, TICK, U } from './_orig';
+import { unityWait } from '../../../config';
 
 /** UnitApply_ShootingRange: цель дальше 23 ед. (взвешенно) — шар не вылетает */
 const RANGE = 23;
@@ -26,6 +27,9 @@ const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${p
 const EX6 = seq('Explosion6', 9), EX27 = seq('Explosion27', 8), B27 = seq('Bullet27', 3);
 /** Уравнение демона: пуля Bullet26 520×300 (центр холста = pivot), взрыв Explosion26 548² × 11 */
 const B26 = seq('Bullet26', 3), EX26 = seq('Explosion26', 11);
+/** Ульта 6 «Немезис»: пуля Bullet121 520×300 (pivot 0.546, 0.494), дымок BulletSmoke2 (тот же pivot), взрыв Explosion121 548² × 11 */
+const B121 = seq('Bullet121', 3), EX121 = seq('Explosion121', 11), SM2 = seq('BulletSmoke2', 3);
+const P121: [number, number] = [0.54631805, 1 - 0.49362528];
 /** Газ и Созвездие: взрывы 52 / 75–77 — кадры оригинала; снаряды и дымки сглажены ×4 (smooth_small.py) → масштаб /4 */
 const EX52 = seq('Explosion52', 14), EX75 = [75, 76, 77].map((n) => seq(`Explosion${n}`, 8));
 const B52 = 'Bullet52_01_s', B75 = seq('Bullet75', 3).map((k) => k + '_s');
@@ -168,7 +172,7 @@ class Fireball extends DataSpell {
   bulletCreate(tx: number, ty: number) {
     const P = W.player, a = Math.atan2(ty - P.y, tx - P.x);
     if (this.hasCombo(46)) this.boom100(tx, ty);
-    else if (this.hasCombo(6)) this.demonBall(a);
+    else if (this.hasCombo(6)) { if (this.ult(6)) this.nemesisBall(a); else this.demonBall(a); }
     else if (this.hasCombo(8)) this.pandemonium(a);
     else if (this.hasProp(373)) this.constellation(2);
     else this.shoot(a, 1);
@@ -242,7 +246,62 @@ class Fireball extends DataSpell {
   /** Уравнение демона (ID 26): N шаров по кругу 360/N·k, без цели, пробой 999, 0.6·Speed ед/с, 60 тиков */
   private demonEq() {
     const n = this.num;
-    for (let k = 0; k < n; k++) this.demonBall((k / n) * Math.PI * 2);
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; if (this.ult(6)) this.nemesisBall(a); else this.demonBall(a); }
+  }
+
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
+  /**
+   * Шар ID 121 — ульта 6 «Немезис» (StartInformation_B §7b: FireballDamage ×4, FireballPierceNum +1; BulletAttack case 0x79,
+   * C_Battle_AllyBullet.c:22917): localScale (0.35·S + 0.25, 0.35·S + 0.2), коллайдер 1.2 × 0.45, старт +0.05 ед. вперёд,
+   * движение Fireball_Com01_Moving (как у 26), кадры Bullet121_01..03 по 0.05 с, дымок BulletSmoke2 раз в 0.1 с.
+   * Пробой снаряда 999, а ApplyExplosionPierceNum = пробой шара: цепочка (OnCollisionEnter + Play_ExplosionDelay, asm 0x1037468/0x11865a4):
+   * касание → n-й взрыв 121 (урон ×(0.8 + 0.2·n), размер Area·0.25 + 0.1·n, коллайдер 2.65, кадры 0.03 + 0.0075·n с);
+   * n ≤ пробоя → взрывы выключены на 0.265 с (задетые в это время получают обычный урон шара), потом — по взрыву за каждое
+   * такое касание (через 0.265 с); n > пробоя → шар исчезает. Прямое попадание — ещё ×ApplyDirectAttack (артефакт 138).
+   */
+  private nemesisBall(ang: number) {
+    const P = W.player, S = this.size, dmg = this.dmg * 4, pierceN = this.pierce + 1;
+    const sx = S * 0.35 + 0.25, sy = S * 0.35 + 0.2;
+    const boom = (x: number, y: number, n: number) => {
+      const sc = S * 0.25 + 0.1 * n, half = (2.65 * sc / 2) * U;
+      boxDamage(x, y, 0, half, half, dmg * (0.8 + 0.2 * n), this.def.id);
+      W.fx.anim(x, y, EX121, 0.03, 0.03 + 0.0075 * n, sc * PX);
+    };
+    const b0 = this.bullets.fire({
+      x: P.x + Math.cos(ang) * 0.05 * U, y: P.y + Math.sin(ang) * 0.05 * U, ang, sp: (MSPEED * this.speedMul * 0.018 / TICK) * U, life: 60 * TICK,
+      tex: B121[0], frames: B121, frameDt: 0.05, scaleX: sx, scaleY: sy, normal: true,
+      smokeDt: 0.1, smokeFrames: SM2, smokeScale: PX * sx, smokeScaleY: PX * sy, smokeUnder: true, smokePivot: [P121, P121, P121],
+      hl: 0.6 * sx * U, hw: 0.225 * sy * U, pierce: 999, dmg, src: this.def.id,
+      data: { ex: 0, hits: 0, delay: -1, owed: -1 },
+      onHit: (b, e) => {
+        const d = b.data;
+        if (!b.alive) return true;
+        d.hits++;
+        if (d.delay >= 0) return false;   // взрывы выключены — обычный урон шара
+        d.ex++;
+        boom(b.x, b.y, d.ex);
+        this.directHit(e, dmg);
+        if (d.ex <= pierceN) d.delay = unityWait(0.265); else this.bullets.end(b);
+        return true;
+      },
+      step: (b, dt) => {
+        const d = b.data;
+        if (d.delay < 0) return;
+        d.delay -= dt;
+        if (d.delay > 0) return;
+        if (d.owed < 0) d.owed = d.hits - d.ex;   // ApplyExplosionCulNum = BulletHitNum − ExplosionHitNum
+        if (d.owed > 0) {
+          if (d.ex > pierceN) { this.bullets.end(b); return; }
+          d.ex++; d.owed--;
+          boom(b.x, b.y, d.ex);
+          if (d.ex <= pierceN) { d.delay = unityWait(0.265); return; }
+        }
+        d.owed = -1;
+        if (d.ex <= pierceN) d.delay = -1; else this.bullets.end(b);
+      },
+    });
+    b0.img.setOrigin(P121[0], P121[1]);
   }
 
   /** один шар ID 26 */

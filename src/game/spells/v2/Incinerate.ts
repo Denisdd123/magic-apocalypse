@@ -1,5 +1,5 @@
 import { SPELL_BY_ID } from '../../../data/spells_data';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
 import { boxDamage, Co, OrigBullets, PX, U, type OBullet, TICK } from './_orig';
@@ -100,6 +100,19 @@ class Incinerate extends DataSpell {
     for (;;) {
       yield this.pSpeed * this.fifth();
       const n = this.count;
+      if (this.hasCombo(19) && this.ult(19)) {
+        // ульта 19 (Play_Incinerate_Com02 при Contains(19), decomp C_Battle_AllyUnit.c, asm 0x1074de8..0x1074fac):
+        // ApplyFireNum 0..7 → (AimPlus, PowerVar01) из пар 0x736ed0…; на 7 — сброс без записи (повтор −26/0.6); счётчик живёт всю игру.
+        // SV01 = x / FireNum (x = 0, 1, …), пауза 0.05 с после каждого чётного x (облачка парами).
+        const cyc: [number, number][] = [[0, 1.2], [12, 1], [-12, 1], [22, 0.8], [-22, 0.8], [26, 0.6], [-26, 0.6]];
+        for (let x = 0; x < n; x++) {
+          const k = this.fireNum19; this.fireNum19 = (k + 1) % 8;
+          if (k < 7) this.last19 = cyc[k];
+          this.cloud116(this.moveAng() + this.last19[0] * DEG, x / n, this.last19[1]);
+          if (x % 2 === 0 && x < n - 1) yield 0.05;
+        }
+        continue;
+      }
       if (this.hasCombo(19)) {
         const cyc = [0, 8, -8, 16, -16];
         for (let i = 0; i < n; i++) { this.cloud(this.moveAng() + cyc[i % 5] * DEG, i, 1); if (i < n - 1) yield 0.06; }
@@ -124,6 +137,52 @@ class Incinerate extends DataSpell {
         if (i < n - 1) yield ASPEED;
       }
     }
+  }
+
+  private fireNum19 = 0;
+  private last19: [number, number] = [0, 1.2];
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
+  /**
+   * Облачко 116 — ульта 19 «Инквизитор» (BulletAttack case 0x74, C_Battle_AllyBullet.c:22667; Incinerate116_Animation/_Moving :10880/:11097).
+   * IncinerateDamage ×3.3 (§7b). Ступень по SV01 = доля каста: ≥ 0.6 — урон ×30, BulletSize ×2, сдвиг BS·0.04, цвет (0.985, 1, 1);
+   * ≥ 0.4 — ×20, ×1.5, BS·0.03, (0.35, 0.85, 1); иначе ×10, ×1, BS·0.01, (0.475, 0.775, 0.875). Ступень ×15 (×1.25) в оригинале
+   * проверяет SpecialVar03, а его Bullet_Create передаёт 0 — она недостижима (как в оригинале).
+   * Затем pos += right·(BulletSize·0.165 + 0.2); scale ((0.15·BS + 1.85)·P, (0.145·BS + 0.65)·P), P = PowerVar01 цикла; коллайдер (1, 1.25);
+   * разброс AccuracyAim = TestAim + 90 → ±18°. Moving: старт BS·0.015, каждый тик 0.03 с — BS·0.06, scale ×SizeUpRatio (1.15, −0.005 за тик, ≥ 1),
+   * цвет − d·t, альфа 1 − 0.055·t. Кадры Incinerate26_01 (0.03 с), 02 (0.05), 03..10 по BulletAniDeley; на 07 скорость ×0.75, на 09 коллайдер выкл.
+   */
+  private cloud116(dir: number, frac: number, power: number) {
+    const P = W.player, S = this.size, bs = 6.2 * this.rangeK, ani = this.aniDelay;
+    const st = frac >= 0.6 ? INFERNO[0] : frac >= 0.4 ? INFERNO[1] : INFERNO[3];
+    const mul = frac >= 0.6 ? 30 : frac >= 0.4 ? 20 : 10, B = S * (frac >= 0.6 ? 2 : frac >= 0.4 ? 1.5 : 1), shift = frac >= 0.6 ? 0.04 : frac >= 0.4 ? 0.03 : 0.01;
+    const ang = dir + rnd(-18, 18) * DEG, c = Math.cos(ang), s = Math.sin(ang);
+    const fwd = (bs * shift + B * 0.165 + 0.2 + bs * (0.015 + 0.06)) * U;
+    const sx0 = (0.15 * B + 1.85) * power, sy0 = (0.145 * B + 0.65) * power;
+    const col = st[4], dc = st[5];
+    const t1 = unityWait(0.03), t2 = t1 + unityWait(0.05), aw = unityWait(ani);
+    const life = t2 + 8 * aw;
+    this.clouds.fire({
+      x: P.x + c * fwd, y: P.y + s * fwd, ang, sp: 0, life,
+      tex: INF[0], scaleX: sx0, scaleY: sy0, tint: rgb(col), normal: true,
+      hl: 0.5 * sx0 * U, hw: 0.625 * sy0 * U, pierce: 999, dmg: this.dmg * 3.3 * mul, src: this.def.id,
+      data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: 1.15, v: bs * 0.06 * U, slow: false },
+      step: (b) => {
+        const d = b.data;
+        while (d.acc + TICK <= b.t) {
+          d.acc += TICK;
+          d.sx *= d.up; d.sy *= d.up;
+          const t = d.n; d.n++;
+          d.up = Math.min(2, Math.max(1, d.up - 0.005));
+          b.x += Math.cos(b.ang) * d.v; b.y += Math.sin(b.ang) * d.v;
+          b.img.setTint(rgb([col[0] - dc[0] * t, col[1] - dc[1] * t, col[2] - dc[2] * t])).setAlpha(Math.max(0, 1 - 0.055 * t));
+        }
+        if (!d.slow && b.t >= t2 + 4 * aw) { d.slow = true; d.v *= 0.75; }
+        const f = b.t < t1 ? 0 : b.t < t2 ? 1 : Math.min(9, 2 + Math.floor((b.t - t2) / aw));
+        b.hl = f >= 8 ? 0 : 0.5 * d.sx * U; b.hw = 0.625 * d.sy * U;
+        b.img.setScale(PX * d.sx, PX * d.sy).setTexture(INF[f]);
+      },
+    });
   }
 
   /** направление движения мага (_moveVector, стоит — последнее) */

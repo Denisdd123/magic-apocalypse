@@ -105,6 +105,10 @@ export class GameScene extends Phaser.Scene {
     // Уравнение демона (слияние 6): пуля Bullet26 и взрыв Explosion26
     for (let i = 1; i <= 3; i++) this.load.image(`Bullet26_${p2(i)}`, `${o}Bullet26_${p2(i)}.webp`);
     for (let i = 1; i <= 11; i++) this.load.image(`Explosion26_${p2(i)}`, `${o}Explosion26_${p2(i)}.webp`);
+    // ульта 6 «Немезис»: пуля Bullet121, дымок BulletSmoke2, взрыв Explosion121
+    for (let i = 1; i <= 3; i++) this.load.image(`Bullet121_${p2(i)}`, `${o}Bullet121_${p2(i)}.webp`);
+    for (let i = 1; i <= 3; i++) this.load.image(`BulletSmoke2_${p2(i)}`, `${o}BulletSmoke2_${p2(i)}.webp`);
+    for (let i = 1; i <= 11; i++) this.load.image(`Explosion121_${p2(i)}`, `${o}Explosion121_${p2(i)}.webp`);
     // Ядовитый газ и Созвездие: взрывы 52 / 75–77 как есть, мелкие снаряды и дымки — сглаженные ×4 (_s)
     for (let i = 1; i <= 14; i++) this.load.image(`Explosion52_${p2(i)}`, `${o}Explosion52_${p2(i)}.webp`);
     for (const n of [75, 76, 77]) for (let i = 1; i <= 8; i++) this.load.image(`Explosion${n}_${p2(i)}`, `${o}Explosion${n}_${p2(i)}.webp`);

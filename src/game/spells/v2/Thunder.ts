@@ -53,7 +53,11 @@ interface Boom { x: number; y: number; t: number; hits: Set<number>; win: [numbe
  *  13 Орбитальная — Play_Thunder_Com02: центр = маг + (cos·R(1,4), sin·R(1,5)), Num ударов ID 79 вокруг центра ±R(1,4.8), i-й с задержкой 0.02·i + 0.03 с;
  *  17 Взрыв молний — Play_Thunder_Com03: 5 волн через 0.2 с, в волне x — Num·(1 + 0.3x) ударов ID 82 на дистанции (0.88x + 1.2)·R;
  *  52 Астрапе — Play_ThunderA (ComID 4): ID 106 в точку маг ± (3, 5) ед., урон ×0.5 + ударная волна (×0.5, оглушение 0.2 с).
- *  Ульты 1/17 (класс Шаман) не перенесены.
+ *  Ульты (StartInformation_B §7b + корутины, decomp C_Battle_AllyUnit.c Play_ThunderC :27040, Play_Thunder_Com03):
+ *  1 Штормбрингер — ThunderDamage ×3 (поверх ×5), DSpeed 0.15; Play_ThunderC при Contains(1): ApplyNum = Num·0.2,
+ *    шаг — сразу 6 молний ID 21 (Bullet_Create 21 доп. аргументы не читает), ⌈Num·0.2⌉ шагов через 0.15 с.
+ *  17 Дес Шторм — ThunderDamage ×3 (поверх ×12), DSpeed 0.15; Com03 при Contains(17): 8 волн (x = 0..7),
+ *    в волне ⌈Num·(1 + 0.2x)⌉ ударов на дистанции (0.65x + 1.2)·R, между волнами 0.15 с.
  */
 class Thunder extends DataSpell {
   private co: Co | null = null;
@@ -65,6 +69,9 @@ class Thunder extends DataSpell {
   private area(extra = 0): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100 + extra) / 100; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 2) * this.cdGlobal); }
   private get num(): number { return this.count; }
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+  /** урон слияния; ульты 1 и 17 — ещё ×3 (ThunderDamage ×3 в ветке ульты) */
+  private get dmgU(): number { return this.dmg * (this.ult(1) || this.ult(17) ? 3 : 1); }
   /** 416 / 417 / 418 / база / слияние (10000 + id) — какую корутину крутить (смена перезапускает её, как StopCoroutine/StartCoroutine) */
   private get kind(): number {
     for (const c of [1, 13, 17, 52]) if (this.hasCombo(c)) return 10000 + c;
@@ -125,6 +132,17 @@ class Thunder extends DataSpell {
     for (;;) {
       const n = this.num;
       const wrath = this.hasCombo(1);
+      if (this.ult(1)) {
+        // Штормбрингер: ⌈Num·0.2⌉ шагов, в каждом сразу 6 молний ID 21, шаг ThunderDSpeed 0.15 с
+        const steps = n * 0.2;
+        for (let y = 0; y < steps; y++) {
+          const P = W.player;
+          for (let j = 0; j < 6; j++) this.wrath(P.x + (Math.random() * 7.6 - 3.8) * U, P.y + (Math.random() * 11.6 - 5.8) * U);
+          yield 0.15;
+        }
+        yield this.pSpeed * this.fifth();
+        continue;
+      }
       for (let i = 0; i < n; i++) {
         const P = W.player;
         if (wrath) this.wrath(P.x + (Math.random() * 7.6 - 3.8) * U, P.y + (Math.random() * 11.6 - 5.8) * U);
@@ -151,15 +169,17 @@ class Thunder extends DataSpell {
   private *loopCom03(): Generator<number, void, unknown> {
     yield this.pSpeed;
     for (;;) {
-      for (let x = 0; x < 5; x++) {
-        const P = W.player, d = 0.88 * x + 1.2, tgt = this.num * (0.3 * x + 1);
+      // ульта 17 (Дес Шторм): 8 волн, +20 % за волну, дистанция 0.65x + 1.2, шаг 0.15 с
+      const u = this.ult(17), waves = u ? 8 : 5, grow = u ? 0.2 : 0.3, step = u ? 0.65 : 0.88;
+      for (let x = 0; x < waves; x++) {
+        const P = W.player, d = step * x + 1.2, tgt = this.num * (grow * x + 1);
         let k = 0;
         do {
           const a = Math.random() * 2 * Math.PI;
           this.bolts82(P.x + Math.cos(a) * (0.75 + Math.random() * 0.5) * d * U, P.y + Math.sin(a) * (0.9 + Math.random() * 0.5) * d * U);
           k++;
         } while (k < tgt);
-        yield 0.2;
+        yield u ? 0.15 : 0.2;
       }
       yield this.pSpeed * this.fifth();
     }
@@ -219,7 +239,7 @@ class Thunder extends DataSpell {
   /** ID 21 (Гнев небес): Explosion_Animation — квадрат 2.05 × (0.5 + 0.9·Area), урон 0.06 с; кадры Explosion21 0.06 + 0.04 с, цвет (1, 1, 0.87) */
   private wrath(x: number, y: number) {
     const s = 0.5 + 0.9 * this.area();
-    this.addBoom(x, y, [[0.06, 2.05 * s / 2 * U, this.dmg]]);
+    this.addBoom(x, y, [[0.06, 2.05 * s / 2 * U, this.dmgU]]);
     this.bolt(x, y, 'E');
     this.ring(x, y, EX21, 0.04, s * PX, 0.06, (img, n) => { if (n >= 1) img.setTint(0xffffde); else img.clearTint(); });
   }
@@ -240,7 +260,7 @@ class Thunder extends DataSpell {
   /** ID 82 (Взрыв молний): квадрат 1.2 × 0.75·Area, урон 0.05 с; разряд ThunderG0–2, кадры Explosion82 по 0.05 с */
   private bolts82(x: number, y: number) {
     const s = 0.75 * this.area();
-    this.addBoom(x, y, [[0.05, 1.2 * s / 2 * U, this.dmg]]);
+    this.addBoom(x, y, [[0.05, 1.2 * s / 2 * U, this.dmgU]]);
     this.bolt(x, y, 'G');
     this.ring(x, y, EX82, 0.05, s * PX);
   }
