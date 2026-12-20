@@ -18,6 +18,9 @@ const RANGE = 23;
 const DOPPEL: [number, number][] = [[-0.5997, 0.5087], [0.7404, 0.265], [-0.1407, -0.7737]];
 /** Аватар (10033): шестиугольник вокруг мага (StartInformation_B @0x11dc998, 9-й круг) */
 const AVATAR: [number, number][] = [[-1.5, 0], [-0.75, 1.3], [0.75, 1.3], [1.5, 0], [0.75, -1.3], [-0.75, -1.3]];
+/** Ульта 33 «Эквилибриум» (StartInformation_B @0x11dcf00–0x11dd034, константы 0x63591c…): 9 фантомов тремя треугольниками —
+ *  (0, 1.35), (±1.2124, −0.7); (0, −2.4), (±2.1651, 1.35); (0, 3.7), (±3.1177, −1.7) */
+const ULT33: [number, number][] = [[0, 1.35], [1.2124, -0.7], [-1.2124, -0.7], [0, -2.4], [2.1651, 1.35], [-2.1651, 1.35], [0, 3.7], [3.1177, -1.7], [-3.1177, -1.7]];
 /** Фейерверк (кейс 98): r = Random(1, 10) → множитель урона, Area, цвет */
 const FIRE: { k: number; area: number; tint: number }[] = [
   { k: 9, area: 3.8, tint: 0xff5973 }, { k: 5, area: 2.5, tint: 0xf2ff52 }, { k: 5, area: 2.5, tint: 0xf2ff52 },
@@ -68,6 +71,7 @@ class Bolt extends DataSpell {
 
   // ———————— числа (StartInformation_B) ————————
   private get avatar() { return this.hasCombo(33); }
+  private get ult33() { return this.avatar && W.book.ultOn === 33; }
   /** Num до сжатия Аватаром */
   private get numRaw() { return Math.max(1, this.count); }
   private get num() { return this.avatar ? 1 : this.numRaw; }
@@ -111,7 +115,9 @@ class Bolt extends DataSpell {
   /** Аватар (@0x11dc5f0): +33 % за каждую пулю до сжатия Num, ×1.5 при 362, ×9.99 всегда (×9.99 — мод слияния) */
   private get bulletDmg(): number {
     const d = this.dmgOf(this.data.base.dmgPct ?? 500, this.avatar ? 33 * (this.numRaw - 1) : 0);
-    return this.avatar && this.hasProp(362) ? d * 1.5 : d;
+    // ульта 33: MagicBulletDamage ×3.3 (@0x11dcde8; PSpeed ×1.25 — только у мага, а он при фантомах не стреляет:
+    // Doppelganger_MagicBulletPSpeed записан раньше, в ветке слияния)
+    return (this.avatar && this.hasProp(362) ? d * 1.5 : d) * (this.ult33 ? 3.3 : 1);
   }
 
   // ———————— жизненный цикл ————————
@@ -119,8 +125,8 @@ class Bolt extends DataSpell {
     super.onChange();
     ensureOrigTextures();
     if (!this.co) this.co = new Co(this.mageLoop());
-    const pos = this.avatar ? AVATAR : this.hasProp(367) ? DOPPEL : [];
-    if (this.phantoms.length !== pos.length) {
+    const pos = this.ult33 ? ULT33 : this.avatar ? AVATAR : this.hasProp(367) ? DOPPEL : [];
+    if (this.phantoms.length !== pos.length || this.phantoms.some((ph, i) => ph.ox !== pos[i][0] * U)) {
       this.phantoms.forEach((p) => p.img.destroy());
       this.phantoms = pos.map(([ox, oy]) => {
         const ph: Phantom = {
@@ -153,7 +159,8 @@ class Bolt extends DataSpell {
   /** Play_Doppelganger_MotionAll / Motion: копия кадра мага, прозрачность A01→A02→A03→A02 по 0.2 с */
   private updatePhantoms(dt: number) {
     const P = W.player, pi = P.img;
-    const [r, a1, a2, a3] = this.avatar ? [0x80e6ff, 0.8, 0.7, 0.6] : [0xffffff, 0.5, 0.4, 0.3];
+    // ульта 33 (@0x11dd04c): цвет (0.85, 0.85, 0.85), A 0.8 / 0.7 / 0.6
+    const [r, a1, a2, a3] = this.ult33 ? [0xd9d9d9, 0.8, 0.7, 0.6] : this.avatar ? [0x80e6ff, 0.8, 0.7, 0.6] : [0xffffff, 0.5, 0.4, 0.3];
     const seq = [a1, a2, a3, a2];
     for (const ph of this.phantoms) {
       ph.t += dt;

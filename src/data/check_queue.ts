@@ -4,7 +4,11 @@
 // 2026-12-17: проверка №2 закрыта — ульты 5, 10, 14, 16, зоны (пол, погода, выбор), торговец: Денис «всё отлично». Очередь пуста.
 // 2026-12-17: пачка 2а ультимейтов (1, 17, 2, 6, 19, 23, 29). 2026-12-18 отчёт №3: 1, 29 приняты; 17, 19 = оригинал (закрыты); 2, 6 исправлены; 23 — эстафета (Тип Б). Отзыв 2: 6 принята. Отзыв 3: 2 принята, 23 — «черепица» рядов.
 // 2026-12-18: пачка 2а закрыта целиком (1, 17, 2, 6, 19, 23, 29 — Денис «всё супер»). Очередь пуста.
-export const CHECK_QUEUE: [key: string, what: string][] = [];
+// 2026-12-20: пачка 2б после отчёта (REPORT_ULT4.md): 45, 44, 33 закрыты; 32, 56, 57 доработаны; 40 — ответ.
+// 2026-12-20: отчёт №5 (REPORT_ULT4.md, 2-й отзыв): 32, 56, 40, 3, 57 закрыты; 7 (плавное затемнение) и 55 (огонь ближе) доработаны.
+// 2026-12-20, отзыв 3–4: 7, 55, 38, 37, 43 закрыты.
+export const CHECK_QUEUE: [key: string, what: string][] = [
+];
 /** «Как в оригинале»: кадры из файлов игры-оригинала, крутятся с таймингом из её кода (dt, с). Это не запись боя — только сами картинки. */
 export type OrigAnim = { t: string; fr: string[]; dt: number; tint?: string };
 const s = (dir: string, pre: string, n: number, from = 1) =>
@@ -12,6 +16,18 @@ const s = (dir: string, pre: string, n: number, from = 1) =>
 const l = (dir: string, names: string[]) => names.map((n) => `vfx/${dir}/orig/${n}.webp`);
 
 export const CHECK_ORIG: Record<string, OrigAnim[]> = {
+  // ультимейты пачки 2б
+  'ult:7': [{ t: 'росчерк Incinerate20 (в игре красный (1, 0,25, 0,25), с 4-го кадра (1, 0,05, 0,05))', fr: s('flash', 'Incinerate20', 10), dt: 0.033 }],
+  'ult:43': [{ t: 'дух UnitSpirit20 A→B→C', fr: ['UnitSpirit20MotionA', 'UnitSpirit20MotionB', 'UnitSpirit20MotionC'].map((n) => `vfx/spirit/orig/${n}.webp`), dt: 0.2 }, { t: 'копьё Incinerate20 (голубеет)', fr: s('bolt', 'Incinerate20', 10), dt: 0.05 }],
+  'ult:37': [{ t: 'четверть волны ElectricZone6 A→B→C (в игре зелёно-бирюзовая)', fr: l('ezone', ['ElectricZone6A', 'ElectricZone6B', 'ElectricZone6C']), dt: 0.083 }],
+  'ult:38': [{ t: 'луч Incinerate47_06..08 + кружок 47_00..02 (держится), хвост 47_09..12', fr: s('ray', 'Incinerate47', 7, 6), dt: 0.067 }],
+  'ult:3': [{ t: 'сгусток Incinerate46', fr: l('ebolt', ['Incinerate46_01', 'Incinerate46_02', 'Incinerate46_03']), dt: 0.1 }],
+  'ult:32': [
+    { t: 'солнце UnitSpirit17 B→C→A (крутится −3,65° за кадр)', fr: l('satellite', ['UnitSpirit17MotionB', 'UnitSpirit17MotionC', 'UnitSpirit17MotionA']), dt: 0.05 },
+    { t: 'ореол UnitSpirit17D (в игре красный, α 0,5)', fr: l('satellite', ['UnitSpirit17MotionD']), dt: 1 },
+  ],
+  'ult:56': [{ t: 'солнце MeteorLand7 A→B→C', fr: l('lava', ['MeteorLand7A', 'MeteorLand7B', 'MeteorLand7C']), dt: 0.06 }],
+  'ult:57': [{ t: 'зона ElectricZone5 A→B→C (в игре бирюзовая)', fr: l('ezone', ['ElectricZone5A', 'ElectricZone5B', 'ElectricZone5C']), dt: 0.075 }],
   // ультимейты пачки 1 (кадры Resources/spritedata оригинала; у 35/10/24/34/51 своих спрайтов нет — кадры слияния)
   'ult:5': [
     { t: 'камень MeteorH', fr: l('meteor', ['MeteorH1', 'MeteorH2', 'MeteorH3']), dt: 0.04 },

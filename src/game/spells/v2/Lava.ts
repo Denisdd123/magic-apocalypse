@@ -18,7 +18,12 @@ export const LAVA_LOAD: [string, string][] = [
   ['lv6_a', 'vfx/lava/orig/MeteorLand6A.webp'],
   ['lv6_b', 'vfx/lava/orig/MeteorLand6B.webp'],
   ['lv6_c', 'vfx/lava/orig/MeteorLand6C.webp'],
+  // ульта 56 (AnimationH, C_Battle_AllyMeteorLand.c:760): sprite +0x438/0x440/0x448 = MeteorLand7A/B/C
+  ['lv7_a', 'vfx/lava/orig/MeteorLand7A.webp'],
+  ['lv7_b', 'vfx/lava/orig/MeteorLand7B.webp'],
+  ['lv7_c', 'vfx/lava/orig/MeteorLand7C.webp'],
 ];
+const TEX7: [string, string, string] = ['lv7_a', 'lv7_b', 'lv7_c'];
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /** радиус круга точек и шаг 30° (Play_LavaField) */
@@ -45,6 +50,8 @@ interface Pool {
   life: number; hits: Set<number>;
   /** C56: курс, скорость (ед./тик), время последнего тика, номер тика, номер цикла кадров (для сброса списка ударов) */
   ang: number; v: number; acc: number; n: number; cyc: number;
+  /** ульта 56: AnimationH — кадры MeteorLand7, скорость растёт +0.0005 за цикл вместо −0.0005 */
+  h: boolean;
   img: Phaser.GameObjects.Image;
 }
 
@@ -67,6 +74,9 @@ class Lava extends DataSpell {
   /** Obj_EffectGround_LavaField (Play_LavaField_Com02): оранжевая подложка на весь экран, цвет (1, 0.2, 0), t с начала каста, −1 — выкл */
   private glow: Phaser.GameObjects.Rectangle | null = null;
   private glowT = -1;
+  /** ульта 56: подложка горит постоянно (1, 0.35, 0, 0.2) */
+  private glowUlt = false;
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
   /** Num до пересчёта 535 (534 — ×2 из данных) */
   private get numRaw(): number { return this.count; }
@@ -94,6 +104,13 @@ class Lava extends DataSpell {
 
   /** подложка Com02 (C_Battle_AllyUnit.c:14816): 11 × 0.03 с α 0.01·i → 0.1; держится 3 с; затем 11 × 0.03 с α 0.1 − 0.01·i и выкл */
   private updateGlow(dt: number) {
+    if (this.glowUlt && !this.ult(56)) this.glowUlt = false;
+    if (this.glowUlt) {
+      if (!this.glow) this.glow = W.scene.add.rectangle(0, 0, 1, 1, 0xff5900).setOrigin(0).setDepth(DEPTH.zone - 0.1);
+      const v = W.scene.cameras.main.worldView;
+      this.glow.setVisible(true).setPosition(v.x, v.y).setSize(v.width, v.height).setFillStyle(0xff5900, 0.2);
+      return;
+    }
     if (this.glowT < 0) { this.glow?.setVisible(false); return; }
     this.glowT += dt;
     const t = this.glowT, RAMP = 11 * 0.03, HOLD = 3.0;
@@ -134,6 +151,16 @@ class Lava extends DataSpell {
         yield (this.pSpeed + this.time + 0.6) * this.fifth();
         continue;
       }
+      if (this.hasCombo(56) && this.ult(56)) {
+        // Com02, ветка ульты 56 (C_Battle_AllyUnit.c:14816, List_ApplyUltimateON.Contains(0x38)): подложка сразу (1, 0.35, 0, 0.2) и больше не гаснет;
+        // Num луж сразу: start Random(−50, 50)°, шаг 360/Num, ± Random(−5, 5)°; Wait(1.75); затем Wait(PSpeed) (синергия ×0.5)
+        const start = rnd(-50, 50), step = 360 / n;
+        this.glowUlt = true; this.glowT = -1;
+        for (let k = 1; k <= n; k++) this.make('sun', W.player.x, W.player.y, -(start + k * step + rnd(-5, 5)) * Math.PI / 180);
+        yield 1.75;
+        yield this.pSpeed * this.fifth();
+        continue;
+      }
       if (this.hasCombo(56)) {
         // Com02 (C_Battle_AllyUnit.c:14816, ветка без ультимейта): подложка растёт 11 × 0.03 с, и только потом
         // Num лужей: start Random(−50, 50)°, шаг 360/Num, ± Random(−5, 5)°; держится Wait(3.0), гаснет 11 × 0.03 с, затем Wait(PSpeed)
@@ -160,16 +187,17 @@ class Lava extends DataSpell {
   private make(kind: Kind, x: number, y: number, ang: number) {
     // Bullet_Create case 0x6e (C_Battle_AllyUnit.c:41825): у «солнца» Size × Random(0.9, 1.1) на каждую лужу
     const S = this.size * (kind === 'sun' ? rnd(0.9, 1.1) : 1);
+    const h = kind === 'sun' && this.ult(56);
     const sulfur = (W.stats.artFx[593] ?? 0) > 0 ? SULFUR_EXPAND : 0;
     let sc = S * 0.5 + 0.35, coll = 2.5, expand = sulfur * 0.33, dmgExpand = 0, v = 0;
     if (kind === 'furnace') { sc = S * 0.35 + 0.025; coll = 5; expand = (sulfur + 0.08) * 0.33; dmgExpand = 0.25 * 0.33; }
     if (kind === 'sun') { sc = S * 0.15 + 0.35; coll = 3.65; v = 0.04; }
     // AnimationG (C_Battle_AllyMeteorLand.c:471): первый толчок на 1.5 ед. по курсу, затем тот же тик 0 со скоростью 0.04
     if (kind === 'sun') { x += Math.cos(ang) * (1.5 + v) * U; y += Math.sin(ang) * (1.5 + v) * U; }
-    const img = (this.spare.pop() ?? W.scene.add.image(0, 0, TEX[kind][0])).setTexture(TEX[kind][0]).setVisible(true)
+    const img = (this.spare.pop() ?? W.scene.add.image(0, 0, TEX[kind][0])).setTexture((h ? TEX7 : TEX[kind])[0]).setVisible(true)
       .setDepth(DEPTH.zone).setPosition(x, y).setAlpha(0).setTint(0x000000).setRotation(kind === 'sun' ? ang : 0);
     const p: Pool = {
-      kind, x, y, t: 0, sc, coll, expand, expT: -0.33, dmg: this.dmg, dmgExpand, life: this.time,
+      kind, x, y, t: 0, sc, coll, expand, expT: -0.33, dmg: this.dmg * (h ? 2.5 : 1), dmgExpand, h, life: this.time,
       hits: new Set(), ang, v, acc: 0, n: 0, cyc: -1, img,
     };
     this.pools.push(p);
@@ -184,7 +212,8 @@ class Lava extends DataSpell {
     if (p.kind === 'sun') {
       while (p.acc + TICK <= p.t) {
         p.acc += TICK; p.n++;
-        if (p.n % 6 === 0) p.v = Math.max(0.01, p.v - 0.0005);
+        // ульта 56 (AnimationH): тот же цикл, но v + 0.0005 — солнце разгоняется
+        if (p.n % 6 === 0) p.v = Math.max(0.01, p.v + (p.h ? 0.0005 : -0.0005));
         p.x += Math.cos(p.ang) * p.v * U; p.y += Math.sin(p.ang) * p.v * U;
       }
     }
@@ -196,6 +225,9 @@ class Lava extends DataSpell {
         if (p.dmgExpand > 0) { p.dmg += this.dmg * p.dmgExpand; p.dmgExpand *= 0.98; }
       }
     }
+    // ОТСТУПЛЕНИЕ (Тип Б, отчёт Дениса 2026-12-20): солнца ульты 56 растут в полёте — плавно, с убывающим приростом;
+    // к концу размер F(L) = 3 − 2^(2 − L): 2 с → ×2, 3 с → ×2.5, 4 с → ×2.75 (L — время жизни, с); хитбокс растёт вместе
+    const g = p.h ? this.grow56(p.t / (APPEAR + p.life), p.life) : 1;
     // вид: появление (0.1·i), кадры A/B/C по 0.15 с, угасание
     let a = 1, c = 1;
     if (p.t < APPEAR) { const i = Math.min(10, Math.floor(p.t / 0.06)); a = c = 0.1 * i; }
@@ -204,8 +236,8 @@ class Lava extends DataSpell {
     // кадры: у луж 4/5 — A/B/C по 0.15 с (AnimationC/D); у «солнца» 56 — по 2 тика × 0.03 с = 0.06 с, цикл 0.18 с (AnimationG, 6 тиков)
     const vf = p.kind === 'sun' ? Math.floor((p.t % 0.18) / 0.06) : frame;
     const k = Math.round(Math.min(1, c) * 255);
-    p.img.setTexture(TEX[p.kind][Math.min(2, vf)]).setPosition(p.x, p.y)
-      .setScale(PX * p.sc).setAlpha(Math.max(0, Math.min(1, a))).setTint((k << 16) | (k << 8) | k);
+    p.img.setTexture((p.h ? TEX7 : TEX[p.kind])[Math.min(2, vf)]).setPosition(p.x, p.y)
+      .setScale(PX * p.sc * g).setAlpha(Math.max(0, Math.min(1, a))).setTint((k << 16) | (k << 8) | k);
     // урон: коллайдер ON в окне кадра A, пока AttackON; список очищается в начале цикла
     // «солнце» (AnimationG): коллайдер включается в начале цикла из 6 тиков (если AttackON) на 2 тика; список сбрасывается раз в 3 цикла (0.54 с)
     let on: boolean;
@@ -218,7 +250,7 @@ class Lava extends DataSpell {
       on = frame === 0 && p.t >= APPEAR && p.t < end;
     }
     if (on) {
-      const h = (p.coll * p.sc / 2) * U;
+      const h = (p.coll * p.sc * g / 2) * U;
       W.enemies.grid.query(p.x, p.y, h * 1.42, (e) => {
         if (p.hits.has(e.id)) return;
         if (Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) > h + e.r) return;
@@ -228,6 +260,13 @@ class Lava extends DataSpell {
       });
     }
     return true;
+  }
+
+  /** рост солнца ульты 56: u — доля пути (0…1), L — время жизни; кривая 1 − e^(−2.5u), нормированная к 1 */
+  private grow56(u: number, L: number): number {
+    const F = Math.max(1, 3 - Math.pow(2, 2 - L));
+    const K = 2.5, q = (1 - Math.exp(-K * Math.min(1, Math.max(0, u)))) / (1 - Math.exp(-K));
+    return 1 + (F - 1) * q;
   }
 
   /** 533 Unit_Damage: Melt_DebuffCount ≤ 5 → ++, HitDamageRatio = (1 + n·0.05)·база */

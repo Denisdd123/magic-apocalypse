@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import type { Enemy } from '../../Enemies';
 import { W } from '../../World';
@@ -9,7 +9,7 @@ import { Co, PX, U } from './_orig';
 const DEG = Math.PI / 180;
 
 // ——— кадры оригинала (холст 720×720, PPU 100) + заглушки слияний 20 / 36 ———
-const T = { zone: ['ez_1a', 'ez_1b', 'ez_1c'], zone3: ['ez_3a', 'ez_3b', 'ez_3c'], zone4: ['ez_4a', 'ez_4b', 'ez_4c'] };
+const T = { zone: ['ez_1a', 'ez_1b', 'ez_1c'], zone3: ['ez_3a', 'ez_3b', 'ez_3c'], zone4: ['ez_4a', 'ez_4b', 'ez_4c'], zone5: ['ez_5a', 'ez_5b', 'ez_5c'], zone6: ['ez_6a', 'ez_6b', 'ez_6c'] };
 const FIRE = Array.from({ length: 14 }, (_, i) => `ez_fr${i + 1}`);
 const ZONE_PX = 720;
 /** 20: Incinerate27_01..08 (509×309 … 352×543), pivot (x, y от низа) — кадр сам «смотрит» в свою сторону, спрайт не вращается */
@@ -26,6 +26,9 @@ export const EZONE_LOAD: [string, string][] = [
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone[i], `${D}ElectricZone1${l}.webp`]),
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone3[i], `${D}ElectricZone3${l}.webp`]),
   ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone4[i], `${D}ElectricZone4${l}.webp`]),   // 57: ApplyID_ElectricZone = 4
+  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone5[i], `${D}ElectricZone5${l}.webp`]),   // ульта 57: ApplyID 5 (@0x11df500)
+  ...['A', 'B', 'C'].map((l, i): [string, string] => [T.zone6[i], `${D}ElectricZone6${l}.webp`]),   // ульта 37: ApplyID 6 (четверть кольца, 512 px)
+  ['ez_shadow1', 'vfx/satellite/orig/ShadowEffect1.webp'],   // ElectricZone_Effect (подложка зоны)
   ...FIRE.map((k, i): [string, string] => [k, `${D}FireRing${i + 1}.webp`]),
   ...INC.map((k): [string, string] => [k, `${D}${k}.webp`]),
   ...RING.map((k): [string, string] => [k, `${D}${k}.webp`]),
@@ -39,6 +42,12 @@ const FIRE_COLL = [1.1, 1.5, 1.9, 2.6, 3.8, 3.9, 4.0, 4.2, 4.3, 4.35, 4.38, 4.4,
 /** 36: размер коллайдера и паузы по кадрам FireRing21..34; урон до кадра 31 включительно */
 const ICE_COLL = [1.25, 1.75, 2.3, 3.0, 4.3, 4.85, 5.15, 5.35, 5.6, 5.8, 6.0, 6.0, 6.0, 6.0];
 const ICE_WAIT = [0.03, 0.03, 0.03, 0.03, 0.04, 0.04, 0.04, 0.04, 0.04, 0.05, 0.04, 0.03, 0.03, 0.03];
+
+/** ульта 37, Start_Ultimate37 (C_Battle_AllyElectricZone.c:3853): Special01..04 — localPosition (±2.55) и поворот z (рад, Unity) — четыре четверти кольца */
+const U37_SP: [number, number, number][] = [[-2.55, 2.55, 0], [2.55, 2.55, -Math.PI / 2], [2.55, -2.55, -Math.PI], [-2.55, -2.55, -Math.PI * 1.5]];
+/** пивоты ElectricZone6A/B/C (Unity, y от низа) */
+const U37_PIV: [number, number][] = [[0.386, 0.6096], [0.3845, 0.6126], [0.4004, 0.62]];
+interface Wave37 { x: number; y: number; t: number; sc: number; ex: number; acc: number; f: number; fAcc: number; imgs: Phaser.GameObjects.Image[]; c: Coll; pulse: number }
 
 /** коллайдер: центр, угол, половины сторон; список задетых за импульс */
 interface Coll { follow?: () => void; on: boolean; x: number; y: number; a: number; hl: number; hw: number; hits: Set<number>; dmg: number; img: Phaser.GameObjects.Image | null }
@@ -71,6 +80,9 @@ class Ezone extends DataSpell {
   private park: { x: number; y: number } | null = null;
   /** 36: шесть дуг SpecialSprite01..06 */
   private ring: Phaser.GameObjects.Image[] = [];
+  /** ульта 37: волны List_ElectricZone_Plus (до 3) и подложка Obj_EffectGround_ElectricZone */
+  private waves: Wave37[] = [];
+  private g37: Phaser.GameObjects.Rectangle | null = null;
 
   // ———— числа (StartInformation_B) ————
   private get area(): number { return Math.max(0.2, Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100); }
@@ -83,7 +95,8 @@ class Ezone extends DataSpell {
     // 37 (StartInformation_B @0x11dd6f0–0x11dd758): localScale = текущий localScale (= Cul = 0.4·A + 0.2) · 0.55 + 0.55, а не Area
     if (this.hasCombo(37)) return (0.4 * A + 0.2) * 0.55 + 0.55;
     // 57 (@0x11df470–0x11df4a4): get_localScale (= Cul, задан @0x11cf1e4) · 0.7 + 0.3
-    if (this.hasCombo(57)) return (0.4 * A + 0.2) * 0.7 + 0.3;
+    // ульта 57 (@0x11df574–0x11df5c0): ещё раз get_localScale · 0.75 + 0.375 поверх слияния
+    if (this.hasCombo(57)) return ((0.4 * A + 0.2) * 0.7 + 0.3) * (this.ult57 ? 0.75 : 1) + (this.ult57 ? 0.375 : 0);
     if (this.hasProp(427)) return (0.4 * A + 0.2) * 1.33;
     return 0.4 * A + 0.2;
   }
@@ -97,6 +110,8 @@ class Ezone extends DataSpell {
     if (this.hasCombo(20)) return 0.02 * k * bat + 0.03;
     return Math.max(0.088, base * k * bat);
   }
+  private get ult57(): boolean { return W.book.ultOn === 57 && this.hasCombo(57); }
+  private get ult37(): boolean { return W.book.ultOn === 37 && this.hasCombo(37); }
   private get kind(): number {
     for (const c of [20, 36, 57]) if (this.hasCombo(c)) return c;
     return this.hasProp(427) ? 427 : 0;
@@ -105,11 +120,12 @@ class Ezone extends DataSpell {
   onChange() {
     super.onChange();
     const k = this.kind;
-    if (k === this.mode && this.co.length) return;
+    if ((this.ult37 ? -37 : k) === this.mode && this.co.length) return;
     this.mode = k;
     this.clearColls();
     this.park = null;
     this.zoneOn = true;
+    if (this.ult37) { this.co = [new Co(this.ult37Loop())]; this.mode = -37; return; }
     if (k === 20) this.co = [0, 1, 2, 3].map((i) => new Co(this.spoke(i)));
     else if (k === 36) this.co = [new Co(this.heart())];
     else if (k === 57) this.co = [new Co(this.attack()), new Co(this.destroyer())];
@@ -120,10 +136,14 @@ class Ezone extends DataSpell {
   destroy() { this.clearColls(); this.co = []; }
 
   private clearColls() {
+    this.under?.destroy(); this.under = null;
     for (const c of this.colls) c.img?.destroy();
     this.colls = [];
     for (const im of this.ring) im.destroy();
     this.ring = [];
+    for (const w of this.waves) for (const im of w.imgs) im.destroy();
+    this.waves = [];
+    this.g37?.destroy(); this.g37 = null;
   }
 
   private coll(withImg = true): Coll {
@@ -140,7 +160,65 @@ class Ezone extends DataSpell {
     // Play_ElectricZone_Animation: кадры A/B/C по AniDelay 0.09 с (независимо от ударов)
     this.aniT += dt;
     while (this.aniT >= 0.09) { this.aniT -= 0.09; this.aniF = (this.aniF + 1) % 3; }
+    if (this.waves.length) this.stepWaves(dt);
     for (const c of this.colls) { c.follow?.(); this.collide(c); }
+    if (this.g37) { const v = W.scene.cameras.main.worldView; this.g37.setPosition(v.x, v.y).setSize(v.width, v.height); }
+  }
+
+  // ———— ульта 37 «Локдаун» ————
+  /**
+   * StartInformation_B (VA 0x11dd7c4…0x11dd858): ApplyID 6, Damage ×6 и CulElectricZoneArea ×0.1 (пара 0x636da0), PSpeed = PSpeedRatio·3·MagicCooltimeRatio,
+   * ElectricZone_ADelay ×3; обычная зона и Plus01..03 выключены. Play_Ultimate37 (@0x1189668): wait PSpeed; подложка (0, 0, 0, 0.45) ON навсегда;
+   * каждый такт — первая неактивная волна из 3 получает Start_Ultimate37 у мага (дальше стоит на месте); wait PSpeed.
+   */
+  private get pSpeed37(): number { return 3 * this.cdOrig(1) * this.cdGlobal; }
+  private *ult37Loop(): Generator<number, void, unknown> {
+    yield this.pSpeed37;
+    if (!this.g37) this.g37 = W.scene.add.rectangle(0, 0, 1, 1, 0x000000, 0.45).setOrigin(0).setDepth(DEPTH.zone);
+    for (;;) {
+      if (this.waves.filter((w) => w.t >= 0).length < 3) this.wave37();
+      yield this.pSpeed37 * this.fifth();
+    }
+  }
+
+  /**
+   * Start_Ultimate37: зона в позиции мага; localScale = CulElectricZoneArea (= (0.4·A + 0.2)·0.1); коллайдер (7.5, 7.5) × scale, импульсы Play_ElectricZone_Attack (ADelay ×3).
+   * _AnimationA: кадры A → B → C на Special01..04, пауза 0.07 с. _AnimationB: каждые 0.03 с scale += e, e = 0.045·0.985ⁿ (≈ +2 за 2.2 с).
+   * _Duration: цвет (0.2, 1, 0.65, 1), 1.8 с, затем 10 шагов по 0.04 с α −0.1 → выкл. (2.2 с).
+   */
+  private wave37() {
+    let w = this.waves.find((q) => q.t < 0);
+    if (!w) {
+      const imgs = U37_SP.map(() => W.scene.add.image(0, 0, T.zone6[0]).setDepth(DEPTH.zone + 0.2).setBlendMode(Phaser.BlendModes.NORMAL));
+      w = { x: 0, y: 0, t: -1, sc: 0, ex: 0, acc: 0, f: 0, fAcc: 0, imgs, c: this.coll(false), pulse: 0 };
+      this.waves.push(w);
+    }
+    const P = W.player;
+    Object.assign(w, { x: P.x, y: P.y, t: 0, sc: (0.4 * this.area + 0.2) * 0.1, ex: 0.045, acc: 0, f: 0, fAcc: 0, pulse: 0 });
+    w.c.hits.clear(); w.c.on = false;
+  }
+
+  private stepWaves(dt: number) {
+    const TK = unityWait(0.03), FR = unityWait(0.07), AD = this.aDelay * 3, life = 1.8 + 10 * unityWait(0.04);
+    for (const w of this.waves) {
+      if (w.t < 0) continue;
+      w.t += dt;
+      if (w.t >= life) { w.t = -1; w.c.on = false; for (const im of w.imgs) im.setVisible(false); continue; }
+      w.acc += dt; while (w.acc >= TK) { w.acc -= TK; w.sc += w.ex; w.ex *= 0.985; }
+      w.fAcc += dt; while (w.fAcc >= FR) { w.fAcc -= FR; w.f = (w.f + 1) % 3; }
+      // Play_ElectricZone_Attack: очистка списка, коллайдер ON 0.03 с, OFF, wait ADelay
+      const per = TK + AD, ph = w.t - w.pulse * per;
+      if (ph >= per) { w.pulse++; w.c.hits.clear(); }
+      w.c.on = w.t - w.pulse * per < TK;
+      w.c.x = w.x; w.c.y = w.y; w.c.a = 0; w.c.hl = w.c.hw = 7.5 / 2 * w.sc * U; w.c.dmg = this.dmg * 6;
+      const a = w.t < 1.8 ? 1 : Math.max(0, 1 - 0.1 * (Math.floor((w.t - 1.8) / unityWait(0.04)) + 1));
+      const [px, py] = U37_PIV[w.f];
+      w.imgs.forEach((im, i) => {
+        const [lx, ly, rz] = U37_SP[i];
+        im.setTexture(T.zone6[w.f]).setOrigin(px, 1 - py).setPosition(w.x + lx * w.sc * U, w.y - ly * w.sc * U)
+          .setRotation(-rz).setScale(PX * w.sc).setTint(0x33ffa6).setAlpha(a).setVisible(true);
+      });
+    }
   }
 
   /** урон по квадрату/спице коллайдера: каждый враг — раз за импульс (List_EnemyUnitID_Damage) */
@@ -205,29 +283,44 @@ class Ezone extends DataSpell {
     c.follow = () => this.zoneFrame(c);
     for (;;) {
       if (!this.zoneOn) { c.on = false; yield 0.03; continue; }
-      c.hits.clear(); c.dmg = this.dmg; c.on = true;
+      c.hits.clear(); c.dmg = this.dmg * (this.ult57 ? 5.25 : 1); c.on = true;   // ульта 57: Damage ×5.25 поверх ×99
       yield 0.03;
       c.on = false;
       yield this.aDelay;
     }
   }
 
+  /** подложка ElectricZone_Effect (ShadowEffect1, 583 px, scale 2.5 от зоны) */
+  private under: Phaser.GameObjects.Image | null = null;
+
   private zoneFrame(c: Coll) {
     const cul = this.cul;
+    // ульта 57 (Play_ElectricZone_Com04_Active, ветка Contains(57), C_Battle_AllyElectricZone.c:1528, цвет — пара @0x637098): подложка цвета (0.015, 0.1, 0.1) α 0.45 —
+    // тёмное пятно под лучами, круг выглядит цельным. У слияния 57 подложка своя (0.7, 0.98, 1, α 0.34…0.2) — НЕ рисуется (HOLES.md)
+    if (this.ult57) {
+      if (!this.under && W.scene.textures.exists('ez_shadow1'))
+        this.under = W.scene.add.image(0, 0, 'ez_shadow1').setDepth(DEPTH.zone + 0.19).setTint(0x041a1a).setAlpha(0.45);
+      const P = W.player, x = this.park ? this.park.x : P.x, y = this.park ? this.park.y : P.y;
+      this.under?.setPosition(x, y).setVisible(this.zoneOn).setDisplaySize(583 * PX * 2.5 * cul, 583 * PX * 2.5 * cul);
+    } else if (this.under) { this.under.destroy(); this.under = null; }
     // 37 (@0x11dd6e8): SpriteRenderer.color = (1,1,1,1) перекрывает бирюзовый тинт 426; материал EffectSprite (обычная альфа), не ADD
-    const tint = this.hasCombo(37) ? 0xffffff : this.hasProp(426) ? 0x00ffc7 : this.hasCombo(57) ? 0xadf7ff : 0xffffff;
-    this.placeZone(c, this.box * cul, (this.hasCombo(37) ? T.zone3 : this.hasCombo(57) ? T.zone4 : T.zone)[this.aniF], ZONE_PX, cul, tint);
+    // ульта 57: цвет (0.15, 1, 1, 1) вместо (0.68, 0.97, 1, 1), кадры ElectricZone5
+    const u = this.ult57;
+    const tint = this.hasCombo(37) ? 0xffffff : this.hasProp(426) ? 0x00ffc7 : this.hasCombo(57) ? (u ? 0x26ffff : 0xadf7ff) : 0xffffff;
+    this.placeZone(c, this.box * cul, (this.hasCombo(37) ? T.zone3 : this.hasCombo(57) ? (u ? T.zone5 : T.zone4) : T.zone)[this.aniF], ZONE_PX, cul, tint);
   }
 
   // ———— Play_ElectricZone_Com04_Active (57 Разрушитель): N·(2·3 кадра по 0.075 + 0.03) работы, затем 0.4 + 5 с ————
   private *destroyer(): Generator<number, void, unknown> {
     for (;;) {
-      const N = Math.floor(3 * W.stats.durMul * 4.25 * 0.5);
+      // ульта 57 (@0x11df514–0x11df550): длительность 2 с вместо 3, перезарядка 2 с вместо 5
+      const u = this.ult57;
+      const N = Math.floor((u ? 2 : 3) * W.stats.durMul * 4.25 * 0.5);
       this.zoneOn = true;
       yield N * (6 * 0.075 + 0.03);
       this.zoneOn = false;
       yield 0.4;
-      yield 5 * this.cdGlobal;
+      yield (u ? 2 : 5) * this.cdGlobal;
     }
   }
 

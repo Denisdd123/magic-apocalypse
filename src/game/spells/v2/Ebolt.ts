@@ -21,7 +21,7 @@ const TK = TICK;
 const CHILD = 0.6;
 const prio = (uid: number) => (uid >= 41 && uid <= 46 ? 0.5 : 1);
 
-type Mode = 'a' | 'back' | 'spark' | 'flare' | 'c3' | 'c9' | 'c29' | 'u29';
+type Mode = 'a' | 'back' | 'spark' | 'flare' | 'c3' | 'u3' | 'c9' | 'c29' | 'u29';
 
 // ——— кадры оригинала (холсты Unity: Incinerate2/17 256², Incinerate7 460², Incinerate6 256², Explosion33 300²; PPU 100) ———
 const O = 'vfx/ebolt/orig/';
@@ -30,6 +30,9 @@ const ORB = seq('Incinerate2', 3), BACK = seq('Incinerate17', 3), SPARK = seq('I
 const BOOM28 = seq('Explosion28', 7), BOOM89 = seq('Explosion89', 9);
 /** комбо 3 (ID 20): BulletAttack case 0x14 берёт SpriteList_Incinerate01..03[21] — зелёные сгустки Incinerate21_01..03 (256²) */
 const C3F = seq('Incinerate21', 3);
+/** ульта 3 «Темпестер» (ID 126): BulletAttack case 0x7e (C_Battle_AllyBullet.c:23277) — SpriteList_Incinerate01..03[46] = Incinerate46_01..03 (256²),
+ *  localScale = Size·0.225 + 0.45, коллайдер 1.5 × 1.5; пара A + сдвиг ±0.5 (как ID 20), ApplySpeedRatio_Val 0.985 */
+const U3F = seq('Incinerate46', 3);
 /** комбо 29 (ID 89): BulletAttack 0x103097c — SpriteList_Incinerate01..04[30] = белые шарики Incinerate30_01..04 (256²) */
 const C29F = seq('Incinerate30', 4);
 /** ульта 29 «Блиц» (ID 120): BulletAttack 0x1032090 — SpriteList_Incinerate01..04[39] = Incinerate39_01..04 (256²);
@@ -40,10 +43,10 @@ const BOOM120_SHOW = [0, 1, 3, 5, 6].map((i) => BOOM120[i]);
 const C9F = seq('Incinerate24', 3);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const EBOLT_LOAD: [string, string][] = [
-  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F, C9F, C29F, U29F, BOOM120].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
+  ...[ORB, BACK, SPARK, FLARE, BOOM, BOOM28, BOOM89, C3F, U3F, C9F, C29F, U29F, BOOM120].flat().map((k): [string, string] => [k, `${O}${k.slice(3)}.webp`]),
 ];
 /** кадры пули по режиму (спрайт Sprite_Bullet01..03 / 01..04) */
-const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, c9: C9F, c29: C29F, u29: U29F };
+const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare: FLARE, c3: C3F, u3: U3F, c9: C9F, c29: C29F, u29: U29F };
 
 /**
  * #16 Энергетическая пуля — 1:1 по коду оригинала (docs/orig/spells/ebolt.md, карточка tasks/ebolt.md):
@@ -58,6 +61,8 @@ const FRAMES: Record<Mode, string[]> = { a: ORB, back: BACK, spark: SPARK, flare
  */
 class Ebolt extends DataSpell {
   private co: Co | null = null;
+  /** ульта 3: Play_Ultimate03 — вторая корутина рядом с Com01 */
+  private co3: Co | null = null;
   private bullets = new OrigBullets();
   /** взрывы 89: коллайдер держится 0.195 с, каждому врагу — 1 раз */
   private booms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number>; win?: number }[] = [];
@@ -76,13 +81,15 @@ class Ebolt extends DataSpell {
 
   destroy() {
     this.bullets.destroy();
-    this.co = null;
+    this.co = null; this.co3 = null;
   }
 
   update(dt: number) {
     if (!this.proxy) {
       if (!this.co) this.onChange();
       this.co!.update(dt);
+      if (this.hasCombo(3) && this.ult(3)) { if (!this.co3) this.co3 = new Co(this.ult03()); this.co3.update(dt); }
+      else this.co3 = null;
     }
     this.bullets.update(dt);
     for (let i = this.booms.length - 1; i >= 0; i--) {
@@ -99,9 +106,13 @@ class Ebolt extends DataSpell {
       const n = this.count;
       if (this.hasCombo(3)) {
         // Com01 (C_Battle_AllyUnit.c:6026): wait PSpeed; 4 залпа по do-while (k = FireNum·0.25 → ceil(k) пуль, минимум 1) без цели, между залпами DSpeed = 0.33 с (@0x11d9ce4)
-        yield this.pSpeed * this.fifth();
+        // ульта 3: Com01 молчит — стреляет Play_Ultimate03 («интервал создания = перезарядке»); ДОПУЩЕНИЕ: место запуска в asm не найдено,
+        // решено по тексту ульты и уроном (обе корутины вместе давали ×50)
+        if (this.ult(3)) { yield 0.1; continue; }
+        const u = false;
+        yield (u ? this.pU3 : this.pSpeed) * this.fifth();
         const k = Math.max(1, Math.ceil(n * 0.25 - 1e-9));
-        for (let j = 0; j < 4; j++) { for (let i = 0; i < k; i++) this.fire('c3', Math.random() * Math.PI * 2); if (j < 3) yield DSPEED_C3; }
+        for (let j = 0; j < 4; j++) { for (let i = 0; i < k; i++) this.fire(u ? 'u3' : 'c3', Math.random() * Math.PI * 2); if (j < 3) yield u ? this.pU3 : DSPEED_C3; }
         continue;
       }
       if (this.hasCombo(29)) {
@@ -150,6 +161,21 @@ class Ebolt extends DataSpell {
   }
 
   /** Bullet_Create + BulletAttack (кейсы 16 / 66 / 36 / 33 / 20 / 28 / 89) */
+  /** ульта 3: PSpeed = DSpeed = (PSpeed / BasePSpeed)·0.35 */
+  private get pU3(): number { return Math.max(0.05, this.pSpeed / (this.data.base.cd ?? 3.3) * 0.35); }
+
+  /** Play_Ultimate03 (@0x1188fd8): 4 залпа по ⌊FireNum·0.25⌋ пуль ID 126 без цели, между залпами и после — PSpeed + 0.35 */
+  private *ult03(): Generator<number, void, unknown> {
+    for (;;) {
+      const k = Math.floor(this.count * 0.25 + 1e-9), cool = this.pU3 + 0.35;
+      for (let x = 0; x < 4; x++) {
+        for (let i = 0; i < k; i++) this.fire('u3', Math.random() * Math.PI * 2);
+        if (x < 3) yield cool;
+      }
+      yield cool * this.fifth();
+    }
+  }
+
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
   private fire(mode: Mode, ang: number, child?: { x: number; y: number; size: number; speed: number; dmg?: number; area?: number }) {
@@ -163,6 +189,10 @@ class Ebolt extends DataSpell {
       case 'c3': {
         size = S * rnd(0.45, 0.85); speed *= rnd(0.65, 0.7); val = 0.985;
         // BulletAttack 20 (:19296): позиция += get_right · Random(−0.5, 0.5) — вдоль курса пули (right дочернего объекта повёрнут вместе с корнем)
+        const off = rnd(-0.5, 0.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; break;
+      }
+      case 'u3': {
+        size = S * rnd(0.45, 0.85); speed *= rnd(0.65, 0.7); val = 0.985;
         const off = rnd(-0.5, 0.5) * U; x += Math.cos(ang) * off; y += Math.sin(ang) * off; break;
       }
       case 'c9': root = 0.85 / CHILD; coll = 1.2; val = 0.96; area = rnd(0.7, 1.0); break;
@@ -186,12 +216,13 @@ class Ebolt extends DataSpell {
     else if (mode === 'u29') split = true;   // корень ульты 29 делится всегда (SplitON = true при SV01 = 2), дочерние — нет
     else if (mode !== 'flare' && (W.stats.artFx[499] ?? 0) >= 1 + Math.floor(Math.random() * 100)) { split = true; time *= 0.6; }
     const sc = size * root * CHILD;        // мировой масштаб сгустка
-    const half = (coll * sc / 2) * U;      // хитбокс (механику не трогаем)
+    // хитбокс (механику не трогаем); ульта 3 — коллайдер 1.5 × localScale (Size·0.225 + 0.45)
+    const half = mode === 'u3' ? (1.5 * (size * 0.225 + 0.45) * CHILD / 2) * U : (coll * sc / 2) * U;
     // ВИД комбо 3: BulletAttack 20 (C_Battle_AllyBullet.c:19232) — localScale = BulletSize·0.225 + 0.35 (у базы — BulletSize·0.575), коллайдер в оригинале 1.55
     // ВИД комбо 29: BulletAttack 89 (0x103097c) — localScale = Size·0.3 + 0.3 (× дочерний 0.6)
-    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'c29' || mode === 'u29' ? (size * 0.3 + 0.3) * CHILD : sc;
+    const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'u3' ? (size * 0.225 + 0.45) * CHILD : mode === 'c29' || mode === 'u29' ? (size * 0.3 + 0.3) * CHILD : sc;
     // ульта 29: EnergyBulletDamage ×2.25 (поверх ×12 слияния); корень с шансом SplitRan % — Attack ×1.25; дочерние — Attack ×0.7
-    let dmg = this.dmg * (mode === 'u29' ? 2.25 : 1);
+    let dmg = this.dmg * (mode === 'u29' ? 2.25 : mode === 'u3' ? 6.5 : 1);   // ульта 3: EnergyBulletDamage ×6.5
     if (mode === 'u29') dmg = child ? (child.dmg ?? dmg) : dmg * ((W.stats.artFx[499] ?? 0) >= 1 + Math.floor(Math.random() * 100) ? 1.25 : 1);
     const fadeN = mode === 'spark' ? 3 : 4, fadeA = mode === 'spark' ? 0.25 : 0.2;
     const nb = this.bullets.fire({

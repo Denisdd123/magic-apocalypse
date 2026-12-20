@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { DEPTH, unityWait } from '../../../config';
 import { W } from '../../World';
@@ -68,6 +69,10 @@ class Incinerate extends DataSpell {
   private co: Co | null = null;
   /** 55: ApplyFireNum корутины Com03 (0..5) */
   private fireNum = 0;
+  /** ульта 55: Play_Ultimate55 (вторая корутина) и земля (0.3, 0.05, 0, α 0.35), не гаснет */
+  private co55: Co | null = null;
+  private g55: Phaser.GameObjects.Rectangle | null = null;
+  private fire55 = 0;
   private clouds = new OrigBullets();
   private booms: { x: number; y: number; t: number; at: number; until: number; half: number; hy: number; dmg: number; hits: Set<number> }[] = [];
 
@@ -85,12 +90,20 @@ class Incinerate extends DataSpell {
 
   destroy() {
     this.clouds.destroy();
-    this.booms = []; this.co = null;
+    this.booms = []; this.co = null; this.co55 = null;
+    this.g55?.destroy(); this.g55 = null;
   }
 
   update(dt: number) {
     if (!this.co) this.onChange();
     this.co!.update(dt);
+    const u55 = this.hasCombo(55) && this.ult(55);
+    if (u55) {
+      if (!this.co55) this.co55 = new Co(this.ult55());
+      this.co55.update(dt);
+      if (!this.g55) this.g55 = W.scene.add.rectangle(0, 0, 14.4 * U, 25.6 * U, 0x4d0d00).setDepth(DEPTH.zone).setAlpha(0.35);
+      this.g55.setPosition(W.player.x, W.player.y);
+    } else if (this.co55) { this.co55 = null; this.g55?.destroy(); this.g55 = null; }
     this.clouds.update(dt);
     this.updateBooms(dt);
   }
@@ -118,13 +131,15 @@ class Incinerate extends DataSpell {
         for (let i = 0; i < n; i++) { this.cloud(this.moveAng() + cyc[i % 5] * DEG, i, 1); if (i < n - 1) yield 0.06; }
         continue;
       }
+      if (this.hasCombo(55) && this.ult(55)) { continue; }   // ульта 55: Com03 молчит — «применяется постоянно» ведёт Play_Ultimate55 (ДОПУЩЕНИЕ, см. HOLES.md)
       if (this.hasCombo(55)) {
         // Play_Incinerate_Com03 (C_Battle_AllyUnit.c:14018; asm 0x107521c..0x10753b4: w28 — цикл из ДВУХ Bullet_Create за шаг):
         // ApplyFireNum 0..5 → (AimPlus, SV01) из пар 0x736ed0…0x737068; на 5 — сброс без записи (повтор −28/0.8). Счётчик живёт всю игру.
         // Apply_IncinerateNum = номер шага (z = 9.9 + num·0.0001 → новые облачка ПОД старыми)
         const cyc: [number, number][] = [[0, 1.2], [14, 1], [-14, 1], [28, 0.8], [-28, 0.8], [-28, 0.8]];
         for (let i = 0; i < n; i++) {
-          for (let k = 0; k < 2; k++) { const [a, p] = cyc[this.fireNum]; this.fireNum = (this.fireNum + 1) % 6; this.cloud(this.moveAng() + a * DEG, i, p); }
+          // ульта 55: Com03 работает дальше, но BulletID 129 (StartInformation_B перезапускает Com03 и Play_Ultimate55 — levelup.md §7b)
+          for (let k = 0; k < 2; k++) { const [a, p] = cyc[this.fireNum]; this.fireNum = (this.fireNum + 1) % 6; this.cloud(this.moveAng() + a * DEG, i, p, this.ult(55)); }
           if (i < n - 1) yield ASPEED;
         }
         continue;
@@ -137,6 +152,27 @@ class Incinerate extends DataSpell {
         if (i < n - 1) yield ASPEED;
       }
     }
+  }
+
+  /** Play_Ultimate55 (@0x118b094): бесконечно по 2 языка за такт (пары (0°, 1.2), (±15°, 1), (±30°, 0.8), 6-й шаг — повтор), направление — бег; пауза ASpeed */
+  private *ult55(): Generator<number, void, unknown> {
+    const cyc: [number, number][] = [[0, 1.2], [15, 1], [-15, 1], [30, 0.8], [-30, 0.8], [-30, 0.8]];
+    let x = 0, num = 0;
+    for (;;) {
+      if (x >= this.count) { num = 0; x = 0; }
+      num++;
+      for (let k = 0; k < 2; k++) { const [a, p] = cyc[this.fire55]; this.fire55 = (this.fire55 + 1) % 6; this.cloud(this.moveAng() + a * DEG, num - 1, p, true); }
+      yield ASPEED;
+      x++;
+    }
+  }
+
+  /** урон ульты 55 (StartInformation_B): BaseDamage × (100 + (FireNum/BaseFireNum − 1)·100 + (1 − PSpeed/BasePSpeed)·100)·0.01 × Attack × 36
+   *  (clamp по MTimeD не учитываем; % всей магии оригинал сюда не добавляет) */
+  private get dmg55(): number {
+    const b = this.data.base, n0 = b.count ?? 1, p0 = b.cd ?? 4;
+    const F = Math.max(0, 1 + (this.count / n0 - 1) + (1 - this.pSpeed / p0));
+    return W.stats.spellDamage((b.dmgPct ?? 100) * F * 36, 1 + W.stats.comboDmg, true);
   }
 
   private fireNum19 = 0;
@@ -189,7 +225,7 @@ class Incinerate extends DataSpell {
   private moveAng() { return Math.atan2(W.player.faceY, W.player.faceX); }
 
   /** Bullet_Create кейс 15 / 47 / 64 / 65 / 84 / 109 */
-  private cloud(dir: number, i: number, power: number) {
+  private cloud(dir: number, i: number, power: number, u55 = false) {
     const P = W.player, S = this.size;
     let k: Kind = BASE, pw = power, sz = 1;
     const c11 = this.hasCombo(11), c19 = this.hasCombo(19), c55 = this.hasCombo(55);
@@ -206,7 +242,7 @@ class Incinerate extends DataSpell {
     const aim = c19 || c55 ? 30 * 0.2 : AIM;
     const ang = c11 || this.hasProp(490) ? dir : dir + rnd(-aim, aim) * DEG;
     const c = Math.cos(ang), s = Math.sin(ang);
-    const bs = 6.2 * this.rangeK;                    // UnitApply_BulletSpeed (ед. за «шаг»)
+    const bs = u55 ? 8.5 : 6.2 * this.rangeK;       // UnitApply_BulletSpeed (ед. за «шаг»); ульта 55: IncinerateBSpeed = 8.5
     // Incinerate_Moving: на старте pos += right·BS·0.01 и сразу первый шаг BS·0.033 (до первого Wait 0.03) — раньше этого шага не было,
     // облачко рождалось на 0.2 ед. позади (C_Battle_AllyBullet.c:12503: состояние 0 падает в общий шаг)
     let fwd = (S * 0.125 + (c11 ? 0.25 : 0)) * U + bs * (0.01 + 0.033) * U;
@@ -228,19 +264,26 @@ class Incinerate extends DataSpell {
       pw = 1;
       k = { ...BASE, c: [1, 0.9, 0.3], d: [0.003, 0.1, 0.1], cy: 1.25 };
       sx0 = power * (S * 0.2 + 1.85); sy0 = power * (S * 0.2 + 0.65);
+      if (u55) {
+        // BulletAttack 129 (C_Battle_AllyBullet.c:23437): те же Incinerate1, scale SV01·(BS·0.225 + 1.85 / 0.65), рост 1.12, цвет (1, 0.95, 0.75) − (0, 0.125, 0.105)·t
+        k = { ...BASE, c: [1, 0.95, 0.75], d: [0, 0.125, 0.105], cy: 1.25 };
+        sx0 = power * (S * 0.225 + 1.85); sy0 = power * (S * 0.225 + 0.65);
+      }
       fwd = (0.465 * ((S - 1) * 0.2 + 1) + bs * (0.01 + 0.033)) * U;
     }
     k = { ...k, cx, a0, da };
     const ani = this.aniDelay, step = bs * 0.033 * U;
     const life = 6 * ani + 4 * TICK;
-    const dmg = this.dmg * pw;
+    const dmg = (u55 ? this.dmg55 : this.dmg) * pw;
     const pyro = this.hasProp(489) && !c11 && !c19 && !c55;
+    const mv = u55 ? 0.5 : 1;
     const ob = this.clouds.fire({
       // 55: Play_Incinerate_Com03 передаёт в Bullet_Create (маг + _moveVector) (C_Battle_AllyUnit.c:14120, как у Когтей 544): старт на единицу впереди мага по курсу (стоит — по последнему)
-      x: P.x + (c55 ? W.player.faceX * U : 0) + c * fwd, y: P.y + (c55 ? W.player.faceY * U : 0) + s * fwd, ang, sp: 0, life,
-      tex: tex[0], scaleX: sx0, scaleY: sy0, tint: c55 ? rgb([1, 0.95, 0.5]) : rgb(k.c), normal: true,
+      // Тип Б (Денис 2026-12-20, ульта 55): огонь начинался ~1.9 ед. от мага («через два моба») — у ульты _moveVector берём ×0.5 (≈1.4 ед.), слияние 55 не трогаем
+      x: P.x + (c55 ? W.player.faceX * U * mv : 0) + c * fwd, y: P.y + (c55 ? W.player.faceY * U * mv : 0) + s * fwd, ang, sp: 0, life,
+      tex: tex[0], scaleX: sx0, scaleY: sy0, tint: u55 ? rgb(k.c) : c55 ? rgb([1, 0.95, 0.5]) : rgb(k.c), normal: true,
       hl: 0.5 * cx * sx0 * U, hw: (k.cy / 2) * sy0 * U, pierce: 999, dmg, src: this.def.id,
-      data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: 1.115, v: step, booms: 0 },
+      data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: u55 ? 1.12 : 1.115, v: step, booms: 0 },
       step: (b) => this.move(b, k, ani, pyro, c55, tex),
     });
     // 55: Bullet_Create case 0x6d (C_Battle_AllyUnit.c:41787) — z = 9.9 + Apply_IncinerateNum·0.0001: облачко следующего шага рисуется ПОД предыдущими

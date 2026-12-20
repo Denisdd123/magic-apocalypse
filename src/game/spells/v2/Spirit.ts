@@ -18,17 +18,17 @@ const LAYOUT: Record<number, [number, number][]> = {
   6: [[-0.38, 0.075], [0.38, 0.075], [-0.24, 0.343], [0.24, 0.343], [-0.125, 0.55], [0.125, 0.55]],
   7: [[-0.3, -0.19], [0.3, -0.19], [-0.38, 0.075], [0.38, 0.075], [-0.24, 0.343], [0.24, 0.343], [0, 0.55]],
   8: [[-0.3, -0.3], [0.3, -0.3], [-0.4, 0], [0.4, 0], [-0.33, 0.31], [0.33, 0.31], [-0.14, 0.56], [0.14, 0.56]],
-  9: [[-0.24, -0.47], [0.24, -0.47], [-0.42, -0.2], [0.42, -0.2], [-0.5, 0.109], [0.5, 0.109], [-0.4, 0.42], [0.4, 0.42], [-0.18, 0.65]],
-  10: [[-0.26, -0.48], [0.26, -0.48], [-0.45, -0.215], [0.45, -0.215], [-0.55, 0.09], [0.55, 0.09], [-0.46, 0.4], [0.46, 0.4], [-0.275, 0.633], [0.275, 0.633]],
+  9: [[-0.22, -0.47], [0.22, -0.47], [-0.4, -0.2], [0.4, -0.2], [-0.48, 0.109], [0.48, 0.109], [-0.3, 0.403], [0.3, 0.403], [0, 0.6]],
+  10: [[-0.24, -0.47], [0.24, -0.47], [-0.42, -0.2], [0.42, -0.2], [-0.5, 0.109], [0.5, 0.109], [-0.4, 0.42], [0.4, 0.42], [-0.18, 0.65], [0.18, 0.65]],
+  11: [[-0.26, -0.48], [0.26, -0.48], [-0.45, -0.215], [0.45, -0.215], [-0.55, 0.09], [0.55, 0.09], [-0.46, 0.4], [0.46, 0.4], [-0.275, 0.633], [0.275, 0.633], [0, 0.75]],
+  12: [[-0.275, -0.453], [0.275, -0.453], [-0.46, -0.22], [0.46, -0.22], [-0.55, 0.09], [0.55, 0.09], [-0.46, 0.4], [0.46, 0.4], [-0.275, 0.633], [0.275, 0.633], [0, 0.75], [0, -0.57]],
+  13: [[-0.275, -0.453], [0.275, -0.453], [-0.46, -0.22], [0.46, -0.22], [-0.58, 0.05], [0.58, 0.05], [-0.5, 0.36], [0.5, 0.36], [-0.35, 0.62], [0.35, 0.62], [0, -0.57], [-0.138, 0.8], [0.138, 0.8]],
+  14: [[-0.138, -0.7], [0.138, -0.7], [-0.35, -0.52], [0.35, -0.52], [-0.5, -0.26], [0.5, -0.26], [-0.59, 0.05], [0.59, 0.05], [-0.5, 0.36], [0.5, 0.36], [-0.35, 0.62], [0.35, 0.62], [-0.138, 0.8], [0.138, 0.8]],
 };
-/** больше 10 духов: венок по кругу (раскладки 11–14 в коде есть, но не выписаны — до них не доходит) */
-function layout(n: number): [number, number][] {
-  if (LAYOUT[n]) return LAYOUT[n];
-  return Array.from({ length: n }, (_, i) => {
-    const a = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2;
-    return [Math.cos(a) * 0.6, Math.sin(a) * 0.6 + 0.1] as [number, number];
-  });
-}
+/** 2026-12-20: 9–14 перетрассированы по веткам StartInformation_B (сам switch @0x11d08b0, константы y 0.05 = стек [sp+0x54] ← 0x635f14, 0.8 = s12 ← 0x635bbc).
+ *  Объектов духов в префабе 14 (Unit_Spirit01..14) — больше 14 не бывает, лишнее число не рисуется. */
+const MAX_SPIRITS = 14;
+function layout(n: number): [number, number][] { return LAYOUT[Math.max(1, Math.min(MAX_SPIRITS, n))]; }
 
 /** колонки 02 Духа (эффект 271 +20) применяются уже при изучении — у Духа нет проверки «первое изучение» */
 const LEARN_BONUS: Mod = { stat: 'dmg', op: 'pct', v: 20, text: 'Урон духов +20%' };
@@ -54,6 +54,18 @@ const unitFrames = (n: number) => ['A', 'B', 'C', 'D'].map((l) => `sp_u${n}${l}`
 const UNITS = { 1: unitFrames(1), 2: unitFrames(2), 3: unitFrames(3), 8: unitFrames(8), 9: unitFrames(9), 12: unitFrames(12), 13: unitFrames(13) };
 /** Магическое копьё 43 (StartInformation_B @0x11de080): спрайты духа — индекс 13 (UnitSpirit13Motion A–D, холсты 64/88 px, без сглаживания), Obj_UnitSpiritMid.localScale = 1.28 (0x6360f4) — и размер духов, и их отступ от мага */
 const SPEAR_SCALE = 1.28;
+/** ульта 43 (StartInformation_B @0x11de26c…0x11de460, VA): Obj_UnitSpiritMid.localScale = (1.8, 1.55) (0x635a74, 0x636038), Obj_UnitSpiritMid_Plus (дочерний Mid) = (1.5, 1.5) и включён;
+ *  духи _Plus[i] включаются вместе с духом i и копируют его localPosition — второе кольцо в 1.5 раза дальше. Спрайты — индекс 20 (UnitSpirit20Motion). */
+const U43X = 1.8, U43Y = 1.55, U43P = 1.5;
+const U43 = ['sp_u20A', 'sp_u20B', 'sp_u20C'];
+/** Тип Б (Денис 2026-12-20): по коду дух ×0.95·(1.8, 1.55) — 2 × 2.7 ед., второе кольцо ×1.5 — «сверхбольшие», тонкая молния 3 px растянута в 2–4 раза и рябит.
+ *  Картинку духа берём ×0.58 (≈ 1 ед. в высоту, как маг; кольцо — 1.5 ед.), раскладку колец оставляем по коду. */
+const U43_IMG = 0.58;
+/** копьё 128 (SpiritBullet128_Animation): пауза кадров — BulletSpeed 0.04, кадры 1 и 3 — 0.03 (через unityWait); цвет кадров 2–5 */
+const S128_W = [0.03, 0.04, 0.03, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04].map((w) => unityWait(w));
+const S128_END = S128_W.map((_, i) => S128_W.slice(0, i + 1).reduce((a, b) => a + b, 0));
+const rgbF = (r: number, g: number, b: number) => (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+const S128_TINT = [rgbF(1, 1, 1), rgbF(0.95, 1, 1), rgbF(0.85, 0.95, 1), rgbF(0.75, 0.9, 1), ...Array(6).fill(rgbF(0.65, 0.85, 1))];
 /** Сверхновая 53 (StartInformation_B @0x11dee2c, const 0x6360f4 = 1.28): Obj_UnitSpiritMid.localScale = (1.28, 1.28, 1); спрайты духа — индекс 12 (@0x11dee58: массив +0x570, элемент [12], cmp #0xc), UnitSpirit12Motion A–D, холст 128 px */
 const NOVA_SCALE = 1.28;
 /**
@@ -93,6 +105,8 @@ const FIRST_DELAY = { base: 0.2, missile: 0.18, blade: 0.5, familiar: 0.1 };
 export const SPIRIT_LOAD: [string, string][] = [
   ...([1, 2, 3, 8] as const).flatMap((n) => ['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
   ...['A', 'B', 'C', 'D'].map((l): [string, string] => [`sp_u13${l}`, `${D}UnitSpirit13Motion${l}.webp`]),
+  // ульта 43: UnitSpirit20Motion A–C (256 px); MotionD в игре нет (Resources.Load → null)
+  ...['A', 'B', 'C'].map((l): [string, string] => [`sp_u20${l}`, `${D}UnitSpirit20Motion${l}.webp`]),
   // дух Сверхновой (звезда + свечение): родные 128 px + гладкий ×4 (суффикс h)
   ...['A', 'B', 'C', 'D'].flatMap((l): [string, string][] => [[`sp_u12${l}`, `${D}UnitSpirit12Motion${l}.webp`], [`sp_u12${l}h`, `${D}UnitSpirit12Motion${l}_s4.webp`]]),
   ['sp_inc5', `${D}Incinerate5_00.webp`],
@@ -126,6 +140,8 @@ interface Unit { img: Phaser.GameObjects.Image; ox: number; oy: number; shotT: n
 class Spirit extends DataSpell {
   private bullets = new OrigBullets();
   private units: Unit[] = [];
+  /** ульта 43: духи второго кольца (List_ObjSpirit_Plus) */
+  private plus: Phaser.GameObjects.Image[] = [];
   private co: Co | null = null;
   private famCo: Co | null = null;
   private famNova = false;
@@ -192,7 +208,7 @@ class Spirit extends DataSpell {
     if (this.proxy) return;                      // Фокусник: только снаряды, духов на поле нет
     if (this.off) { this.destroy(); return; }   // слияние 22: Obj_UnitSpiritMid.SetActive(false)
     const N = this.num, L = layout(N);
-    const need = this.familiar ? 1 : N;
+    const need = this.familiar ? 1 : Math.min(MAX_SPIRITS, N);
     while (this.units.length < need) {
       this.units.push({
         img: W.scene.add.image(0, 0, UNITS[1][0]).setDepth(DEPTH.projectile),
@@ -205,9 +221,16 @@ class Spirit extends DataSpell {
       const [x, y] = L[i];
       const k = this.spearMode ? SPEAR_SCALE : this.novaMode ? NOVA_SCALE : 1;   // Obj_UnitSpiritMid.localScale (1.28 у Копья и Сверхновой): положения тоже растягиваются
       u.ox = x * U * k; u.oy = -y * U * k;
+      if (this.u43) { u.ox = x * U * U43X; u.oy = -y * U * U43Y; }
       // духи 64 px сглажены ×4 (масштаб /4); у Копья (набор 13) текстура родная — без сглаживания
       u.img.setScale(this.spearMode ? PX * 0.95 * SPEAR_SCALE : this.novaMode ? PX * 0.95 * NOVA_SCALE : (PX * 0.95) / 4);   // цвет спрайтов (1, 1, 1)
+      if (this.u43) u.img.setScale(PX * U43_IMG);
     });
+    // ульта 43: второе кольцо духов (дочерний Mid_Plus ×1.5)
+    while (this.plus.length < (this.u43 ? this.units.length : 0)) this.plus.push(W.scene.add.image(0, 0, U43[0]).setDepth(DEPTH.projectile));
+    while (this.plus.length > (this.u43 ? this.units.length : 0)) this.plus.pop()!.destroy();
+    for (const p of this.plus) p.setScale(PX * U43_IMG * U43P);
+    if (this.u43) for (const k of U43) W.scene.textures.get(k)?.setFilter(Phaser.Textures.FilterMode.LINEAR);
     if (!this.co) this.co = new Co(this.attackLoop());
     if (this.novaMode) {
       // zoom ≠ 1 → Phaser pixelArt → NEAREST у всех текстур; кадры Сверхновой растут >1× на экране — включаем билинейный фильтр только им
@@ -223,7 +246,8 @@ class Spirit extends DataSpell {
     this.bullets.destroy();
     this.dim?.destroy(); this.dim = null;
     for (const u of this.units) u.img.destroy();
-    this.units = []; this.co = null; this.famCo = null;
+    for (const p of this.plus) p.destroy();
+    this.units = []; this.plus = []; this.co = null; this.famCo = null;
   }
 
   update(dt: number) {
@@ -244,6 +268,17 @@ class Spirit extends DataSpell {
       const key = u.shotT < dly ? fr[3] : fr[Math.floor((u.shotT - dly) / 0.2) % 3];
       if (u.img.texture.key !== key) u.img.setTexture(key);
     }
+    if (this.u43) {
+      // фильтр — когда текстура точно загружена (lazyTex может выгружать; разовый флаг в onChange не срабатывал — урок 16)
+      for (const k of U43) { const t = W.scene.textures.exists(k) ? W.scene.textures.get(k) : null; if (t && t.source[0].scaleMode !== Phaser.Textures.FilterMode.LINEAR) t.setFilter(Phaser.Textures.FilterMode.LINEAR); }
+      // ульта 43: Play_SpiritNN_Motion A → B → C по 0.2 с после SpiritMotionFirstDelay; кадр D пуст (в оригинале дух на это время исчезал бы) — держим A (Тип Б)
+      this.units.forEach((u, i) => {
+        const p = this.plus[i];
+        const key = u.shotT < 0.5 ? U43[0] : U43[Math.floor((u.shotT - 0.5) / 0.2) % 3];
+        if (u.img.texture.key !== key) u.img.setTexture(key);
+        if (p) { p.setPosition(P.x + u.ox * U43P, P.y + u.oy * U43P).setVisible(true); if (p.texture.key !== key) p.setTexture(key); }
+      });
+    }
     this.bullets.update(dt);
   }
 
@@ -252,6 +287,7 @@ class Spirit extends DataSpell {
   // ———————— корутины ————————
   /** Play_Spirit_Attack: духи по очереди, цель заново на каждый выстрел */
   private *attackLoop(): Generator<number, void, unknown> {
+    if (this.u43) { yield* this.ult43Loop(); return; }
     for (;;) {
       if (this.familiar) { yield 0.1; continue; }
       const N = Math.min(this.num, this.units.length);
@@ -267,6 +303,54 @@ class Spirit extends DataSpell {
       }
       yield this.rhythm[1] * this.fifth();
     }
+  }
+
+  private get u43() { return this.spearMode && this.ult(43); }
+
+  /**
+   * Play_Ultimate43 (@0x1189ec0, levelup.md:898): цель — ближайшая (манхэттен × приоритет) в ShootingRange 20, иначе wait 0.1;
+   * угол = маг → цель; для i = 1…14: копьё 128 от духа i и от духа _Plus i (неактивные духи стоят в центре — у мага), после каждой 2-й пары wait DSpeed;
+   * затем wait SpiritPSpeed ×0.5 (StartInformation_B) с синергией. Урон ×4. FirePowerUpRatio у нас 0 — без нарастания.
+   */
+  private *ult43Loop(): Generator<number, void, unknown> {
+    for (;;) {
+      const P = W.player;
+      let T = origTargets(P.x, P.y, this.range);
+      while (!T) { yield 0.1; T = origTargets(W.player.x, W.player.y, this.range); }
+      const ang = Math.atan2(T[0].y - W.player.y, T[0].x - W.player.x);
+      for (let i = 0; i < 14; i++) {
+        const Q = W.player, u = this.units[i];
+        const o = u ? { x: Q.x + u.ox, y: Q.y + u.oy } : { x: Q.x, y: Q.y };
+        const op = u ? { x: Q.x + u.ox * U43P, y: Q.y + u.oy * U43P } : { x: Q.x, y: Q.y };
+        if (u) u.shotT = 0;
+        this.spear128(o.x, o.y, ang); this.spear128(op.x, op.y, ang);
+        if (i % 2 === 1) yield this.rhythm[0];
+      }
+      yield this.rhythm[1] * 0.5 * this.fifth();
+    }
+  }
+
+  /**
+   * Копьё 128 (BulletAttack case 0x80, C_Battle_AllyBullet): угол = SpecialVar01 + Random(−33, 33)° (целое), центр на 4.6 ед. впереди духа,
+   * масштаб (1.35, Size·0.4 + 0.25), кадры Incinerate20_01..10; SpiritBullet128_Animation — та же схема, что у 99 (сдвиг 0.132 / 0.15432, коллайдер кадров 1–7), свои паузы и цвета.
+   */
+  private spear128(x: number, y: number, base: number) {
+    const ang = base + (Math.floor(Math.random() * 66) - 33) * (Math.PI / 180);
+    const sx = 1.35, sy = this.bSize * 0.4 + 0.25, cs = Math.cos(ang), sn = Math.sin(ang);
+    const x0 = x + cs * 4.6 * U, y0 = y + sn * 4.6 * U;
+    this.bullets.fire({
+      x: x0, y: y0, ang, tex: SPEAR[0], normal: true, scaleX: sx, scaleY: sy, tint: 0xffffff,
+      life: S128_END[9], dmg: this.shotDmg * 4, pierce: 999, hw: 0.7 * sy * U, src: this.def.id,
+      step: (b: OBullet) => {
+        let f = S128_END.findIndex((e) => b.t < e);
+        if (f < 0) f = 9;
+        let shift = 0;
+        for (let k = 1; k <= Math.min(f, 7); k++) shift += k === 2 ? 0.15432 : 0.132;
+        b.x = x0 + cs * shift * U; b.y = y0 + sn * shift * U;
+        if (f < 7) { b.hl = (SPEAR_L[f] / 2) * sx * U; b.cx = SPEAR_C[f] * sx * U; } else b.hl = 0;
+        b.img.setTexture(SPEAR[f]).setTint(S128_TINT[f]);
+      },
+    });
   }
 
   /** Play_Familiar_Attack: SpiritNum × 15 выстрелов в случайные стороны (AccuracyAim 900), затем пауза ×5 */

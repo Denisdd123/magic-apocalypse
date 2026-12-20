@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
@@ -105,8 +105,9 @@ class Cloak extends DataSpell {
       }
       // GhostDamage ×= r·3 (@0x11dddb0); «×3» уже в модах слияния (эффект 1062) — здесь только r
       this.boom(P.x, P.y, true, r);
-      this.active = (n - i) * 0.12 + 0.01;
-      yield 0.12;
+      const ds = this.ult(40) ? 0.1 : 0.12;   // TeleportDSpeed: 0.12, с ультой 40 — 0.1
+      this.active = (n - i) * ds + 0.01;
+      yield ds;
     }
     P.camAt = null;
   }
@@ -121,10 +122,15 @@ class Cloak extends DataSpell {
     this.killsAt = W.kills;
   }
 
+  /** отложенные повторы взрыва ульты 40 */
+  private later: { t: number; fn: () => void }[] = [];
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
+
   /** взрыв 18 (453) или 96 (Телепорт): урон 500·Attack × множитель, Area = 1 */
   private boom(x: number, y: number, small: boolean, mul = 1) {
     const area = 1;
     const dmg = this.dmgOf(50000) * mul;
+    if (small && this.ult(40)) { this.boom40(x, y, dmg * 1.25, area); return; }
     // 18: коллайдер 4 × 1.8·Area = 7.2 ед.
     // 96: localScale = Plus + Area·0.35 (Explosion96_AnimationA @C_Battle_AllyExplosion.c:16884), коллайдер 4.25 — потомок того же transform → 4.25 × localScale (≈5.5 ед.)
     const plus = (0.85 + Math.random() * 0.4) * 0.9;
@@ -143,8 +149,31 @@ class Cloak extends DataSpell {
     }
   }
 
+  /** Ульта 40: Explosion96_AnimationB (C_Battle_AllyExplosion.c:17250, asm 0x11aea70; коллайдер ВКЛ @0x11af284, ВЫКЛ на 3-м кадре).
+   *  5 повторов: кадры Explosion96 по 0.035 с (1-й белый, дальше (1.1 − 0.1·i, 0.4, 0.98…1) — розово-фиолетовый), последний кадр держится 0.3 с;
+   *  перед повтором: точка = взрыв + Random(±1) ед. по осям, урон ×0.8, BaseExplosionScale ×0.8 (Plus не меняется). GhostDamage ×1.25 (ульта). */
+  private boom40(x: number, y: number, dmg: number, area: number) {
+    const plus = (0.85 + Math.random() * 0.4) * 0.9;
+    const ROUND = 10 * unityWait(0.035) + 0.3;   // 10 шагов кадров + 0.3 с на последнем
+    const TINT = [0xff66fa, 0xe666fa, 0xcc66fc, 0xb366ff, 0x9966ff];
+    for (let i = 0; i < 5; i++) {
+      const k = 0.8 ** i;
+      const bx = i ? x + (Math.random() * 2 - 1) * U : x, by = i ? y + (Math.random() * 2 - 1) * U : y;
+      const scl = plus + 0.35 * area * k;
+      this.later.push({ t: i * ROUND, fn: () => {
+        this.booms.push({ x: bx, y: by, t: 0, hits: new Set(), dmg: dmg * k, half: 4.25 * scl * U / 2 });
+        W.fx.anim(bx, by, EX96, 0.035, 0.035, scl * PX, scl * PX, { last: 0.3, hook: (img, _t, n) => { if (n >= 1) img.setTint(TINT[i]); else img.clearTint(); } });
+      } });
+    }
+  }
+
   update(dt: number) {
     const P = W.player;
+    for (let i = this.later.length - 1; i >= 0; i--) {
+      const l = this.later[i];
+      l.t -= dt;
+      if (l.t <= 0) { this.later.splice(i, 1); l.fn(); }
+    }
     if (!this.ground) {
       this.ground = W.scene.add.image(0, 0, GROUND).setOrigin(0).setDepth(DEPTH.zone).setVisible(false);
       this.flash = W.scene.add.image(0, 0, FLASH).setOrigin(0).setDepth(DEPTH.zone).setVisible(false);
@@ -184,7 +213,7 @@ class Cloak extends DataSpell {
     this.co = null;
     this.ground?.destroy(); this.ground = null;
     this.flash?.destroy(); this.flash = null;
-    this.booms = [];
+    this.booms = []; this.later = [];
   }
 }
 

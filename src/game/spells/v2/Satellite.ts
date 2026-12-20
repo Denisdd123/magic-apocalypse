@@ -14,8 +14,11 @@ const D = 'vfx/satellite/orig/';
 const SAT_FR = (n: number) => ['A', 'B', 'C'].map((l) => `sat_${n}${l}`);
 export const SATELLITE_LOAD: [string, string][] = [
   ...([4, 6, 18] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}_s.webp`])),
-  ...([5, 7, 10, 11, 14] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.webp`])),
+  ...([5, 7, 10, 11, 14, 15, 17] as const).flatMap((n) => ['A', 'B', 'C'].map((l): [string, string] => [`sat_${n}${l}`, `${D}UnitSpirit${n}Motion${l}.webp`])),
   ['sat_ai18', `${D}Afterimage_Spirit18_s.webp`],
+  // ульта 32: Unit_Satellite01_PlusA (UnitSpirit17MotionD) и _PlusB (ShadowEffect1) — дети спутника [0] в C_BattleField.unity
+  ['sat_17D', `${D}UnitSpirit17MotionD.webp`],
+  ['sat_shadow1', `${D}ShadowEffect1.webp`],
 ];
 /** вид по ApplyID: кадры, шаг Satellite_AniDelay (с), во сколько раз текстура крупнее холста оригинала */
 interface Look { fr: string[]; dt: number; k: number }
@@ -30,7 +33,20 @@ const LOOK: Record<number, Look> = {
   /** слияние 32 «Гиперион»: Play_SatelliteA/B_Motion_Com01 (@0x118ec00 / 0x118f134) — списки Z_Database +0x570 → +0x578 → +0x580 = A → B → C по 0.08 с (как в базовом Play_Satellite_Motion); [0] — индекс 10, [1] — 11 */
   10: { fr: SAT_FR(10), dt: 0.08, k: 1 },
   11: { fr: SAT_FR(11), dt: 0.08, k: 1 },
+  /** ульта 45 «Ядро»: ApplyID 15 (@0x11d9290), тот же Play_Satellite_Motion */
+  15: { fr: SAT_FR(15), dt: 0.1, k: 1 },
+  /** ульта 32 «Абаддон»: Play_SatelliteA_Motion_Ultimate32 (@0x118ee30) — B → C → A (индекс 17) по 0.05 с */
+  17: { fr: SAT_FR(17), dt: 0.05, k: 1 },
 };
+/** ульта 32: самовращение спрайта −3.65° за шаг 0.05 с (Transform.rotation мировой, не от центра) */
+const U32_ROT = -3.65, U32_STEP = 0.05;
+/** ульта 32 (Start_Satellite_Ultimate32 @0x118dce4 + сцена): PlusA — 17D, scale 3.65, цвет (1, 0.15, 0, 0.5); PlusB — ShadowEffect1, scale 8, (1, 0, 0, 0.5);
+ *  земля — UI_WhiteGround 720×1280 ×2 у мага, (0, 0, 0, 0.2); коллайдер спутника [0] — 12.5 × 12.5 */
+const U32_A = 3.65, U32_B = 8, U32_BOX = 12.5;
+/** ОТСТУПЛЕНИЕ (Тип Б, отчёт Дениса 2026-12-20): кадр 17 видимо 888 px против 464 px у солнц слияния (×1.91) — закрывал мага.
+ *  Увеличение поделено: оранжевое ×1.5 от солнца слияния (кадр 17 × 0.784, с ореолом и хитбоксом), синее тоже ×1.5;
+ *  оба отодвинуты от мага: радиус ≥ полуширина + 0.7 ед.; вращение плавное (без шагов 3.65°/0.05 с и тиков орбиты) */
+const U32_K = 1.5 * 464 / 888, U32_BLUE = 1.5, U32_HALF = 888 / 200 * U32_K, U32_GAP = 0.7;
 /** след Соул Блейд: Play AfterImg01 — каждые 0.045 с, если в пуле ≥ 6 свободных; FadeGhost01 — альфа → 0 за 0.12 с */
 const AI_DT = 0.045, AI_FADE = 0.12, AI_FREE = 6;
 /** пул List_AfterImg_Satellite_Empty: C_Battle_Manager создаёт 100 копий Obj_AfterImg_Satellite (@C_Battle_Manager.c:24935) */
@@ -66,7 +82,8 @@ interface Sat {
  * Свойства: 389 Антигравитация (Var ×0.5 + «пила» Add 0 → 4.32 по +0.015, вниз до 1.44 по −0.02),
  * 390 Блуждающие огоньки (два кольца по Num на 1.6 / 2.7 ед., второе — навстречу, коллайдер 0.19),
  * 391 Термоядерная реакция (одно солнце: урон ×Num, масштаб Num·Size·0.09 + 0.2, радиус 0.35·S + 2.55, коллайдер 3.5, Var ×0.5).
- * Слияния (основа): 32 Гиперион, 45 Генерация магнитного поля, 62 Соул Блейд — по числам библии (ульты не входят в 3.0).
+ * Слияния (основа): 32 Гиперион, 45 Генерация магнитного поля, 62 Соул Блейд — по числам библии.
+ * Ульты: 45 «Ядро» (ApplyID 15, урон ×5.5, Var 3.15, центры 0.3 + Size), 32 «Абаддон» (спутник [0]: кадры 17, самовращение, коллайдер 12.5, удар по всем врагам раз в 0.43 с).
  */
 class Satellite extends DataSpell {
   private sats: Sat[] = [];
@@ -89,6 +106,16 @@ class Satellite extends DataSpell {
   private t = 0;
   /** Гиперион: заморожен ли враг вторым солнцем (только первое попадание) */
   private frozen = new Set<number>();
+  /** ульта 32: самовращение спрайта, слои PlusA/PlusB, затемнение земли, своя AttackDelay_Ultimate32 */
+  private u32Rot = 0;
+  /** последний шаг орбиты (для плавной отрисовки ульты 32) */
+  private lastV = 0;
+  private u32Fx: { a: Phaser.GameObjects.Image; b: Phaser.GameObjects.Image; g: Phaser.GameObjects.Rectangle } | null = null;
+  /** фаза AttackDelay_Ultimate32: 0 — коллайдер ВКЛ 0.03, 1 — ВЫКЛ 0.3, 2 — после удара по всем 0.1; i — счётчик циклов (не сбрасывается) */
+  private u32Ph = 0;
+  private u32T = 0;
+  private u32I = 0;
+  private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
   private modSrc: Mod[] | null = null;
   private modOut: Mod[] = [];
@@ -181,7 +208,7 @@ class Satellite extends DataSpell {
   /** ApplyID_Satellite (StartInformation_B): 391 → 7 (со слиянием 32 — 10/11), 45 → 14, 62 → 18, 390 → 6, ExplosionArea → 5, иначе 4 */
   private get applyId(): number {
     if (this.fusion391) return this.hasCombo(32) ? 10 : 7;
-    if (this.hasCombo(45)) return 14;
+    if (this.hasCombo(45)) return this.ult(45) ? 15 : 14;
     if (this.hasCombo(62)) return 18;
     if (this.wisp) return 6;
     return this.exploding ? 5 : 4;
@@ -197,14 +224,15 @@ class Satellite extends DataSpell {
 
   destroy() {
     this.sats.forEach((s) => s.img.destroy()); this.sats = []; this.key0 = '';
+    this.u32Off();
     this.ghosts.forEach((g) => g.img.destroy()); this.ghosts = [];
   }
 
   /** один тик корутины вращения */
   private step(k: number) {
     if (this.hasCombo(45)) {
-      // Com02_A и Com02_B — две копии на одном угле: за тик угол уменьшается дважды; Var = k·2.88·1.25
-      this.rotA -= 2 * k * VAR0 * 1.25;
+      // Com02_A и Com02_B — две копии на одном угле: за тик угол уменьшается дважды; Var = k·2.88·1.25, с ультой 45 — k·3.15·1.25 (@0x11d9268)
+      this.rotA -= 2 * k * (this.ult(45) ? 3.15 : VAR0) * 1.25;
       return;
     }
     let v = k * VAR0;
@@ -216,6 +244,7 @@ class Satellite extends DataSpell {
       else { this.agAdd -= 0.02; if (this.agAdd <= 1.44) this.agUp = true; }
       v += this.agAdd;
     }
+    this.lastV = v;
     this.rotA -= v;
     this.rotB += v;
     if (this.rotA <= -3600000) this.rotA = 0;
@@ -238,6 +267,8 @@ class Satellite extends DataSpell {
     let hl = 0.15 * size * U, hw = hl;   // половины коллайдера (0.3 × масштаб)
     let dmg = this.dmg;
     let delay = false;                   // AttackDelay 0.33 с
+    const u32 = fused && this.hasCombo(32) && this.ult(32);
+    if (!u32) this.u32Off();
     if (fused) {
       const S = n * size * 0.09 + 0.2;
       scX = scY = S;
@@ -254,11 +285,12 @@ class Satellite extends DataSpell {
         dmg = n * 1.5 * this.dmgOf(this.data.base.dmgPct ?? 450, size * 20000 / 92);
       }
     } else if (this.hasCombo(45)) {
-      // @0x11d93b0–0x11d9420: Mid.localScale = 1.295; localScale спутников A = 0.25 + Size (Size пересчитан с базой 15)
-      scX = scY = (0.25 + size) * MID45;
+      // @0x11d93b0–0x11d9420: Mid.localScale = 1.295; localScale спутников A = 0.25 + Size (Size пересчитан с базой 15); ульта 45 — 0.3 + Size (@0x11d9274)
+      const u45 = this.ult(45);
+      scX = scY = ((u45 ? 0.3 : 0.25) + size) * MID45;
       r0 = r1 = R_BASE * MID45 * U;
       hl = hw = 0.8 * scX * U;
-      dmg *= 7;
+      dmg *= 7 * (u45 ? 5.5 : 1);         // ульта 45: Z+0x178 ×5.5 поверх ×7 слияния (@0x11d9294)
     } else if (this.hasCombo(62)) {
       [r0, r1] = [R_BLADE[0] * U, R_BLADE[1] * U];
       // @0x11d8230: localScale = (Size + 0.8, Size + 0.5) — тот же размер, что у следа; коллайдер 0.35 × 0.18 × localScale
@@ -274,7 +306,7 @@ class Satellite extends DataSpell {
     let active = true;
     if (delay) {
       this.adT += dt;
-      if (this.adT >= TICK + 0.3) { this.adT -= TICK + 0.3; for (const s of this.sats) s.hits.clear(); }
+      if (this.adT >= TICK + 0.3) { this.adT -= TICK + 0.3; for (const s of this.sats) if (!(u32 && s.k === 0)) s.hits.clear(); }
       active = this.adT < TICK;
     } else {
       // ОТСТУПЛЕНИЕ (решение Дениса 2026-12-16): в оригинале список поражённых без AttackDelay не чистится никогда
@@ -296,10 +328,17 @@ class Satellite extends DataSpell {
     const trail = this.hasCombo(62) && this.trailT <= 0;
     if (trail) this.trailT += AI_DT;
 
+    const u32On = u32 ? this.u32Cycle(dt, dmg) : false;
+    const S2 = scX;
+    let rotA = this.rotA;
+    if (u32) {
+      rotA -= this.lastV * Math.min(1, this.acc / pause);   // плавно между тиками орбиты
+      r0 = Math.max(r0, (U32_HALF * S2 + U32_GAP) * U);
+    }
     for (const s of this.sats) {
       // угол центра (Unity, град.): 360/n·k + общий поворот; спутник в (−R, 0) локально; экран — y вниз
       let deg: number, R: number;
-      if (fused) { deg = this.rotA + (s.frost ? 180 : 0); R = r0; }
+      if (fused) { deg = rotA + (s.frost ? 180 : 0); R = r0; }
       else if (s.ring === 0) { deg = this.rotA + (360 / per0) * s.k; R = r0; }
       else { deg = this.rotB + (360 / per1) * s.k; R = r1; }
       const th = deg * DEG;
@@ -307,10 +346,74 @@ class Satellite extends DataSpell {
       s.x = P.x + ux * R; s.y = P.y + uy * R;
       s.a = Math.atan2(uy, ux);
       // поворот спрайта = поворот центра (Unity, против часовой) = −θ на экране; s.a = π − θ (направление наружу) → +π
+      if (u32 && !s.frost) {
+        // ульта 32: спутник [0] — кадры 17, мировой поворот RotationZ (не от центра), коллайдер 12.5 × scale, свой цикл удара
+        const rot = -this.u32Rot * DEG;   // Unity: z против часовой → на экране по часовой
+        const key = LOOK[17].fr[Math.floor(this.t / unityWait(U32_STEP) + 1) % 3];   // старт с B
+        s.img.setTexture(W.scene.textures.exists(key) ? key : frameKey).setPosition(s.x, s.y).setRotation(rot).setScale(PX * S2 * U32_K);
+        this.u32Draw(s.x, s.y, rot, S2 * U32_K);
+        if (u32On) this.collide(s, U32_BOX / 2 * S2 * U32_K * U, U32_BOX / 2 * S2 * U32_K * U, dmg, rot);
+        continue;
+      }
+      if (u32) {
+        // синее солнце ульты 32: ×1.5 (вид и хитбокс)
+        s.img.setTexture(this.frame(this.t, s)).setPosition(s.x, s.y).setRotation(s.a + Math.PI).setScale(texScale * scX * U32_BLUE, texScale * scY * U32_BLUE);
+        if (active) this.collide(s, hl * U32_BLUE, hw * U32_BLUE, dmg * 0.8);
+        continue;
+      }
       s.img.setTexture(s.frost ? this.frame(this.t, s) : frameKey).setPosition(s.x, s.y).setRotation(s.a + Math.PI).setScale(texScale * scX, texScale * scY);
       if (trail) this.addGhost(s, size);
       if (active) this.collide(s, hl, hw, s.frost ? dmg * 0.8 : dmg);
     }
+  }
+
+  /** Play_Satellite_AttackDelay_Ultimate32 (@0x118f4bc): очистка списка + коллайдер ВКЛ 0.03 → ВЫКЛ 0.3 → i++;
+   *  при i > 2 — Unit_Damage КАЖДОМУ врагу из Manager.List_BattleUnitEnemy (все живые на поле, с боссами) тем же уроном и пауза 0.1.
+   *  Итог: первые 2 цикла по 0.33 с, дальше раз в 0.43 с — удар по всем + хитбокс 12.5. Возвращает «коллайдер включён». */
+  private u32Cycle(dt: number, dmg: number): boolean {
+    const s0 = this.sats.find((s) => !s.frost);
+    // самовращение: −3.65° раз в 0.05 с
+    const st = unityWait(U32_STEP);
+    this.u32Rot += U32_ROT * dt / st;   // плавно, та же скорость 73°/с
+    if (this.u32Rot <= -3600000) this.u32Rot = 0;
+    this.u32T += dt;
+    for (let g = 0; g < 8; g++) {
+      const dur = this.u32Ph === 0 ? TICK : this.u32Ph === 1 ? 0.3 : unityWait(0.1);
+      if (this.u32T < dur) break;
+      this.u32T -= dur;
+      if (this.u32Ph === 0) this.u32Ph = 1;
+      else if (this.u32Ph === 1) {
+        this.u32I++;
+        if (this.u32I > 2) {
+          for (const e of W.enemies.list.slice()) if (e.alive) W.enemies.damage(e, dmg, 0, 0, this.def.id);
+          this.u32Ph = 2;
+        } else { this.u32Ph = 0; s0?.hits.clear(); }
+      } else { this.u32Ph = 0; s0?.hits.clear(); }
+    }
+    return this.u32Ph === 0;
+  }
+
+  /** слои ульты 32: PlusA (z+1) и PlusB (z+2) — дети спутника, крутятся с ним; затемнение земли — ребёнок мага.
+   *  ДОПУЩЕНИЕ: в оригинале порядок слоёв по z (спутник z 10, враги — не проверено); PlusA/PlusB кладём под врагов, чтобы красный α 0.5 их не закрашивал */
+  private u32Draw(x: number, y: number, rot: number, S2: number) {
+    if (!this.u32Fx) {
+      const sc = W.scene;
+      const a = sc.add.image(0, 0, sc.textures.exists('sat_17D') ? 'sat_17D' : '__WHITE').setTint(0xff2600).setAlpha(0.5).setDepth(DEPTH.zone + 0.2);
+      const b = sc.add.image(0, 0, sc.textures.exists('sat_shadow1') ? 'sat_shadow1' : '__WHITE').setTint(0xff0000).setAlpha(0.5).setDepth(DEPTH.zone + 0.1);
+      const g = sc.add.rectangle(0, 0, 14.4 * U, 25.6 * U, 0x000000, 1).setAlpha(0.2).setDepth(DEPTH.zone);
+      this.u32Fx = { a, b, g };
+      this.u32Ph = 0; this.u32T = 0; this.u32I = 0;
+    }
+    const f = this.u32Fx;
+    f.a.setPosition(x, y).setRotation(rot).setScale(PX * U32_A * S2);
+    f.b.setPosition(x, y).setRotation(rot).setScale(PX * U32_B * S2);
+    f.g.setPosition(W.player.x, W.player.y);
+  }
+
+  private u32Off() {
+    if (!this.u32Fx) return;
+    this.u32Fx.a.destroy(); this.u32Fx.b.destroy(); this.u32Fx.g.destroy();
+    this.u32Fx = null;
   }
 
   /** AfterImg01: след берётся из пула, только если свободных ≥ 6; позиция и поворот спутника, размер (Size + 0.8, Size + 0.5) */
@@ -336,8 +439,8 @@ class Satellite extends DataSpell {
   }
 
   /** коллайдер-прямоугольник спутника (поворачивается с центром) против круга врага; каждый враг — раз за список */
-  private collide(s: Sat, hl: number, hw: number, dmg: number) {
-    const c = Math.cos(s.a), sn = Math.sin(s.a);
+  private collide(s: Sat, hl: number, hw: number, dmg: number, ang = s.a) {
+    const c = Math.cos(ang), sn = Math.sin(ang);
     W.enemies.grid.query(s.x, s.y, Math.hypot(hl, hw), (e: Enemy) => {
       if (s.hits.has(e.id) || !e.alive) return;
       const dx = e.x - s.x, dy = e.y - s.y;
