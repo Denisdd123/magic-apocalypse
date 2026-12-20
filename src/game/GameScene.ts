@@ -4,7 +4,7 @@ import { makeTextures } from '../textures';
 import { registerLazy, initLazy, ensureGroup, preloadSpell, releasePreloaded } from './lazyTex';
 import { Ground, LOCATION_LOAD } from './Ground';
 import { Stats } from './Stats';
-import { Player, MAGE_LOAD } from './Player';
+import { Player, mageLoad } from './Player';
 import { Enemies, EX24 } from './Enemies';
 import { Orbs, ORBS_LOAD } from './Orbs';
 import { Projectiles } from './Projectiles';
@@ -118,7 +118,7 @@ export class GameScene extends Phaser.Scene {
     for (const [k, p] of ENEMY_BULLET_LOAD) this.load.image(k, p);   // пули врагов (Ж9): Bullet2Hit_01..06
     for (const [k, p] of LONGINUS_LOAD) this.load.image(k, p);
     for (const k of EX24) this.load.image(k, `vfx/class/${k}.webp`);   // Тёмный маг: взрыв 24 (DetonateDead)
-    for (const [k, p] of MAGE_LOAD) this.load.image(k, p);    // Маг AUnit1 + тень (art/mage)
+    for (const [k, p] of mageLoad()) this.load.image(k, p);    // Маг = выбранный подопытный AUnit{N} + тень (art/mage)
     for (const [k, p] of ORBS_LOAD) this.load.image(k, p);    // Сферы маны и сердце (art/orbs)
     for (const [k, p] of PICKUPS_LOAD) this.load.image(k, p); // Сундуки, руны, Древо, указатели (art/pickups)
     for (const [k, p] of MOB_LOAD) this.load.image(k, p);     // Мобы, боссы, смерти (art/mobs)

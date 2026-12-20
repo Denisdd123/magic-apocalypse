@@ -160,7 +160,7 @@ export function onLevelNumGold(n: number) {
 }
 
 /** ItemCellObtain (@0x11b1da4, C_Battle_Manager.c:26521): клетки 21/22/23 → Reward_ItemCellGold */
-export function cellGold(type: 1 | 2 | 3) {
+export function cellGold(type: 1 | 2 | 3): number {
   const R = (a: number, b: number) => a + Math.floor(Math.random() * (b - a)); // Random.Range(int, int) — верх не включается
   const base = Math.trunc(1 * (zoneRate() + 100) * GOLD_BONUS * goldIncRatio()) * 0.01;
   let g: number;
@@ -168,6 +168,7 @@ export function cellGold(type: 1 | 2 | 3) {
   else if (type === 2) g = Math.trunc(base * (R(700, 851) * 0.1)) * 10;
   else g = Math.trunc(base * R(70, 86));
   run.cellGold += g;
+  return g;
 }
 
 export interface RunReward { gold: number; gems: number; journal: number[] }

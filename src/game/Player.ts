@@ -2,18 +2,23 @@ import Phaser from 'phaser';
 import { DEPTH, LEVEL_MAX, ORIG_U, PLAYER } from '../config';
 import { MANA_COST } from '../data/orig';
 import { W } from './World';
+import { meta } from './Meta';
 
 /** 1 px спрайта (PPU 100) в наших px: 1 ед. оригинала = ORIG_U */
 const PX = ORIG_U / 100;
-/** Класс мага (Z.0x930): выбора класса в игре пока нет — AUnit1 */
-const MAGE_CLASS = 1;
+/** Скин мага = выбранный подопытный (Z_Database.Game_ApplyExperimentID 0x930; кадры бега берёт V_JoyStickController.FixedUpdate @0x1133a08):
+ *  AUnit{N}Motion1..21. Отзыв Дениса 2026-12-20: «выбрал шамана — играю шаманом». Номер берётся при входе в забег. */
+let MAGE_CLASS = 1;
 const MAGE_DIR = 'art/mage/';
-/** AUnit<класс>Motion1..21 (sprite_unit, холст 128 px) + тень UnitAllyShadow01 */
-export const MAGE_LOAD: [string, string][] = [
+/** AUnit<N>Motion1..21 (sprite_unit, холст 128 px, гладкие ×4: №1 — smooth_mage.py, 2–25 — smooth_mage_all.py) + тень UnitAllyShadow01 */
+export function mageLoad(): [string, string][] {
+  MAGE_CLASS = Math.max(1, Math.min(25, meta.sel | 0));
+  return [
   ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}_x4.webp`]),
   ['mage_shadow', `${MAGE_DIR}UnitAllyShadow01.webp`],
   ...[2, 4, 6, 8].map((n): [string, string] => [`mage_death_${n}`, `vfx/death/Explosion0_0${n}.webp`]),
-];
+  ];
+}
 /** Play_Unit_Death (C_Battle_AllyUnit): Motion_DeathA–D = Explosion0_02/04/06/08, до какой секунды держится кадр */
 const DEATH = [[2, 0.08], [4, 0.16], [6, 0.24], [8, 0.27]];
 /** Sprite_UnitAlly: локальный y +0.1 ед. (сцена C_BattleField); тень: y −0.27, масштаб 0.65, цвет (0,0,0,0.196) */
@@ -139,6 +144,34 @@ export class Player {
       this.faceX = dx / len; this.faceY = dy / len;
     }
     W.zone.arenaClamp(this, dt);
+  }
+
+  /**
+   * ItemCellObtain (C_Battle_Manager.c:26630): Obj_TextEffect из пула, localPosition (0, 55) холста над магом, Start_TextEffect(«+» + N, цвет (1, 0.882, 0.333), шрифт 19).
+   * Play_TextEffect (C_Battle_TextEffect.c:21): шаг i = 0…25 по 0.03 с: позиция += up·1.33, цвет += max(0, 0.3 − 0.04·i) (сначала светлее),
+   * α = 2 − 0.08·i (полная до i ≈ 12, к i = 25 — ноль); после 26-го шага — в пул. Шрифт оригинала JejuHallasan — у нас общий шрифт игры (Kurale).
+   * ДОПУЩЕНИЕ: префикс-строка не прочитана (символ, не буквы) — пишем «+»; холст Overlay → 1.33 считаем пикселями опорного холста 720×1280.
+   */
+  goldText(n: number) {
+    if (!(n > 0)) return;
+    const sc = this.img.scene, k = 4;
+    const t = sc.add.text(0, 0, '+' + n, { fontFamily: 'Kurale, "Noto Sans Display", serif', fontSize: `${19 * k}px`, color: '#ffffff', stroke: '#2a1e05', strokeThickness: 2 * k })
+      .setOrigin(0.5).setScale(UIPX / k).setDepth(DEPTH.player + 5);
+    const st = { i: 0, acc: 0 };
+    const place = () => {
+      const c = Math.max(0, Math.min(1, 0.3 - 0.04 * st.i));
+      t.setPosition(this.x, this.y - (55 + 1.33 * st.i) * UIPX)
+        .setTint(Phaser.Display.Color.GetColor(255, Math.min(255, (0.882 + c) * 255) | 0, Math.min(255, (0.333 + c) * 255) | 0))
+        .setAlpha(Math.max(0, Math.min(1, 2 - 0.08 * st.i)));
+    };
+    place();
+    const ev = (_t: number, dms: number) => {
+      st.acc += dms / 1000;
+      while (st.acc >= 0.03) { st.acc -= 0.03; st.i++; }
+      if (st.i > 25 || !t.active) { sc.events.off('update', ev); t.destroy(); return; }
+      place();
+    };
+    sc.events.on('update', ev);
   }
 
   update(dt: number) {

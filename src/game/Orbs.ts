@@ -189,7 +189,7 @@ export class Orbs {
     this.free.push(o);
     const A = W.artifacts, s = W.stats;
     if (o.kind === 'c1' || o.kind === 'c2' || o.kind === 'c3') {
-      cellGold(o.kind === 'c3' ? 3 : o.kind === 'c2' ? 2 : 1); // Obtain_Item 21–23 → ItemCellObtain
+      W.player.goldText(cellGold(o.kind === 'c3' ? 3 : o.kind === 'c2' ? 2 : 1)); // Obtain_Item 21–23 → ItemCellObtain → Start_TextEffect «+N»
     } else if (o.kind === 'life') {
       // сердце (тип 15): HpMax × (100 + HpRecoveryU − D) × 15 × 0.0001 = 15 %
       const v = s.maxHp * 0.15 * (1 + s.lifeOrbHeal);

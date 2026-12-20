@@ -218,7 +218,8 @@ class Spirit extends DataSpell {
     while (this.units.length > need) { const u = this.units.pop()!; u.img.destroy(); }
     // Unit_Spirit: scale 0.95 (спрайт 64 px, видимая часть ~22×28); Фамильяр — набор 3 (крупнее кадр D)
     this.units.forEach((u, i) => {
-      const [x, y] = L[i];
+      // Фамильяр (IsFamiliar_P, StartInformation_B @0x11d0554): Spirit01 = (0, 0.55) над магом при любом числе духов — отзыв Дениса 2026-12-20 («слева, а не сверху»)
+      const [x, y] = this.familiar ? [0, 0.55] : L[i];
       const k = this.spearMode ? SPEAR_SCALE : this.novaMode ? NOVA_SCALE : 1;   // Obj_UnitSpiritMid.localScale (1.28 у Копья и Сверхновой): положения тоже растягиваются
       u.ox = x * U * k; u.oy = -y * U * k;
       if (this.u43) { u.ox = x * U * U43X; u.oy = -y * U * U43Y; }
