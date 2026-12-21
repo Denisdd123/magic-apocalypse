@@ -84,7 +84,7 @@ class Lava extends DataSpell {
   /** Size = (100 + SizeU + MSizeU + 535: Num·30)% */
   private get size(): number {
     const bonus = this.hasProp(535) ? this.numRaw * 30 : 0;
-    return Math.round(100 + this.pctOf('size') + W.stats.size * 100 + bonus) / 100;
+    return this.sizeFactor(bonus);
   }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 5) * this.cdGlobal); }
   private get time(): number { return this.durSec; }

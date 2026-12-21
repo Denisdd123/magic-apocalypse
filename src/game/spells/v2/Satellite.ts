@@ -146,9 +146,7 @@ class Satellite extends DataSpell {
   }
   /** UnitApply_SatelliteSize = round(B·(100 + U + MSizeU)%·clamp((100 − D)%))·0.01, B = UnitBase_SatelliteSize: 92, со слиянием 45 — 15 */
   private get size(): number {
-    const [u, d] = this.upDown('size');
-    const b = this.hasCombo(45) ? 15 : 92;
-    return Math.round(b * (100 + u + W.stats.size * 100) * 0.01 * Math.max(0.01, (100 - d) * 0.01)) * 0.01;
+    return this.sizeFactor(0, this.hasCombo(45) ? 15 : 92) * (this.hasCombo(45) ? 15 : 92) * 0.01;
   }
   /** [пауза тика, k] : пауза = 0.03 / (100 + U)% × (100 + D)%; ниже 0.03 — ускорение уходит в градусы (не больше +0.02) */
   private get tick(): [number, number] {

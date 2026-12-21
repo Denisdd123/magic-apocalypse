@@ -24,7 +24,7 @@ export const METEOR_LOAD: [string, string][] = [
   ...EXP, ...EX32, ...EX54, ...EX25, ...EX122, ...RH, T.land8, ...EX93, ...EX97, ...RD, ...RA, ...RC, ...RE, ...LAND2, 'mt_TrailMeteor', T.land1, T.land3, T.land6,
 ].map((k): [string, string] => [k, `vfx/meteor/orig/${k.slice(3)}.webp`]);
 /** TrailRenderer: картинка MeteorA1, ширина 1 ед., цвет материала; time — по ID взрыва (C_Battle_AllyExplosion) */
-interface Trail { time: number; color: number }
+interface Trail { time: number; color: number; tex?: string; flip?: boolean }
 const TR_A: Trail = { time: 0.45, color: 0xff0000 };   // Material_MeteorA (1,0,0)
 const TR_D: Trail = { time: 0.3, color: 0xff1601 };    // Material_MeteorD (1,0.086,0.004), слияние 5
 /** камень: кадры, пауза кадра, поворот (по траектории) */
@@ -51,7 +51,7 @@ const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 }
 const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04 };   // Delay_BoxCollider = Delay_ExplosionAni = 0.04 (case 0x19, SpecialVar03 = 1, c:25509)
 /** ульта 5: ускорение падения (Тип Б, 2026-12-17) */
 const ULT5_FALL = 1.25;
-const TR_H: Trail = { time: 0.8, color: 0xff0101 };   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); Material_MeteorH._Color = (1, 0.0039, 0.0039, 1) (Assets/Material/Material_MeteorH.mat; _MainTex = MeteorH1, Mode 2 fade)
+const TR_H: Trail = { time: 0.8, color: 0xff0101, tex: 'mt_MeteorH1', flip: true };   // текстура следа = _MainTex Material_MeteorH = MeteorH1 (285×127), UV scale x −1 → зеркально   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); Material_MeteorH._Color = (1, 0.0039, 0.0039, 1) (Assets/Material/Material_MeteorH.mat; _MainTex = MeteorH1, Mode 2 fade)
 const TR_H5: Trail = { ...TR_H, time: TR_H.time / ULT5_FALL };
 // ульта 35 «Гигантский удар» (ID 93, SpecialVar03 = 1, case 0x5d): Area_Plus 1.5, коллайдер (7.5, 10, 4) center (0, 0.5, 5), StunTime 0.15 (C_Battle_AllyExplosion.c:26194+)
 const XPU: Expl = { base: 0.23, plus: 1.5, cw: 7.5, ch: 10, cy: 0.5, fr: EX93, stun: 0.15 };
@@ -90,7 +90,7 @@ class Meteor extends DataSpell {
   }
 
   /** Area = (100 + AreaU)% */
-  private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get area(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 4.5) * this.cdGlobal); }
   /** VolcanoTime = (100 + MTimeU)·0.01 × (100 − MTimeD)·0.01 → 1.0 с */
   private get volcanoT(): number { return Math.max(0.01, (1 + this.pctOf('duration') / 100) * W.stats.durMul); }
@@ -254,7 +254,7 @@ class Meteor extends DataSpell {
   private fall(x: number, y: number, ang: number, startU: number, stepU: number, nSteps: number, tick: number, scale: number, onLand: () => void, rk: Rock = ROCK_A, tr: Trail | null = TR_A) {
     const c = Math.cos(ang), s = Math.sin(ang);
     // лента под камнем; голова — Trail.localPosition = right × 2 (в масштабе камня), хвост — путь за time секунд
-    const tail = tr ? this.img('mt_TrailMeteor', DEPTH.top - 0.1, false).setRotation(ang).setOrigin(1, 0.5).setTint(tr.color).setVisible(false) : null;
+    const tail = tr ? this.img(tr.tex ?? 'mt_TrailMeteor', DEPTH.top - 0.1, false).setRotation(ang).setOrigin(1, 0.5).setTint(tr.color).setFlipX(!!tr.flip).setVisible(false) : null;
     const rock = this.img(rk.fr[0], DEPTH.top, false).setRotation(rk.rot === 'ang' ? ang : rk.rot === 'up' ? ang - Math.PI / 2 : 0).setScale(PX * scale / (rk.k ?? 1));
     let i = 0, acc = 0;
     const place = () => rock.setPosition(x - c * (startU - stepU * i) * U, y - s * (startU - stepU * i) * U);

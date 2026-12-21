@@ -102,6 +102,17 @@ export abstract class DataSpell extends Spell {
   }
   /** Общий множитель перезарядки мага (UnitApply_MagicCooltimeRatio) для этого заклинания */
   get cdGlobal(): number { return W.stats.cdMul * (1 - (W.stats.spellCdr[this.def.id] ?? 0)); }
+  /** Размер в формуле оригинала (StartInformation_B): round(100·(100+U+MSizeU+extra)%·clamp((100−(D+MSizeD))%, 0.01))·0.01.
+   *  U/D — положительные/отрицательные pct-моды размера заклинания (отрицательные — это D, множитель, а не вычитание). */
+  sizeUD(): [number, number] {
+    let u = 0, d = 0;
+    for (const m of this.mods()) if (m.stat === 'size' && m.op === 'pct') { if (m.v >= 0) u += m.v; else d -= m.v; }
+    return [u, d];
+  }
+  sizeFactor(extraU = 0, base = 100): number {
+    const [u, d] = this.sizeUD();
+    return Math.round(base * (100 + u + extraU + W.stats.size * 100) * 0.01 * Math.max(0.01, (100 - d - W.stats.sizeD * 100) * 0.01)) / base;
+  }
   /** Σ процентов стата s (для формул оригинала «(100 + U)%») */
   pctOf(s: Stat): number { let p = 0; for (const m of this.mods()) if (m.stat === s && m.op === 'pct') p += m.v; return p; }
   get cdSec(): number { return this.stat('cd', this.data.base.cd ?? 1); }

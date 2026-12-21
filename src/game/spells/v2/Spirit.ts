@@ -179,7 +179,7 @@ class Spirit extends DataSpell {
   /** дальность выбора цели: 23, Клинок 17, Копьё 20 */
   private get range() { return this.hasCombo(43) ? 20 : this.blade ? 17 : 23; }
   /** размер снаряда: (100 + U + MSizeU)% */
-  private get bSize() { return Math.max(0.01, Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100); }
+  private get bSize() { return Math.max(0.01, this.sizeFactor()); }
   /** скорость (×0.1): 18 */
   private get mSpeed() { return Math.max(0.0001, 18 * Math.max(0, 1 + this.pctOf('speed') / 100)); }
   /** [DSpeed, пауза после круга] */

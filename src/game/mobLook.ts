@@ -51,6 +51,30 @@ const STAR: Readonly<Record<number, number>> = { 8: 9, 18: 8, 24: 9, 44: 4, 46: 
 /** Спрайт моба по ID (у 35–40 своих картинок в выгрузке нет — ближайшие по виду) */
 export const MOB_SPRITE: Readonly<Record<number, number>> = { 35: 26, 36: 27, 37: 28, 38: 23, 39: 17, 40: 33 };
 
+/**
+ * Мобы 35–40 («маги» зоны 14) рисуются спрайтами класса AUnit<N>Motion7..21 (sprite_unit), а не EUnit: Start_Unit ставит
+ * ApplyMotionID = 45…50 (C_Battle_EnemyUnit.c:8090 / 8268–8306 / 8319), Z_Database.SpriteDict_UnitMotion_Move[ID] = AUnit<ID>.
+ * Моб 40: AUnit50 (малиновый), а в «зачистке» хард-зоны 14 при AreaEnemyUnitVar = 1 — AUnit51 (белая звезда, ApplyMotionID 0x33, размер +15 %, c:8335).
+ * Кадры: 5 направлений × 3 хода (ApplyMotionNum 7 / 10 / 13 / 16 / 19 + y 0..2), зеркало flipX — как у мага (Unit_Move, c:4690–4760).
+ */
+export const MAGE_MOB: Readonly<Record<number, number>> = { 35: 45, 36: 46, 37: 47, 38: 48, 39: 49, 40: 50 };
+export const MAGE_MOB_HARD: Readonly<Record<number, number>> = { 40: 51 };
+export const isMageMob = (id: number) => id in MAGE_MOB;
+/** Угол к магу (Unity, y вверх, градусы) → [ApplyMotionNum, flipX]: >160 / ≤−160 — 19 ↔; 110…160 — 13 ↔; 70…110 — 10; 20…70 — 13; ±20 — 19; −70…−20 — 16; −110…−70 — 7; −160…−110 — 16 ↔ */
+export function mageDir(dx: number, dy: number): [number, boolean] {
+  const a = Math.atan2(-dy, dx) * 180 / Math.PI;   // наш y вниз
+  if (a > 160) return [19, true];
+  if (a > 110) return [13, true];
+  if (a > 70) return [10, false];
+  if (a > 20) return [13, false];
+  if (a > -20) return [19, false];
+  if (a > -70) return [16, false];
+  if (a > -110) return [7, false];
+  if (a > -160) return [16, true];
+  return [19, true];
+}
+export const mageTex = (id: number, hard: boolean, base: number, f: number) => `mm_${(hard && MAGE_MOB_HARD[id]) || MAGE_MOB[id]}_${base + f}`;
+
 /** Палитра UColor (visual.md §3.2) */
 export const UCOLOR: readonly number[] = [0xffffff, 0xff0000, 0xff5e00, 0xffd133, 0xfff5c7, 0xa1ff33, 0x40ff9c, 0x33ffa6, 0x00ffe0, 0x59e0ff, 0xc763ff, 0xff249c, 0x458ce0, 0xffff24];
 /** UColorID по паре «моб × зона» (visual.md §3.2; нет записи — белый) */
@@ -81,12 +105,14 @@ export const deathTex = (id: number, f: number) => `du_${id}_${f}`;
 export const MOB_LOAD: [string, string][] = [
   ['monster_icon1', 'art/mobs/MonsterIcon1.webp'], ['monster_icon2', 'art/mobs/MonsterIcon2.webp'],
   ...Object.keys(MOB_METRIC).flatMap((k) => Array.from({ length: MOB_METRIC[+k][2] }, (_, f): [string, string] => [`eu_${k}_${f}`, mobFile(+k, f)])),
+  ...Array.from({ length: 7 }, (_, i) => 45 + i).flatMap((a) => Array.from({ length: 15 }, (_, k): [string, string] => [`mm_${a}_${7 + k}`, `art/mobs/AUnit${a}Motion${7 + k}.webp`])),
   ...Object.entries(DEATH_FRAMES).flatMap(([id, n]) => Array.from({ length: n }, (_, f): [string, string] => [deathTex(+id, f), deathFile(+id, f)])),
 ];
 
 /** Во сколько раз текстура моба крупнее исходника (сглаженные `_s` — ×4; запасные канвас-кадры — ×2 у мелких) */
 const texK = new Map<number, number>();
 export function mobTexScale(id: number) {
+  if (isMageMob(id)) return 1;
   const sid = MOB_SPRITE[id] ?? id;
   const k = texK.get(sid);
   if (k !== undefined) return k;
@@ -94,9 +120,9 @@ export function mobTexScale(id: number) {
   return SMOOTH[sid] ?? (m && Math.max(m[0], m[1]) < 160 ? 2 : 1);
 }
 /** Видимый размер моба (px спрайта, по большей стороне) — для кольца элитки: холст оригинала шире тела */
-export function mobVisible(id: number) { const m = MOB_METRIC[MOB_SPRITE[id] ?? id]; return m ? Math.max(m[0], m[1]) : 100; }
-export function mobFrames(id: number) { return MOB_METRIC[MOB_SPRITE[id] ?? id]?.[2] ?? 3; }
-export const mobTex = (id: number, f: number) => `eu_${MOB_SPRITE[id] ?? id}_${f}`;
+export function mobVisible(id: number) { if (isMageMob(id)) return 150; const m = MOB_METRIC[MOB_SPRITE[id] ?? id]; return m ? Math.max(m[0], m[1]) : 100; }
+export function mobFrames(id: number) { if (isMageMob(id)) return 3; return MOB_METRIC[MOB_SPRITE[id] ?? id]?.[2] ?? 3; }
+export const mobTex = (id: number, f: number) => isMageMob(id) ? mageTex(id, false, 7, f) : `eu_${MOB_SPRITE[id] ?? id}_${f}`;
 
 /**
  * Смерть (C_Battle_EnemyUnit.Unit_DeathMotion @0x11c4xxx): на Motion_Unit по очереди кадры List_ApplyUnitMotionDeath
@@ -110,17 +136,17 @@ const DEATH: Readonly<Record<number, readonly [id: number, pct: number]>> = {
   39: [21, 110], 40: [21, 110],
 };
 /** DeathColorID, заданный в Start_Unit (нет записи = −1: цвет смерти = UColor моба) */
-const DEATH_COLOR_ID: Readonly<Record<number, number>> = { 8: 1, 11: 0, 13: 4, 14: 5, 19: 1, 26: 0, 29: 11, 34: 1, 35: 1, 36: 1, 37: 1, 38: 1, 39: 1 };
+const DEATH_COLOR_ID: Readonly<Record<number, number>> = { 8: 1, 11: 0, 13: 4, 14: 5, 19: 1, 26: 0, 29: 11, 34: 1, 35: 1, 36: 1, 37: 1, 38: 1, 39: 1, 40: 11 };
 /** DeathColorID → цвет (switch @0x1198228; ID 19 в зоне 8 и 34 в зоне 12 — особые: 7 / 0) */
 const DEATH_RGB: Readonly<Record<number, number>> = { 0: 0xffffff, 1: 0xff0000, 4: 0xff00c7, 5: 0xa10033, 7: 0x3300a6, 11: 0xff009c };
 const DEATH_ZONE: Readonly<Record<number, Readonly<Record<number, number>>>> = { 19: { 8: 7 }, 34: { 12: 0 } };
-export function deathColor(uid: number, zone: number): number {
-  const id = DEATH_ZONE[uid]?.[zone] ?? DEATH_COLOR_ID[uid];
+export function deathColor(uid: number, zone: number, hard = false): number {
+  const id = (hard && uid === 40 ? 0 : undefined) ?? DEATH_ZONE[uid]?.[zone] ?? DEATH_COLOR_ID[uid];
   return id === undefined ? ucolor(uid, zone) : DEATH_RGB[id] ?? ucolor(uid, zone);
 }
 const DEATH_DELAY = [0.05, 0.06, 0.05, 0.04, 0.03];
 /** Анимация смерти моба (кроме боссов 41–46: у них «제거 모션ID» = 0, как в оригинале — своей анимации нет). Вернёт false, если анимации нет */
-export function mobDeath(fx: Effects, uid: number, x: number, y: number, unitSize: number, baseSizePct: number, zone: number): boolean {
+export function mobDeath(fx: Effects, uid: number, x: number, y: number, unitSize: number, baseSizePct: number, zone: number, hard = false): boolean {
   const d = DEATH[uid];
   if (!d || !baseSizePct) return false;
   const n = DEATH_FRAMES[d[0]];
@@ -128,7 +154,7 @@ export function mobDeath(fx: Effects, uid: number, x: number, y: number, unitSiz
   // UnitDeathMotionSize = «제거 모션 크기» × 0.01 × (множители размера: элитка, UVar) — берём отношение размера моба к базовому
   const sz = d[1] * 0.01 * (unitSize / (baseSizePct * 0.01));
   const sc = (ORIG_U / 100) * sz / (SMOOTH[d[0]] ?? 1);
-  const tint = deathColor(uid, zone);
+  const tint = deathColor(uid, zone, hard);
   const mid = DEATH_DELAY.slice(1, n - 1);
   fx.anim(x, y, keys, DEATH_DELAY[0], mid.length ? mid.reduce((a, b) => a + b, 0) / mid.length : DEATH_DELAY[1], sc, sc,
     { last: DEATH_DELAY[n - 1], hook: (img) => { img.setTint(tint); } });
@@ -144,6 +170,7 @@ const css = (c: number, a = 1) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c
 
 /** Нарисовать все кадры моба (если ещё нет) */
 export function ensureMobTextures(scene: Phaser.Scene, id: number) {
+  if (isMageMob(id)) return;   // кадры AUnit загружены в preload (MOB_LOAD)
   const sid = MOB_SPRITE[id] ?? id;
   const m = MOB_METRIC[sid];
   if (texK.has(sid)) return;

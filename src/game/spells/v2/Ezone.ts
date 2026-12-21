@@ -85,7 +85,7 @@ class Ezone extends DataSpell {
   private g37: Phaser.GameObjects.Rectangle | null = null;
 
   // ———— числа (StartInformation_B) ————
-  private get area(): number { return Math.max(0.2, Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100); }
+  private get area(): number { return Math.max(0.2, this.sizeFactor()); }
   /** масштаб зоны (localScale корня) */
   private get cul(): number {
     const A = this.area;

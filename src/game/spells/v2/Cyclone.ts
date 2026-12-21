@@ -141,7 +141,7 @@ class Cyclone extends DataSpell {
   /** взрывы ульты 14 (Explosion118_Animation_A): коллайдер растёт по кадрам */
   private booms: { x: number; y: number; sc: number; dmg: number; t: number; i: number; hits: Set<number>; img?: Phaser.GameObjects.Image; f?: number; ft?: number; gr?: Phaser.GameObjects.Image }[] = [];
 
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get size(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.2, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
   private get num(): number { return this.count; }
 

@@ -3616,7 +3616,7 @@ export const SPELLS: SpellData[] = [
        "text": "Интервал появления метели -30%"
       },
       {
-       "stat": "size",
+       "stat": "other",
        "op": "pct",
        "v": -30.0,
        "text": "Радиус появления метели -30%"

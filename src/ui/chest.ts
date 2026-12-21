@@ -125,7 +125,7 @@ function chestEffect(el: HTMLElement, luck: boolean) {
   step();
 }
 
-export interface ChestOpts { type: number; title?: string; keys: number; onReroll?: () => void; onDiscard: () => void; onQuit?: () => void }
+export interface ChestOpts { type: number; title?: string; keys: number; onReroll?: () => void; ob?: { gold: boolean; cost: number; left: number; can: boolean; onYes: () => void }; onDiscard: () => void; onQuit?: () => void }
 
 export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => void, opts: ChestOpts) {
   clearModals();
@@ -140,7 +140,7 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
     <div class="cline"></div>
     <div class="ccards"></div>
     <div class="cinfo"><div class="hint">Выберите желаемый артефакт</div></div>
-    <button class="take get" disabled>Получить</button>${opts.onReroll ? `<button class="take reroll">Обновить <span>(Доступно: ${opts.keys})</span></button>` : ''}`);
+    <button class="take get" disabled>Получить</button>${opts.onReroll ? `<button class="take reroll">Обновить <span>(Доступно: ${opts.keys})</span></button>` : ''}${opts.ob ? `<button class="take reroll obx"${opts.ob.can ? '' : ' disabled'}>Обновить <span>(${opts.ob.gold ? '🪙' : '💎'} ${opts.ob.cost}) · ${opts.ob.gold ? '🪙' : '💎'} ${opts.ob.left.toLocaleString('ru-RU')}</span></button>` : ''}`);
   chestEffect(m.querySelector<HTMLElement>('.cfx')!, opts.type === 6 || opts.type >= 9 && opts.type <= 10);
   const cards = m.querySelector('.ccards')!;
   const info = m.querySelector('.cinfo')!;
@@ -181,7 +181,17 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
   const openPause = () => { if (locked) return; m.remove(); showPause(() => root().appendChild(m), () => (opts.onQuit ?? opts.onDiscard)()); };
   m.querySelector('.cexcl')!.addEventListener('click', openPause);
   m.querySelector('.cman')!.addEventListener('click', openPause);
-  m.querySelector('.reroll')?.addEventListener('click', () => { if (!locked) opts.onReroll!(); });
+  m.querySelector('.reroll:not(.obx)')?.addEventListener('click', () => { if (!locked) opts.onReroll!(); });
+  // Button_Obelisk_Change → Obj_FieldObeliskChange: «Перебросить [Реролл], чтобы изменить варианты?» (БС стр. 29) — цена / «Назад» (OUT)
+  m.querySelector('.obx')?.addEventListener('click', () => {
+    if (locked || !opts.ob) return;
+    const ob = opts.ob, cur = ob.gold ? '🪙' : '💎';
+    const f = div('obconfirm', `<div class="obbox"><p>Перебросить <span style="color:#ffeb9b">[Реролл]</span>, чтобы изменить варианты?</p>
+      <button class="take obyes">${cur} ${ob.cost}</button><button class="take obno">Назад</button></div>`);
+    f.querySelector('.obno')!.addEventListener('click', () => f.remove());
+    f.querySelector('.obyes')!.addEventListener('click', () => { f.remove(); clearModals(); ob.onYes(); });
+    m.appendChild(f);
+  });
   m.querySelector('.close')!.addEventListener('click', () => { if (locked) return; clearModals(); opts.onDiscard(); });
   root().appendChild(m);
 }

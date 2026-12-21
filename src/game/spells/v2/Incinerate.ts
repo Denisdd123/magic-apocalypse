@@ -76,7 +76,7 @@ class Incinerate extends DataSpell {
   private clouds = new OrigBullets();
   private booms: { x: number; y: number; t: number; at: number; until: number; half: number; hy: number; dmg: number; hits: Set<number> }[] = [];
 
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get size(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 4) * this.cdGlobal); }
   /** BSpeed = 62·(Range+100)·0.01·0.1; шаг за тик 0.03 — BSpeed·0.033 */
   private get rangeK(): number { return (this.pctOf('range') + 100) / 100; }

@@ -80,7 +80,7 @@ class Flash extends DataSpell {
   private g7On = false;
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get size(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 10) * this.cdGlobal); }
   private get num(): number { return this.count; }
 

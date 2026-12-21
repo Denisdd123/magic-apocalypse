@@ -104,7 +104,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 4: s.atkPct += v / 100; break;
     case 6: s.addCdr(v / 100); break;
     case 8: s.size += v / 100; break;
-    case 9: s.size -= v / 100; break;          // Плазма: размер −20%
+    case 9: s.sizeD += v / 100; break;          // Плазма: размер −20%
     case 10: s.duration += v / 100; break;
     case 14: s.crit += v / 100; break;
     case 15: s.critMult += v / 100; break;
@@ -202,6 +202,7 @@ const TICK: Record<number, () => void> = {
 };
 
 /** кадры Копья Лонгина (красные взрывы 106): [ключ, путь от public] — подключить в GameScene.preload */
+const E70 = Array.from({ length: 7 }, (_, i) => `ex70_${i}`);
 const LG_H = Array.from({ length: 7 }, (_, i) => `lg_H${i}`);
 const LG_E = Array.from({ length: 10 }, (_, i) => `lg_E${i + 1}`);
 export const LONGINUS_LOAD: [string, string][] = [
@@ -209,7 +210,19 @@ export const LONGINUS_LOAD: [string, string][] = [
   ...LG_E.map((k, i): [string, string] => [k, `vfx/longinus/Explosion106_${String(i + 1).padStart(2, '0')}.webp`]),
   ['lg_W10', 'vfx/longinus/Explosion83_10.webp'],
   ['lg_W11', 'vfx/longinus/Explosion83_11.webp'],
+  ...E70.map((k, i): [string, string] => [k, `vfx/artifacts/Explosion70_${String(i + 1).padStart(2, '0')}.webp`]),
 ];
+
+/** Explosion70 (Глаз смотрящего — SpecialVar01 1, Мимик — 2): 7 кадров Explosion70_01..07 по 0.06 с (Delay_BoxCollider = Delay_ExplosionAni = 0.06,
+ *  _UNK_00737418 @C_Battle_AllyExplosion.c:25055), scale 1.9 (case 0x46, c:25971), PPU 100, обычная альфа; цвета по кадрам — Explosion70_Animation_A / _B (c:13574 / 13874) */
+const E70_COL: Record<1 | 2, number[]> = {
+  1: [0xffffff, 0xffffe6, 0xff2e66, 0xff2e66, 0xff2e66, 0xff2e66, 0xff2e66],   // A: кадр 1 белый, 2 (1,1,0.9), с 3-го (1,0.18,0.4)
+  2: [0xffffff, 0xffffe6, 0xffe680, 0xffe680, 0xffe680, 0xffe680, 0xffe680],   // B: с 3-го (1,0.9,0.5)
+};
+function explosion70(x: number, y: number, v: 1 | 2) {
+  const k = 1.9 * ORIG_U / 100, col = E70_COL[v];
+  W.fx.anim(x, y, E70, 0.06, 0.06, k, k, { last: 0.06, hook: (img, _t, n) => { img.setTint(col[n]).setDepth(DEPTH.top); } });
+}
 
 /** Один удар Копья Лонгина — ExplosionAttack 106 при SpecialVar02 = 12 (красная версия, @C_Battle_AllyExplosion.c:26503).
  *  Без «Гадхэнд» (SV03 = 0): цвет (1, 0.25, 0.35), урон ×0.5, пауза кадра 0.04 с, ObjExplosionSprite scale 1.5 (+0.02 за кадр, 10 кадров Explosion106),
@@ -323,7 +336,7 @@ const ON_GET: Record<number, () => void> = {
 /** Особые эффекты синергий (сверх eff из таблицы) */
 const SYN_EXTRA: Record<number, (s: Stats) => void> = {
   7: (s) => { s.revives += 1; },           // Архангел: возрождение +1
-  28: (s) => { s.size += 0.2; },           // Андроид: дебафф Плазмы (−20% размера) снят; Киборг — в ArtifactSet
+  28: (s) => { s.sizeD -= 0.2; },           // Андроид: дебафф Плазмы (−20% размера) снят; Киборг — в ArtifactSet
 };
 
 function makeArt(d: ArtData): ArtifactDef {
@@ -735,7 +748,7 @@ export class ArtifactSet {
       // Obtain_Item → Bullet_Create(ID 70): урон 10000 (не от атаки), квадрат 4.5 × 1.9 ед.
       const half = (4.5 * 1.9 / 2) * ORIG_U;
       boxDamage(P.x, P.y, 0, half, half, 10000, 'Глаз смотрящего');
-      W.fx.burst(P.x, P.y, half, 0xff4a6a, 0.5);
+      explosion70(P.x, P.y, 1);
     }
   }
 
@@ -793,7 +806,7 @@ export class ArtifactSet {
     // TreasureBox.OnCollisionEnter → Bullet_Create(ID 70, SpecialVar01 2) — как «Глаз смотрящего»: урон 10000, квадрат 4.5 × 1.9 ед. вокруг мага
     const half = (4.5 * 1.9 / 2) * ORIG_U;
     boxDamage(P.x, P.y, 0, half, half, 10000, 'Мимик');
-    W.fx.burst(P.x, P.y, half, 0xffd36b, 0.6);
+    explosion70(P.x, P.y, 2);
     // CreateItem_Character(−2, 10): Random(1,201) на предмет, радиус R(2.5, 3.5) ед. от мага
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2, d = rnd(2.5, 3.5) * ORIG_U, px = P.x + Math.cos(a) * d, py = P.y + Math.sin(a) * d;

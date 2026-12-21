@@ -93,8 +93,13 @@ export class Pickups {
    *  Play_Rune_Attack — цвет (1, 0.3, 0.5, 0.15), Play_Rune_Obtain — (1, 0.9, 0.3, 0.15); гаснет, когда не идёт ни одна */
   private runeGround?: Phaser.GameObjects.Rectangle;
   private setRuneGround(color: number) {
-    this.runeGround ??= this.scene.add.rectangle(0, 0, 14.4 * ORIG_U, 25.6 * ORIG_U, color, 0.15).setDepth(DEPTH.ground + 1.5);
-    this.runeGround.setFillStyle(color, 0.15).setVisible(true);
+    this.runeGround ??= this.scene.add.rectangle(0, 0, 14.4 * ORIG_U, 25.6 * ORIG_U, color, 1).setAlpha(0).setDepth(DEPTH.ground + 1.5);
+    // Тип Б: плавный вход (0.15 с) до прежнего пика 0.15; выход — в end()
+    const g = this.runeGround;
+    this.scene.tweens.killTweensOf(g);
+    if (!g.visible) g.setAlpha(0);
+    g.setFillStyle(color, 1).setVisible(true);
+    this.scene.tweens.add({ targets: g, alpha: 0.15, duration: 150, ease: 'Sine.easeOut' });
   }
   /** плод Мирового Древа: осталось порций маны (25 × 0.03 с) */
   private treeN = 0; private treeT = 0;
@@ -307,7 +312,11 @@ export class Pickups {
     const s = W.stats;
     if (r === 'fury') { s.runeAmp = 0; s.runeSpeed = 0; }
     if (r === 'greed') s.runePickup = 0;
-    if (!this.active.has('fury') && !this.active.has('greed')) this.runeGround?.setVisible(false);
+    const g = this.runeGround;
+    if (g && !this.active.has('fury') && !this.active.has('greed')) {
+      this.scene.tweens.killTweensOf(g);
+      this.scene.tweens.add({ targets: g, alpha: 0, duration: 250, ease: 'Sine.easeIn', onComplete: () => { if (!this.active.has('fury') && !this.active.has('greed')) g.setVisible(false); } });
+    }
   }
 
   /** Play_Create_UnitEnemy_Transition: кольцо элиток вокруг мага, число — по EnemyLevelNum в момент подбора */
@@ -349,7 +358,9 @@ export class Pickups {
     this.treeA += dt;
     while (this.treeA >= 0.05) { this.treeA -= 0.05; this.treeI++; }
     if (this.treeI > 30) { g.setVisible(false); return; }
-    g.setPosition(W.player.x, W.player.y).setFillStyle(0x80ffcc, Math.max(0, 0.2 - 0.0067 * this.treeI));
+    // Тип Б: плавный вход 0.15 с (пик 0.2 и общее время 1.5 с прежние)
+    const fin = Math.min(1, (this.treeI * 0.05 + this.treeA) / 0.15);
+    g.setPosition(W.player.x, W.player.y).setFillStyle(0x80ffcc, Math.max(0, 0.2 - 0.0067 * this.treeI) * fin);
   }
 
   /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */

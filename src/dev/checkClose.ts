@@ -6,7 +6,7 @@
  */
 import { W } from '../game/World';
 
-const SEL = '.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick, .ub-out, .ud-x, .cl-back';
+const SEL = '.close, .obno, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick, .ub-out, .ud-x, .cl-back';
 const sl = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function probe(where: string, bad: string[]) {
@@ -15,7 +15,7 @@ function probe(where: string, bad: string[]) {
     return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !b.hidden;
   });
   // только кнопки верхнего окна (последнего в #ui)
-  const top = [...document.querySelectorAll('#ui .modal')].pop();
+  const top = [...document.querySelectorAll('#ui .modal, #ui .obconfirm')].pop();   // подтверждение обмена обелиска лежит внутри окна сундука
   for (const b of btns) {
     if (top && !top.contains(b)) continue;
     const r = b.getBoundingClientRect();
@@ -65,6 +65,8 @@ export async function checkClose(): Promise<string[]> {
   const z = await import('../ui/zone');
   const arts = A.ARTIFACTS.slice(0, 8);
   clear(); ch.showChest(arts.slice(0, 3), () => {}, { type: 5, keys: 0, onDiscard: () => {} }); await sl(400); probe('Сундук', bad);
+  clear(); ch.showChest(arts.slice(0, 3), () => {}, { type: 9, keys: 0, ob: { gold: false, cost: 50, left: 999, can: true, onYes: () => {} }, onDiscard: () => {} }); await sl(400); probe('Обелиск (обмен)', bad);
+  click('.obx'); await sl(300); probe('Обелиск → подтверждение обмена', bad);
   clear(); z.showShop(arts.map((a) => ({ a, price: 100, sold: false })), () => {}, () => {}); await sl(400); probe('Торговец', bad);
   clear(); z.showEnhance(() => {}, false, () => {}); await sl(400); probe('Очарование', bad);
   // экран ультимейта: вход, затем поле с двумя ультимейтами (стрелка, «Выбрать»)

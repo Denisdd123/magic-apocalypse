@@ -1,4 +1,5 @@
 import { BASE_ATK, PLAYER } from '../config';
+import { W } from './World';
 
 /** Характеристики мага в текущем забеге. Все проценты — доли (0.1 = 10%). */
 export class Stats {
@@ -9,7 +10,8 @@ export class Stats {
   runeAmp = 0;       // приумножение от руны Ярости
   magicDmg = 0;      // +% урона всей магии
   cdr = 0;           // сокращение перезарядки (асимптотически)
-  size = 0;
+  size = 0;          // MSizeU, доля
+  sizeD = 0;         // MSizeD (уменьшение размера), доля: множитель (100 − D)%, а не вычитание
   duration = 0;
   /** UnitBase_CriRan 3 % + «Меткость» и пр. (доля); бросок Random(1,101) ≤ round(crit·100) — Enemies.damage */
   crit = 0.03;
@@ -78,9 +80,11 @@ export class Stats {
   artFx: Record<string, number> = {};
 
   /** UnitApply_Attack = round((100 + AttackNum) × (AttackRatioU + 100)% × …) — balance.md §5 */
-  get atk() { return Math.round(BASE_ATK * Math.max(0.01, 1 + this.atkPct)); }
-  get maxHp() { return PLAYER.hp * (1 + this.hpPct) * this.hpMulD; }
-  get sizeMul() { return 1 + this.size; }
+  get atk() { return Math.round(BASE_ATK * Math.max(0.01, 1 + this.atkPct + this.growthPct)); }
+  get maxHp() { return PLAYER.hp * (1 + this.hpPct + this.growthPct) * this.hpMulD; }
+  /** AllyUnitVar_GrowthValueNum (эффект 125, исследование «Развитие»): +значение % за каждые 20 уровней мага (Unit_HpMaxUp, StartInformation_B @0x11c14ac: Level / 20) */
+  get growthPct() { const g = this.artFx[125] ?? 0; return g > 0 ? g * Math.trunc((W.player?.level ?? 1) / 20) * 0.01 : 0; }
+  get sizeMul() { return (1 + this.size) * Math.max(0.01, 1 - this.sizeD); }
   get durMul() { return 1 + this.duration; }
   get cdMul() { return (1 - this.cdr) * (1 - this.cdSpeedBonus) * (1 - this.deusCd); }
   get moveSpeed() { return PLAYER.speed * (1 + this.speed + this.runeSpeed); }

@@ -66,7 +66,7 @@ class Thunder extends DataSpell {
 
   // ———— числа (StartInformation_B) ————
   /** Area = round(100·(100 + AreaU + MSizeU [+ num·20 у Суда])%)·0.01 */
-  private area(extra = 0): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100 + extra) / 100; }
+  private area(extra = 0): number { return this.sizeFactor(extra); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 2) * this.cdGlobal); }
   private get num(): number { return this.count; }
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }

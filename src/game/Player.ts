@@ -3,6 +3,7 @@ import { DEPTH, LEVEL_MAX, ORIG_U, PLAYER } from '../config';
 import { MANA_COST } from '../data/orig';
 import { W } from './World';
 import { meta } from './Meta';
+import { areaDamage } from './Projectiles';
 
 /** 1 px спрайта (PPU 100) в наших px: 1 ед. оригинала = ORIG_U */
 const PX = ORIG_U / 100;
@@ -251,8 +252,24 @@ export class Player {
       this.xp -= this.xpNeed;
       const lh = W.stats.artFx[60] ?? 0;
       if (lh) this.heal(Math.round(W.stats.maxHp * lh * 0.01));
+      this.levelUpExplosion();
       this.pendingLevels = 1;
     }
+  }
+
+  /**
+   * Исследование «Пробуждение» (эффект 86 = AllyUnitVar_LvUpExplosionRatio): взрыв 71 вокруг мага при левел-апе.
+   * StartInformation_B @0x11c5c0c: урон = (100 + R·Level)·0.01·10000 (0x635e2c), размер = (100 + R·0.15·Level)·0.01;
+   * ExplosionAttack case 0x47: коробка 3.2×3.2 ед., масштаб 1.8 → полуширина 2.88 ед. × размер. Множитель in_stack_10 в Bullet_Create не расшифрован (принят 1).
+   */
+  private levelUpExplosion() {
+    const R = W.stats.artFx[86] ?? 0;
+    if (!(R > 0)) return;
+    const dmg = (100 + R * this.level) * 0.01 * 10000;
+    const area = (100 + R * 0.15 * this.level) * 0.01;
+    const r = 2.88 * area * ORIG_U;
+    W.fx.burst(this.x, this.y, r, 0xffe9a0, 0.45);
+    areaDamage(this.x, this.y, r, dmg, 0, 'Пробуждение');
   }
 
   /** Мана за убийство (Play_Unit_Death @0x10c6210): 마나량 моба × (1 + получение маны) × (1 + EnemyManaObtainRatio %, эффект 44 —

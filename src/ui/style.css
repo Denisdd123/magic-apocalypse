@@ -804,6 +804,7 @@ button:disabled { opacity: 0.38; }
 .zonesel :is(.zl, .zr):disabled { opacity: 0.35; }
 .zonesel .zpic { position: absolute; left: calc(var(--k) * 155); top: calc(var(--k) * 470); width: calc(var(--k) * 770); height: calc(var(--k) * 770); object-fit: contain; pointer-events: none; } /* Img_AreaPortrait */
 .zonesel .ztext { position: absolute; left: calc(var(--k) * 70); top: calc(var(--k) * 1700); width: calc(var(--k) * 940); text-align: center; color: #cfcac2; font-size: calc(var(--k) * 38); line-height: 1.45; pointer-events: none; } /* Text_AreaExplain (540,1830) */
+.zonesel .zeff { position: absolute; left: calc(var(--k) * 52.5); top: calc(var(--k) * 1822.5); width: calc(var(--k) * 975); height: calc(var(--k) * 120); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #00ffc8; font-size: calc(var(--k) * 38); line-height: 1.5; pointer-events: none; } /* Text_AreaEffect (0,−415) 650×80, 19 pt, #00FFC8 */
 .zonesel .zbar { position: absolute; left: calc(var(--k) * 202.5); top: calc(var(--k) * 1594.5); width: calc(var(--k) * 675); height: calc(var(--k) * 10.5); pointer-events: none; } /* Img_AreaProgressBar_A: центр (540,1600), 450×7 ед. ×1.5 */
 .zonesel .zbar i { position: absolute; left: 0; top: 0; height: 100%; background-size: calc(var(--k) * 675) 100%; background-repeat: no-repeat; image-rendering: pixelated; }
 .zonesel .zbb { width: 100%; background-image: url("/art/ui/area_bar_back.webp"); }
@@ -937,3 +938,10 @@ button:disabled { opacity: 0.38; }
 .modal.chest .cfx { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .modal.chest .chip.syn::before, .shop .chip.syn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 137.7%; height: 163%; transform: translate(-50%, -50%); background: #000; -webkit-mask: var(--sheet) 0 0 / 100% 100% no-repeat; mask: var(--sheet) 0 0 / 100% 100% no-repeat; pointer-events: none; } /* 190×225 при кольце 128×1.08 */
 .modal.chest .chip.syn.full::before, .shop .chip.syn.full::before { background: #090909; }
+
+/* Обмен обелиска: окно подтверждения (Obj_FieldObeliskChange) */
+.modal.chest .obconfirm { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.72); }
+.modal.chest .obbox { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(86%, 380px); padding: 22px 18px; text-align: center; color: #fff; font-size: 18px; background: #0c0c10; border: 1px solid #5a4a38; border-radius: 10px; }
+.modal.chest .obbox p { margin: 0 0 6px; }
+.modal.chest .obbox .take { position: static; margin: 0; width: 100%; height: 56px; font-size: 24px; }
+.modal.chest .take.obx:disabled { opacity: .45; }

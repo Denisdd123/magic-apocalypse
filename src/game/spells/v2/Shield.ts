@@ -67,7 +67,7 @@ class Shield extends DataSpell {
   get cdTotal() { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 33) * this.cdGlobal); }
   get active() { return this.charges > 0; }
   /** Area = (100 + MSizeU + ShieldSizeRatio)% */
-  private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get area(): number { return this.sizeFactor(); }
 
   /**
    * Слияния 9 / 18 / 57 (StartInformation_B @0x11da7c8 / 0x11db5c4 / 0x11df654; ShieldAllOFF → в конце StopCoroutine Play_Shield + SetActive(false) щита)
@@ -155,8 +155,8 @@ class Shield extends DataSpell {
   /** Квантовый взрыв (ID 83): N = MaxNum; урон +2·размер +33·N %, Area +33·N % */
   private quantum() {
     const P = W.player, N = this.maxCharges;
-    const sizePct = this.pctOf('size') + W.stats.size * 100;
-    const area = (100 + sizePct + 33 * N) / 100;
+    const sizePct = this.sizeUD()[0] + W.stats.size * 100;
+    const area = this.sizeFactor(33 * N);
     const dmg = this.dmgOf(500, 2 * sizePct + 33 * N);
     // ExplosionAttack 0x53: масштаб Area·0.35 + 0.65; взрыв стоит на месте (не едет за магом)
     const f = area * 0.35 + 0.65;

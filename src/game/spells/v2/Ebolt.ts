@@ -67,7 +67,7 @@ class Ebolt extends DataSpell {
   /** взрывы 89: коллайдер держится 0.195 с, каждому врагу — 1 раз */
   private booms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number>; win?: number }[] = [];
 
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get size(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.3) * this.cdGlobal); }
   /** MSpeed = 110·0.1 (× (100 + speed%)) ед. за «шаг 0.025» */
   private get mSpeed(): number { return 11 * Math.max(0, 1 + this.pctOf('speed') / 100); }
@@ -320,7 +320,7 @@ class Ebolt extends DataSpell {
    *  33: масштаб A, коробка 1.35, 9 кадров по 0.06 с. 89: масштаб 0.4 + 0.2·A, коробка 4, 9 кадров (0.03 + 0.033), урон 0.195 с.
    *  28: масштаб 0.3 + SV02 + 0.4·A (SV02 = 0.15·n), коробка 3.5, 7 кадров по 0.03 с. Урон 33 и 28 — в 1-й кадр. */
   private explode(id: 33 | 89 | 28 | 120, x: number, y: number, dmg: number, area: number, sv02 = 0, sv01 = 0) {
-    const a = area * Math.max(0, 1 + W.stats.size);
+    const a = area * W.stats.sizeMul;
     if (id === 120) {
       // ExplosionAttack 0x78: BaseScale 0.185, Expand = SV01·0.065 + 0.25, коробка 4 × 4 на объекте спрайта, Delay 0.03 / 0.03
       const sc = 0.25 + 0.065 * sv01 + 0.185 * a, half = (4 * sc / 2) * U;

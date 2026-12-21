@@ -84,7 +84,7 @@ class Blizzard extends DataSpell {
   /** ульта 51, звездопад: идущие циклы (время, сколько волн уже упало) */
   private rain: { t: number; n: number }[] = [];
 
-  private get area(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get area(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 6) * this.cdGlobal); }
   private get aSpeed(): number { return Math.max(0.01, this.stat('interval', ASPEED)); }
   private get freezeT(): number { return 1.0 * W.stats.durMul; }
@@ -251,10 +251,10 @@ class Blizzard extends DataSpell {
     yield this.genPSpeed;
     for (;;) {
       // ОТСТУПЛЕНИЕ «звездопад» (решение Дениса 2026-12-17, HOLES): в оригинале 10 волн × 5 сосулек через 0.045 с (50 за 0.45 с, «одновременно»).
-      // У нас волны цикла идут раз в COSMOS_WAVE с «в фоне» (this.rain), а сам цикл ждёт, как в оригинале: 9 × 0.045 + 0.1 + PSpeed.
+      // У нас волны цикла идут раз в COSMOS_WAVE с «в фоне» (this.rain), а сам цикл ждёт, как в оригинале: 10 × 0.045 + 0.1 + PSpeed.
       // Так число сосулек в секунду, урон, точки и КД — как в оригинале; циклы накладываются → непрерывный дождь вместо залпов.
       this.rain.push({ t: 0, n: 0 });
-      yield 9 * 0.045;
+      yield 10 * 0.045;   // Play_Blizzard_Com03 (C_Battle_AllyUnit.c:2033): после КАЖДОЙ из 10 волн WaitForSeconds(0.045), затем 0.1
       yield 0.1;
       yield this.genPSpeed * this.fifth();
     }

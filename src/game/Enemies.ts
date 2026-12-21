@@ -4,7 +4,7 @@ import { MANA_BALL_KILLS, UNIT_STAT, type UnitStat } from '../data/orig';
 import { EnemyBullets, type Gun } from './EnemyBullets';
 import { Grid } from './Grid';
 import { RUNE_BY_ID, camViewNow } from './Pickups';
-import { ensureMobTextures, mobDeath, mobFrames, mobTex, mobTexScale, mobVisible, ucolor } from './mobLook';
+import { ensureMobTextures, isMageMob, mageDir, mageTex, mobDeath, mobFrames, mobTex, mobTexScale, mobVisible, ucolor } from './mobLook';
 import { W } from './World';
 import { onKillGold } from './Meta';
 
@@ -111,6 +111,8 @@ export class Enemy {
   minD = 0;
   /** радиус расталкивания */
   frame = 0; frames = 3;
+  /** моб 40 в зачистке хард-зоны 14 при AreaEnemyUnitVar = 1: спрайт AUnit51, размер +15 % (Start_Unit c:8335) */
+  hard = false;
   /** масштаб юнита UnitApply_UnitSize */
   unitSize = 1;
   /** DetonateDead_Area (Start_Unit): 0.65 (боссы 41–46 — свои) × (ApplyUnitSizeRatioU + 100) × 0.01 */
@@ -191,7 +193,7 @@ const ELITE_LINE = [0, 0xf20d1f, 0x8c40f2];
 /** MonsterIcon_PosY по UnitID (Start_Unit), ед. */
 const ICON_Y: Record<number, number> = {
   1: 0.6, 6: 0.75, 7: 0.75, 8: 0.9, 11: 0.85, 12: 0.85, 13: 1, 14: 0.85, 16: 1, 17: 1, 18: 1.15, 19: 1.35, 21: 1.45, 22: 1.6, 23: 1.65,
-  24: 1.15, 26: 1.55, 27: 1.7, 28: 1.65, 29: 1.55, 31: 0.9, 32: 0.9, 33: 1.6, 34: 1.25, 35: 0.75, 36: 0.75, 37: 0.75, 38: 0.75, 39: 0.75, 40: 0.75,
+  24: 1.15, 26: 1.55, 27: 1.7, 28: 1.65, 29: 1.55, 31: 0.9, 32: 0.9, 33: 1.6, 34: 1.25, 35: 0.75, 36: 0.75, 37: 0.75, 38: 0.75, 39: 0.85, 40: 1.25,
 };
 /** Полоска HP эпика/босса (C_BattleField: Obj_MonsterHpBar, ребёнок корня моба — всё × UnitSize; PPU 100):
  * Back = AreaProgressBarD 392×20 (непрозрачны 9 строк) × (0.56, 1.5) → 2.195 × 0.135 ед., цвет (.118, 0, 0);
@@ -312,7 +314,8 @@ export class Enemies {
     // Move_SlowDistance 9, Move_MinSpeedMultiplier 0.2 (пара из .rodata 0x6365d0) → корутина Unit_MoveDistance
     e.minD = type.uid === 45 || type.uid === 46 ? (0.5 + Math.random() * 0.75) * 6 : 0;
     // размер: Math.Round(유닛크기 × (100 + SizeU + BossWave_Size)%) × 0.01
-    const S = Math.round(st.size * kSize * (100 + Wv.sizeU * kSizeU + Wv.bossSize) * 0.01) * 0.01;
+    e.hard = type.uid === 40 && Wv.areas.enemyVar === 1 && Wv.clearOn;
+    const S = Math.round((st.size + (e.hard ? 15 : 0)) * kSize * (100 + Wv.sizeU * kSizeU + Wv.bossSize) * 0.01) * 0.01;
     e.unitSize = S;
     e.detArea = (DET_AREA[type.uid] ?? 0.65) * (100 + Wv.sizeU * kSizeU) * 0.01;
     // хитбокс: Start_Unit ставит BoxCollider_ObjUnit по UnitID (C_Battle_EnemyUnit.c:7342–8622) — и обычным, и элиткам;
@@ -321,7 +324,7 @@ export class Enemies {
     e.hx = box[0] * 0.5 * S * U;
     e.hy = box[1] * 0.5 * S * U;
     // center коробки (y Unity вверх): 35–38 −0.1 (case 0x23–0x26), элитка UP любого вида −0.2 (SpecialVarA 2, :L8887)
-    e.oy = (cat === 2 ? 0.2 : type.uid >= 35 && type.uid <= 38 ? 0.1 : 0) * S * U;
+    e.oy = (cat === 2 ? 0.2 : type.uid >= 35 && type.uid <= 40 ? 0.1 : 0) * S * U;
     e.r = Math.max(e.hx, e.hy);
     e.mass = boss ? 50 : elite ? 4 : 1;
     e.xp = st.mana;
@@ -331,9 +334,10 @@ export class Enemies {
     ensureMobTextures(this.scene, type.uid);
     e.frames = mobFrames(type.uid); e.frame = (Math.random() * e.frames) | 0;
     const sc = (ORIG_U / 100) * S / mobTexScale(type.uid);
-    e.img.setTexture(mobTex(type.uid, e.frame)).setVisible(true).setPosition(x, y).setAlpha(1).setRotation(0).setFlipX(false)
+    const mage = isMageMob(type.uid), mTex = mage ? mageTex(type.uid, e.hard, 7, e.frame) : mobTex(type.uid, e.frame);
+    e.img.setTexture(mTex).setVisible(true).setPosition(x, y).setAlpha(1).setRotation(0).setFlipX(false)
       .setScale(sc).setTint(ucolor(type.uid, e.areaKey = Wv.areas.mapKey));
-    e.fl.setTexture(mobTex(type.uid, e.frame)).setScale(sc).setVisible(false);
+    e.fl.setTexture(mTex).setScale(sc).setFlipX(false).setVisible(false);
     // появление: коллайдер выключен до конца корутины Play_CreateEffect0N
     const born = elite ? [1, 0] : BORN[type.uid];
     e.bornFx = born ? born[0] : 0; e.bornAge = 0;
@@ -555,7 +559,12 @@ export class Enemies {
           if (e.minD > 0) sp *= MOVE_DIST.minMul + (1 - MOVE_DIST.minMul) * Math.min(1, Math.max(0, (d / U - e.minD) / (MOVE_DIST.slow - e.minD)));
           e.x += (dx / d) * sp; e.y += (dy / d) * sp;
           e.frame = (e.frame + 1) % e.frames;
-          const tex = mobTex(e.type.uid, e.frame);
+          let tex: string;
+          if (isMageMob(e.type.uid)) {   // направление к магу → ApplyMotionNum + зеркало (Unit_Move c:4690)
+            const [base, fl] = mageDir(dx, dy);
+            tex = mageTex(e.type.uid, e.hard, base, e.frame % 3);
+            e.img.setFlipX(fl); e.fl.setFlipX(fl);
+          } else tex = mobTex(e.type.uid, e.frame);
           e.img.setTexture(tex); e.fl.setTexture(tex); if (e.elite) e.back!.setTexture(tex);
         }
       }
@@ -769,7 +778,7 @@ export class Enemies {
       return;
     }
     // DUnit-анимация смерти (Unit_DeathMotion), цвет DeathColor
-    if (!quiet) mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size, e.areaKey);
+    if (!quiet) mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size + (e.hard ? 15 : 0), e.areaKey, e.hard);
     if (e.elite) {
       // Play_Unit_Death, tag "99": счёт проклятой руны, затем Random(1, 400): ≤270 средняя, ≤395 большая, 396–399 руны 31–34
       W.pickups.eliteKilled(e.x, e.y);

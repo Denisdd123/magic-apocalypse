@@ -152,16 +152,49 @@ export function applyMetaStart() {
   const arts = [...(sel?.arts ?? []), ...(meta.sel === 1 && maxZone() > 11 ? [209] : [])];
   for (const num of arts) { const id = artifactIdByNum(num); if (id) W.artifacts.add(id); }
   run.cellGold = 0; run.killGold = 0; run.killInc = 0.05; run.credited = false;
+  run.obId = -1; run.obA = 0; run.obB = 0;
   run.applyInc = killApply();
 }
 
 // ---------------- Золото забега ----------------
 /** Состояние забега: Reward_ItemCellGold, Kill_RewardGold, Kill_RewardGoldInc, Apply_Kill_RewardGoldInc (C_Battle_Manager) */
-export const run = { cellGold: 0, killGold: 0, killInc: 0.05, applyInc: 0.05, credited: false };
+export const run = { cellGold: 0, killGold: 0, killInc: 0.05, applyInc: 0.05, credited: false, obId: -1, obA: 0, obB: 0 };
+
+/**
+ * Обмен обелиска (V_Artifact_Manager.Create_Artifact c:3246–3500, Button_Obelisk_Change_Decision c:30518, End_Battle @0x10b9c60).
+ * ObeliskChangeID (static +0x14) — «последняя смена карты, для которой кнопку уже показывали» (-1 при старте зоны);
+ * NumA (+0x18) — обмены обелиска 9/10 (за алмазы), NumB (+0x1c) — сломанного 11 (за золото); обнуляются в C_Battle_Manager.Start.
+ * Кнопка есть, только пока Num < 4 и ID < AreaChangeNum; при показе ID = AreaChangeNum → после обмена кнопки нет (один обмен на обелиск).
+ * Цена (cost, sale): алмазы 50/0, 100/50, 150/150, 200/300; золото 5000/0, 10000/5000, 15000/15000, 20000/30000.
+ * В окне показан остаток (деньги − sale), кнопка активна при остатке ≥ cost. Списание — в конце забега (obeliskPenalty).
+ */
+const OB_GEM: [number, number][] = [[50, 0], [100, 50], [150, 150], [200, 300]];
+const OB_GOLD: [number, number][] = [[5000, 0], [10000, 5000], [15000, 15000], [20000, 30000]];
+export interface ObeliskOffer { gold: boolean; cost: number; left: number; can: boolean }
+/** Вызывается при открытии окна обелиска (type 9/10/11); ставит ObeliskChangeID. null — кнопки нет. */
+export function obeliskOffer(type: number): ObeliskOffer | null {
+  const gold = type === 11, n = gold ? run.obB : run.obA;
+  if (n >= 4 || run.obId >= W.waves.areaChangeNum) return null;
+  run.obId = W.waves.areaChangeNum;
+  const [cost, sale] = (gold ? OB_GOLD : OB_GEM)[n];
+  const left = (gold ? meta.gold : meta.gems) - sale;
+  return { gold, cost, left, can: left >= cost };
+}
+/** Button_Obelisk_Change_Decision: NumA/NumB += 1 */
+export function obeliskDecide(type: number) { if (type === 11) run.obB++; else run.obA++; }
+/** End_Battle: суммарный штраф {gems, gold} (отрицательные) */
+export function obeliskPenalty() {
+  let gems = 0, gold = 0;
+  for (let i = 0; i < Math.min(run.obA, 4); i++) gems += OB_GEM[i][0];
+  for (let i = 0; i < Math.min(run.obB, 4); i++) gold += OB_GOLD[i][0];
+  return { gems: -gems, gold: -gold };
+}
 /** ApplyRewardGoldIncRatio = clamp(1 + эффект 109 × 0.01, 0, …) (StartInformation_B @0x11c6f50; «Пространственно-временной контур» 95) */
 const goldIncRatio = () => Math.max(0, 1 + (W.stats.artFx[109] ?? 0) * 0.01);
-/** ApplyGoldBonusRatio (StartInformation_B @0x11c601c) — эффект-источник не найден ни у одного свойства у нас, = 1 */
-const GOLD_BONUS = 1;
+/** ApplyGoldBonusRatio (StartInformation_B @0x11c601c) = clamp(1 + AllyUnitVar_PointBonusRatio × 0.01, 0, …); PointBonusRatio пишет только
+ *  AbilityStatApply, case 0x38 (эффект 56) — а эффекта 56 нет ни в одной таблице (Ability/Class/MagicCom/Synergy), ни у подопытных, ни у исследований →
+ *  в игре всегда 1. Формула подключена на случай появления источника (artFx[56]). */
+const goldBonus = () => Math.min(9999999, Math.max(0, 1 + (W.stats.artFx[56] ?? 0) * 0.01));
 /** BounsPointRate — «구역 골드 보상 배율» зоны, % */
 const zoneRate = () => ZONE_REWARD[W.waves?.zone ?? 1]?.gold ?? 0;
 const killApply = () => Math.min(9999999, Math.max(0, run.killInc * goldIncRatio()));
@@ -180,7 +213,7 @@ export function onLevelNumGold(n: number) {
 /** ItemCellObtain (@0x11b1da4, C_Battle_Manager.c:26521): клетки 21/22/23 → Reward_ItemCellGold */
 export function cellGold(type: 1 | 2 | 3): number {
   const R = (a: number, b: number) => a + Math.floor(Math.random() * (b - a)); // Random.Range(int, int) — верх не включается
-  const base = Math.trunc(1 * (zoneRate() + 100) * GOLD_BONUS * goldIncRatio()) * 0.01;
+  const base = Math.trunc(1 * (zoneRate() + 100) * goldBonus() * goldIncRatio()) * 0.01;
   let g: number;
   if (type === 3) g = Math.trunc(base * R(5000, 7001) * 0.01) * 100;
   else if (type === 2) g = Math.trunc(base * (R(700, 851) * 0.1)) * 10;
@@ -194,11 +227,11 @@ export interface RunReward { gold: number; gems: number; journal: number[] }
  * End_Battle (C_Battle_Manager.c:28146+): золото = int(int((Bouns+100)·GoldBonus)·0.01·Kill_RewardGold) + Reward_ItemCellGold;
  * алмазы (зоны ≠ 12, 13, 14) — по Game_SurvivalTime: ≥181 «무한01», ≥361 «02», ≥541 «03», ≥721 «04», ≥901 «05»,
  * затем «05» за каждые 180 с до 1801; победа (+0x1d4) — первая невыполненная запись дневника зоны: + «일지 보상 보석 개수».
- * Не сделано: штраф за перебросы обелиска (ObeliskChangeNumA/B — у нас перебросов за золото/алмазы нет).
+ * Штраф за обмены обелиска (ObeliskChangeNumA/B) вычитается при зачислении — creditRun / obeliskPenalty.
  */
 export function runReward(won: boolean): RunReward {
   const t = W.time, z = W.waves?.zone ?? 1;
-  let gold = Math.trunc(Math.trunc(1 * (zoneRate() + 100) * GOLD_BONUS) * 0.01 * run.killGold) + run.cellGold;
+  let gold = Math.trunc(Math.trunc(1 * (zoneRate() + 100) * goldBonus()) * 0.01 * run.killGold) + run.cellGold;
   let gems = 0;
   const inf = ZONE_REWARD[z]?.gemInf ?? [0, 0, 0, 0, 0];
   if (z !== 12 && z !== 13 && z !== 14) {
@@ -219,7 +252,8 @@ export function runReward(won: boolean): RunReward {
 export function creditRun(r: RunReward) {
   if (run.credited) return;
   run.credited = true;
-  meta.gold += r.gold; meta.gems += r.gems;
+  const ob = obeliskPenalty();
+  meta.gold = Math.max(0, meta.gold + r.gold + ob.gold); meta.gems = Math.max(0, meta.gems + r.gems + ob.gems);
   for (const id of r.journal) if (!meta.journal.includes(id)) meta.journal.push(id);
   saveMeta();
 }

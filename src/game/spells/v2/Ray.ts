@@ -75,7 +75,7 @@ class Ray extends DataSpell {
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
   /** слияние 16: число лучей по PSpeed (StartInformation_B @0x11dafa4): <=1 → 7, <=2 → 6, <=3 → 5, иначе 4 */
   private c16n(): number { const ps = this.pSpeed; return ps <= 1 ? 7 : ps <= 2 ? 6 : ps <= 3 ? 5 : 4; }
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100 * 0.5; }
+  private get size(): number { return this.sizeFactor() * 0.5; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
   /** ASpeed × (100 + interval%) — 515 даёт −50 % из данных */
   private get aSpeed(): number { return ASPEED * Math.max(0.05, 1 + this.pctOf('interval') / 100); }
@@ -216,7 +216,7 @@ class Ray extends DataSpell {
     if (mode === 'u38') return this.dmg38u;
     if (mode !== 'c16' && mode !== 'c58') return this.dmg;
     const base = this.data.base.dmgPct ?? 100;
-    const size = this.pctOf('size') + W.stats.size * 100;
+    const size = this.sizeUD()[0] + W.stats.size * 100;
     if (mode === 'c58') return this.dmgOf(base, size) * 4 * this.count;
     const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
     // ульта 16: Damage *= n (4..7) поверх (Num+1) (ray.md §10.1, StartInformation_B 0x11dafa4..0x11db35c)

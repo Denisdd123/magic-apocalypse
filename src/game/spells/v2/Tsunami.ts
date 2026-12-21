@@ -75,7 +75,7 @@ class Tsunami extends DataSpell {
   private ground: Phaser.GameObjects.Rectangle | null = null;
 
   /** TsunamiSize = (100 + AreaU)% */
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get size(): number { return this.sizeFactor(); }
   private get flow(): number { return this.speedMul; }
   // 48 Феникс: StartInformation_B @0x11de8a8 — TsunamiPSpeed += −0.3 с (константа 0x635f70) поверх эффекта 259 (−30 %)
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 8.5) * this.cdGlobal + (this.hasCombo(48) ? -0.3 : 0)); }

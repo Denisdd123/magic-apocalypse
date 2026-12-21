@@ -1,5 +1,6 @@
 import { ZONE } from '../data/orig/waves';
 import { ZONE_TEXT } from '../data/orig/zones_text';
+import { ART_DATA } from '../data/artifacts_data';
 import { JOURNAL } from '../data/meta';
 import { bestTime, maxZone, zoneCleared } from '../game/Meta';
 
@@ -20,8 +21,13 @@ import { bestTime, maxZone, zoneCleared } from '../game/Meta';
  * рекорд — Array_AreaBestScoreNum[14] / [21], цель полосы: [14] — условие дневника, [21] — 1500 с. Кнопка 1 активна (и иконка AreaLevel01, иначе _OFF),
  * если Array_JournalProgress[14] ≥ 1 (зона 14 пройдена, Area_Information @0x111b0xx). Game_AreaLevel хранит Z_GPGSManager (сохраняется), при входе в зону 14 восстанавливается.
  * Пересчёт канвас → css: x·1.5 + 540, 1020 − y·1.5.
- * Не сделано: Text_AreaEffect для зоны 14 («Пространственно-временной контур +1»), зона 15 (в таблице без имени).
+ * Text_AreaEffect (RectTransform (0,−415) 650×80 под Text_AreaExplain (0,−380), Text 19 pt по центру, цвет #00FFC8, rich text; Area_Information c:26145):
+ * текст = столбец «구역 효과» Dictionary_Explain (у зоны 6 — «Начальный уровень +10», у остальных пусто); у зоны 14 (и 15) вместо него
+ * `<color=#32FFE1>{имя 95} +1</color>` и для зоны 14 ещё `\n<color=#32FFE1>{имя 152} +1</color>` (Dictionary_Ability) — показывается всегда при выборе зоны.
+ * Не сделано: зона 15 (в таблице без имени).
  */
+/** «구역 효과» (Dictionary_Explain, столбец 2): непустое только у зоны 6 */
+const ZONE_EFFECT: Readonly<Record<number, string>> = { 6: 'Начальный уровень +10' };
 const KEY = 'ma_zone';
 const KEY_LVL = 'ma_arealevel';
 /** Game_AreaLevel зоны 14 (0 / 1); 1 доступна, только если зона 14 пройдена (Array_JournalProgress[14] ≥ 1) */
@@ -43,7 +49,7 @@ export function showZoneSelect(onPick: (zone: number, loop: boolean) => void, on
     <img class="zpic" alt="">
     <div class="zbar"><i class="zbb"></i><i class="zbf"></i></div><i class="zbico"></i><b class="zbt"></b>
     <div class="zlv"><button class="zlb" data-l="0" aria-label="Сложность 0"><i class="zlo"></i><i class="zli"></i></button><button class="zlb" data-l="1" aria-label="Сложность 1"><i class="zlo"></i><i class="zli"></i></button><b class="zln">- Хард-режим -</b></div>
-    <div class="ztext"></div>
+    <div class="ztext"></div><div class="zeff"></div>
     <div class="zbtns"><button class="go">Войти в зону</button><button class="go loop">Бесконечный режим</button></div></div>`;
   const L = m.querySelector('.zl') as HTMLButtonElement, R = m.querySelector('.zr') as HTMLButtonElement;
   const pic = m.querySelector('.zpic') as HTMLImageElement, btns = m.querySelector('.zbtns')!;
@@ -59,6 +65,9 @@ export function showZoneSelect(onPick: (zone: number, loop: boolean) => void, on
     lv.hidden = !hard;
     lv.classList.toggle('on1', l === 1);
     lbs.forEach((b, i) => { b.classList.toggle('sel', i === l); b.classList.toggle('off', i === 1 && !zoneCleared(14)); b.disabled = i === 1 && !zoneCleared(14); });
+    m.querySelector('.zeff')!.innerHTML = z === 14
+      ? [95, 152].map((n) => `<span style="color:#32ffe1">${ART_DATA.find((a) => a.num === n)?.name ?? ''} +1</span>`).join('<br>')
+      : ZONE_EFFECT[z] ?? '';
     m.querySelector('.ztext')!.innerHTML = (ZONE_TEXT[z] ?? []).map((t) => `<div>${t}</div>`).join('');
     const best = bestTime(z, l), goal = l === 1 ? LEVEL1_GOAL : JOURNAL.find((e) => e.zone === z)?.cond ?? 0;
     (m.querySelector('.zbf') as HTMLElement).style.width = `${goal > 0 ? Math.min(100, Math.max(0, (best / goal) * 100)) : 0}%`;

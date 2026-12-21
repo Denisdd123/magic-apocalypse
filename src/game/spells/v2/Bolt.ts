@@ -104,8 +104,7 @@ class Bolt extends DataSpell {
   private get pSpeed(): number { return Math.min(4.5, Math.max(0.05, this.cdOrig(this.data.base.cd ?? 0.75) * this.cdGlobal)); }
   /** MagicBulletSize: (100 + SizeU + MSizeU)% (у Стрелы «размер +180%» — только текст, в коде размера нет) */
   private get size(): number {
-    const u = this.pctOf('size') - (this.hasProp(362) ? 180 : 0);
-    return Math.round(100 + u + W.stats.size * 100) / 100;
+    return this.sizeFactor(this.hasProp(362) ? -180 : 0);
   }
   /** скорость, наших ед./с: MSpeed × 0.02 за тик 0.03 с; у Стрелы/Бластера MSpeed = 50 (код, не «+180%») */
   private get speed(): number {

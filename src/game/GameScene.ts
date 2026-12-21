@@ -50,7 +50,7 @@ import { ALL_SPELLS } from './spells/registry';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
 import { applyClass } from './Classes';
-import { applyMetaStart } from './Meta';
+import { applyMetaStart, obeliskOffer, obeliskDecide } from './Meta';
 import { ArtifactSet, LONGINUS_LOAD } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves, getAreaLevel, setAreaLevel } from './Waves';
@@ -335,6 +335,7 @@ export class GameScene extends Phaser.Scene {
     if (type >= 9) W.waves.areas.onObelisk(type);   // Create_Artifact → Start_AreaChange → Play_AreaChange
     const open = (changed: boolean) => {
       const r = W.artifacts.openChest(type);
+      const ob = type >= 9 ? obeliskOffer(type) : null;   // кнопка обмена обелиска (ObeliskChangeID < AreaChangeNum, один раз на обелиск)
       if (!r.items.length) { close(); return; }
       const keys = W.artifacts.deck.keys;
       this.inModal = true; this.paused = true; this.joy?.release();
@@ -343,7 +344,8 @@ export class GameScene extends Phaser.Scene {
         if (type >= 9) W.pickups.activate('greed'); // Button_Artifact_Select: обелиск → Start_Rune_Obtain (притянуть весь опыт)
         if (type === 9) W.player.pendingLevels += 12;   // ArtifactType 9: ApplyLevelUpNum += 12 (levelup.md:479)
       }, {
-        type, title: r.roulette ? 'Золотая рулетка' : undefined, onDiscard: close, onQuit: () => this.die(), keys,
+        type, title: r.roulette ? 'Золотая рулетка' : undefined, onDiscard: close,
+        ob: ob ? { ...ob, onYes: () => { obeliskDecide(type); open(true); } } : undefined, onQuit: () => this.die(), keys,
         onReroll: keys >= 1 && !changed && !r.legend && type !== 7 && type !== 11 ? () => { W.artifacts.deck.keys--; open(true); } : undefined,
       });
     };

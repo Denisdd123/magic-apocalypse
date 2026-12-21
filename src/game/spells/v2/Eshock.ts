@@ -101,9 +101,9 @@ class Eshock extends DataSpell {
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
   // ———— числа (StartInformation_B) ————
-  private get sizePct(): number { return this.pctOf('size') + W.stats.size * 100; }
+  private get sizePct(): number { return this.sizeUD()[0] + W.stats.size * 100; }
   /** ElectricSize = (100 + AreaU + MSizeU)%; у 471 = 1 (бонусы размера идут в урон) */
-  private get size(): number { return this.hasProp(471) ? 1 : Math.round(100 + this.sizePct) / 100; }
+  private get size(): number { return this.hasProp(471) ? 1 : this.sizeFactor(); }
   private get damage(): number { return (this.hasProp(471) ? this.dmgOf(this.data.base.dmgPct ?? 500, this.sizePct) : this.dmg) * this.codeFix; }
   /** ElectricDamage слияния зашит в StartInformation_B, а в данных — текст (эффект 1121): 47 ×6 вместо ×7, 63 ×20 вместо ×12 */
   private get codeFix(): number { return this.hasCombo(47) ? 6 / 7 : this.hasCombo(63) ? 20 / 12 : 1; }

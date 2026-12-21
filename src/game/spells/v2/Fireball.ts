@@ -103,7 +103,7 @@ class Fireball extends DataSpell {
 
   // ———— числа (StartInformation_B) ————
   /** Size = (100 + AreaU + MSizeU)% */
-  private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
+  private get size(): number { return this.sizeFactor(); }
   /** скорость, наших ед./с */
   private get speed(): number { return (MSPEED * this.speedMul * 0.02 / TICK) * U; }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 1.5) * this.cdGlobal); }
