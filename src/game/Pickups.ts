@@ -286,9 +286,9 @@ export class Pickups {
   activate(r: RuneType, showFx = true) {
     const P = W.player, s = W.stats;
     const dur = RUNES[r].dur * (1 + s.runeDur);
-    // Start_Rune_Attack/Obtain, Unit_Rune_DefenceDivine: Start_TextEffect(название руны, цвет (1, 0.9, 0.5), шрифт 19) над магом; кольца в оригинале нет.
+    // Start_Rune_Attack/Obtain, Unit_Rune_DefenceDivine: Start_TextEffect(Dictionary_Name[0x15 / 0x16 / 0x17], колонка «전투 기록» = RUNES.text (не название руны), цвет (1, 0.9, 0.5), шрифт 19) над магом; кольца в оригинале нет.
     // Руна очищения: только Play_Rune_Clear_Effect (ниже). Obj_AllObtain_ManaBall (0.05 с, магнит) — SpriteRenderer без спрайта, только коллайдер.
-    if (showFx && r !== 'cleanse') this.popText(RUNES[r].name);
+    if (showFx && r !== 'cleanse') this.popText(RUNES[r].text);
     switch (r) {
       // Unit_StatBuff: атака +0.5 к сумме множителя, скорость +25
       case 'fury': s.runeAmp = 0.5; s.runeSpeed = 0.25; this.setRuneGround(0xff4d80); break;

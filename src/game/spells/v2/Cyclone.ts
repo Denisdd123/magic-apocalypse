@@ -173,9 +173,15 @@ class Cyclone extends DataSpell {
       // вид: Explosion83 по паузам _A, масштаб +0.015 за 0.03 с (_B); подложка EffectGround_TornadoA (Explosion118_Animation_B, C_Battle_AllyExplosion.c:6192):
       // UI_WhiteGround 720×1280 ×2, цвет (0.8, 0.2, 0.5), α = 0.25 − 0.0125·i, i = 0..20 по unityWait(0.03), затем выкл.
       if (b.gr) {
-        const i = Math.floor(b.t / unityWait(0.03));
-        if (i > 20) { b.gr.destroy(); b.gr = undefined; }
-        else b.gr.setAlpha(Math.max(0, 0.25 - 0.0125 * i));
+        // плавно: вход 0.08 с, дальше линейный спад 0.25 → 0 за 21 шаг по unityWait(0.03) (в оригинале ступени), пик тот же
+        const k = b.t / unityWait(0.03);
+        if (k > 20) { b.gr.destroy(); b.gr = undefined; }
+        else {
+          const cam = W.scene.cameras.main, v = cam.worldView;
+          // оригинал: ребёнок слоя Field_AllyUnit (C_BattleField.unity, Sprite_EffectGround_TornadoA ×2); у нас — всегда на весь вид камеры, с запасом
+          b.gr.setPosition(v.centerX, v.centerY).setDisplaySize(v.width * 1.5 + 200, v.height * 1.5 + 200)
+            .setAlpha(Math.max(0, 0.25 - 0.0125 * k) * Math.min(1, b.t / 0.08));
+        }
       }
       if (b.img) {
         while (b.f! < F83.length && b.t >= b.ft! + F83_DT[b.f!]) { b.ft! += F83_DT[b.f!]; b.f!++; }
@@ -326,10 +332,10 @@ class Cyclone extends DataSpell {
     return W.stats.spellDamage(pct, 1 + W.stats.comboDmg, true);
   }
 
-  /** Конец Омеги (Tornado_AnimationE_U @0x11bf3a4): ExplosionAttack ID 118, урон = FirstAttack × 3, Area = scale вихря, взрыв scale = Area·0.5 */
+  /** Конец Омеги (Tornado_AnimationE_U @0x11bf3a4): ExplosionAttack ID 118, урон = FirstAttack × 3, Area = scale вихря, взрыв scale = Area·0.5 + 0.5 (C_Battle_AllyExplosion.c:26654, case 0x76) */
   private omegaBoom(w: Wind) {
     // Stun/Freeze взрыва 118 = UnitApply_StunTime/FreezeTime вихря; для ApplyID 80 Bullet_Create case 0x50 кладёт в стек 0/0 (asm 0x103e7e0 [sp+0x50],[sp+0x48] = wzr) — оглушения/заморозки нет
-    const img = this.hasOrig() ? W.scene.add.image(w.x, w.y, F83[0]).setDepth(DEPTH.zone + 1).setScale(PX * w.sc * 0.5) : undefined;
+    const img = this.hasOrig() ? W.scene.add.image(w.x, w.y, F83[0]).setDepth(DEPTH.zone + 1).setScale(PX * (w.sc * 0.5 + 0.5)) : undefined;
     let gr: Phaser.GameObjects.Image | undefined;
     if (this.hasOrig()) {
       if (!W.scene.textures.exists('cy_white')) {
@@ -339,7 +345,7 @@ class Cyclone extends DataSpell {
       gr = W.scene.add.image(w.x, w.y, 'cy_white').setDisplaySize(720 * 2 * PX, 1280 * 2 * PX).setDepth(DEPTH.ground + 0.5)
         .setTint(0xcc3380).setAlpha(0.25).setBlendMode(Phaser.BlendModes.NORMAL);
     }
-    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set(), img, f: 0, ft: 0, gr });
+    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5 + 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set(), img, f: 0, ft: 0, gr });
   }
 
   // ———— создание (TornadoAttack) ————

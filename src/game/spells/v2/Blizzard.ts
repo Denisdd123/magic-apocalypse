@@ -145,12 +145,15 @@ class Blizzard extends DataSpell {
       const dist = (tau: number) => tr.step * Math.max(0, Math.min(tr.n, tau / TICK));
       const sc = U / TRAIL_W;
       const hd = dist(tr.land >= 0 ? tr.land : tr.t);
-      const hx = tr.x + tr.c * (hd + tr.ahead) * U, hy = tr.y + tr.s * (hd + tr.ahead) * U;
+      // след обрывается в точке взрыва: голова и точки не дальше конца пути (n тиков × step), «+1 ед. вперёд» не выходит за точку падения
+      const dMax = tr.step * tr.n;
+      const hdd = Math.min(hd + tr.ahead, dMax);
+      const hx = tr.x + tr.c * hdd * U, hy = tr.y + tr.s * hdd * U;
       const pts = tr.rope.points, alphas: number[] = [];
       for (let j = 0; j < TRAIL_N; j++) {
         // j = 0 — хвост (левый край текстуры), последний — голова
         const q = (TRAIL_N - 1 - j) / (TRAIL_N - 1);
-        const d = dist(tr.t - q * TRAIL_TIME) + tr.ahead + (j - (TRAIL_N - 1)) * 0.002;
+        const d = Math.min(dist(tr.t - q * TRAIL_TIME) + tr.ahead, dMax) + (j - (TRAIL_N - 1)) * 0.002;
         pts[j].x = (tr.x + tr.c * d * U - hx) / sc;
         pts[j].y = (tr.y + tr.s * d * U - hy) / sc;
         alphas.push(Math.max(0, 1 - q / T));
@@ -288,7 +291,7 @@ class Blizzard extends DataSpell {
     let tr: Trail | undefined;
     if (trailAhead !== undefined) {
       const pts = Array.from({ length: TRAIL_N }, () => ({ x: 0, y: 0 }));
-      const rope = W.scene.add.rope(x, y, 'bz_TrailD', undefined, pts, true).setDepth(DEPTH.top - 0.05).setBlendMode(Phaser.BlendModes.ADD);
+      const rope = W.scene.add.rope(x, y, 'bz_TrailD', undefined, pts, true).setDepth(DEPTH.fx - 0.1).setBlendMode(Phaser.BlendModes.ADD);
       tr = { rope, x: x - c * start * U, y: y - s * start * U, c, s, step, n, ahead: trailAhead, t: 0, land: -1 };
       this.trails.push(tr);
     }

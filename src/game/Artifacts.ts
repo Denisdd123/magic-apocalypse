@@ -190,9 +190,8 @@ const TICK: Record<number, () => void> = {
     const P = W.player, U = ORIG_U;
     W.enemies.grid.query(P.x, P.y, 300 * U, (e) => { if (Math.abs(e.x - P.x) <= 144 * U && Math.abs(e.y - P.y) <= 256 * U) W.enemies.stun(e, 2); });
     const cam = W.scene.cameras.main;
-    const r = W.scene.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0xffffff, 0.6).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.ground + 0.5);
-    let i = 0;
-    const ev = W.scene.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++i > 10) { r.destroy(); ev.remove(); } else r.setAlpha(0.6 - 0.06 * i); } });
+    const r = W.scene.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0xffffff, 1).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.ground + 0.5);
+    W.fx.fadeRect(r, 0.6, 0.06, 0, 10, 0.08);
   },
   176: () => { const r = 1 + ((Math.random() * 11) | 0); W.pickups.activate(r < 4 ? 'fury' : r < 7 ? 'invuln' : r < 10 ? 'cleanse' : 'greed'); }, // Play_RuneActive: Random(1,12) 3/3/3/2          // Ковчег Завета
   // Копьё Лонгина: Play_LonginusActive @0x1076xxx — без «Гадхэнд» (синергия 20) 3 удара через 0.5 с, с ней — 1 удар;
@@ -233,13 +232,7 @@ function longinusStrike(syn: boolean) {
   // подложка Гадхэнда: UI_WhiteGround 720×1280 × 2 (14.4 × 25.6 ед.), мёртвый цвет (0.1, 0, 0)
   if (syn) {
     const gr = sc.add.rectangle(x, y, 14.4 * U, 25.6 * U, 0x1a0000).setDepth(DEPTH.ground + 0.5).setAlpha(0.8);
-    let t = 0, i = 0;
-    W.artifacts.longinusT.push((dt) => {
-      t += dt;
-      while (t >= unityWait(0.08) && i < 20) { t -= unityWait(0.08); i++; if (i < 20) gr.setAlpha(0.8 - 0.04 * i); }
-      if (i >= 20) { gr.destroy(); return false; }
-      return true;
-    });
+    W.fx.fadeRect(gr, 0.8, 0.04, 0, 19, 0.08);
   }
   // коллайдеры и волна — тиком
   const hit1 = new Set<number>(), hit2 = new Set<number>();
@@ -730,13 +723,8 @@ export class ArtifactSet {
    *  цвет (0.33, 1, 0), альфа 0.22 − 0.022·i, i = 0..10 по 0.08 с, затем гаснет */
   private potionGround() {
     const sc = W.scene, U = ORIG_U;
-    const r = sc.add.rectangle(W.player.x, W.player.y, 14.4 * U, 25.6 * U, 0x54ff00, 0.22).setDepth(DEPTH.top);
-    const follow = () => r.setPosition(W.player.x, W.player.y);
-    sc.events.on('update', follow);
-    let i = 0;
-    sc.time.addEvent({ delay: 80, repeat: 10, callback: () => {
-      if (++i > 10) { sc.events.off('update', follow); r.destroy(); } else r.setAlpha(0.22 - 0.022 * i);
-    } });
+    const r = sc.add.rectangle(W.player.x, W.player.y, 14.4 * U, 25.6 * U, 0x54ff00, 1).setDepth(DEPTH.top);
+    W.fx.fadeRect(r, 0.22, 0.022, 0, 10, 0.08, () => W.player);
   }
 
   /** Orbs: подобрана сфера жизни на v лечения (до лечения) */
@@ -787,8 +775,7 @@ export class ArtifactSet {
     // цвет (0.3, 0.9, 1), альфа 0.2, затем 0.2 − 0.02·i, i = 1..10 по 0.08 с
     const cam = sc.cameras.main;
     const r = sc.add.rectangle(-cam.width, -cam.height, cam.width * 3, cam.height * 3, 0x4de6ff, 1).setOrigin(0).setScrollFactor(0).setDepth(DEPTH.top).setAlpha(0.2);
-    let j = 0;
-    sc.time.addEvent({ delay: 80, repeat: 10, callback: () => { if (++j > 10) r.destroy(); else r.setAlpha(0.2 - 0.02 * j); } });
+    W.fx.fadeRect(r, 0.2, 0.02, 0, 10, 0.08);
   }
 
   private genieN = 0;

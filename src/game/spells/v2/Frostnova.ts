@@ -32,6 +32,8 @@ function textures() {
 
 /** Explosion91_Animation: основной слой, _Sub и подложка EffectGround_IceNovaA (все материал EffectSprite = обычная альфа) */
 interface Rift { t: number; main: Phaser.GameObjects.Image; sub: Phaser.GameObjects.Image; gr: Phaser.GameObjects.Image }
+/** пик альфы подложки ульты 24 (было 0.25) */
+const GROUND_A = 0.12;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const rgbTint = (r: number, g: number, b: number) =>
   (Math.round(clamp01(r) * 255) << 16) | (Math.round(clamp01(g) * 255) << 8) | Math.round(clamp01(b) * 255);
@@ -238,8 +240,11 @@ class Frostnova extends DataSpell {
       // Sprite_EffectGround_IceNova (C_BattleField.unity): ребёнок юнита мага (Field_AllyUnit/1000), pos 0, scale 2,
       // спрайт UI_WhiteGround 720×1280 px / 100 ppu, сплошной белый → 14.4 × 25.6 ед. по центру мага (экран 14.5 ед. в высоту — края не видны).
       // Было: прямоугольник по кадру камеры в момент каста, стоял на месте → при беге видны края (отзыв 2026-12-16).
-      ground = W.scene.add.rectangle(W.player.x, W.player.y, 14.4 * U, 25.6 * U, 0xf0faff, 1).setAlpha(0.25).setDepth(0.5); // альфа — у объекта, иначе затухание ниже умножалось на 0.25
+      ground = W.scene.add.rectangle(W.player.x, W.player.y, 14.4 * U, 25.6 * U, 0xf0faff, 1).setAlpha(0).setDepth(0.5); // альфа — у объекта, иначе затухание ниже умножалось на 0.25
       this.ground = ground;
+      // Тип Б (2026-12-22): свет вокруг мага был слишком ярким — пик 0.25 → GROUND_A (≈ вдвое темнее), цвет прежний; плавный вход 0.15 с
+      const g0 = ground;
+      W.scene.tweens.add({ targets: g0, alpha: GROUND_A, duration: 150, ease: 'Sine.easeOut' });
     }
     for (let n = 0; n < N; n++) {
       const P = W.player;
@@ -263,7 +268,9 @@ class Frostnova extends DataSpell {
       if (n < N - 1) yield wait;
     }
     if (ground) {
-      for (let i = 1; i < 10; i++) { ground.setAlpha(0.25 - 0.025 * i); yield 0.04; }
+      W.scene.tweens.killTweensOf(ground);
+      const a0 = ground.alpha;   // плавный выход: те же 9 × 0.04 с, но 18 мелких шагов от текущей альфы до 0
+      for (let i = 1; i <= 18; i++) { ground.setAlpha(a0 * (1 - i / 18)); yield 0.02; }
       ground.destroy(); this.ground = null;
     }
   }

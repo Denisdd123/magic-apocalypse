@@ -19,7 +19,7 @@ export class Effects {
   private list: Fx[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
   /** ступенчатые эффекты оригинала (корутина: шаг dt, i = i0..n, альфа a0 − da·i) */
-  private steps: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image; full: boolean; t: number; dt: number; i0: number; n: number; a0: number; da: number; sc0?: number; sc?: number }[] = [];
+  private steps: { obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image; full: boolean; t: number; dt: number; i0: number; n: number; a0: number; da: number; sc0?: number; sc?: number; follow?: () => { x: number; y: number } }[] = [];
   constructor(private scene: Phaser.Scene) {}
 
   /**
@@ -27,8 +27,17 @@ export class Effects {
    * Play_Arise: белая, 0.5 − 0.025·i, i 0..19 по 0.03 с. Play_Rune_Clear_Effect: (0.7, 0.95, 1), 0.5 − 0.05·i, i 1..10 по 0.08 с.
    */
   screenFlash(color: number, a0: number, da: number, i0: number, n: number, dt: number) {
-    const r = this.scene.add.rectangle(0, 0, 1, 1, color, 1).setOrigin(0).setDepth(DEPTH.top).setAlpha(a0 - da * i0);
+    const r = this.scene.add.rectangle(0, 0, 1, 1, color, 1).setOrigin(0).setDepth(DEPTH.top).setAlpha(0);
     this.steps.push({ obj: r, full: true, t: 0, dt: unityWait(dt), i0, n, a0, da });
+  }
+
+  /**
+   * Подложка-прямоугольник (EffectGround_*: зелье, Колокол, Пружина, Гадхэнд): уже созданный r затухает как в оригинале (альфа a0 − da·i, i = i0..n по шагу dt),
+   * но с плавным входом и выходом (см. updateSteps). follow — подложка идёт за точкой каждый кадр.
+   */
+  fadeRect(r: Phaser.GameObjects.Rectangle, a0: number, da: number, i0: number, n: number, dt: number, follow?: () => { x: number; y: number }) {
+    r.setAlpha(0);
+    this.steps.push({ obj: r, full: false, t: 0, dt: unityWait(dt), i0, n, a0, da, follow });
   }
 
   /**
@@ -48,9 +57,14 @@ export class Effects {
       f.t += dt;
       const k = f.i0 + Math.floor(f.t / f.dt);
       if (k > f.n) { f.obj.destroy(); this.steps.splice(i, 1); continue; }
-      const a = Math.max(0, f.a0 - f.da * k);
+      // плавный вход/выход: пик альфы прежний, общая длительность прежняя; вход ≤ 0.12 с, выход ≤ 0.2 с (не более трети всего времени)
+      const T = (f.n - f.i0 + 1) * f.dt, fin = Math.min(0.12, T * 0.3), fout = Math.min(0.2, T * 0.35);
+      const env = Math.max(0, Math.min(1, f.t / fin, (T - f.t) / fout));
+      const a = Math.max(0, f.a0 - f.da * k) * env;
+      if (f.follow) { const p = f.follow(); f.obj.setPosition(p.x, p.y); }
       if (f.full) (f.obj as Phaser.GameObjects.Rectangle).setPosition(v.x, v.y).setSize(v.width, v.height).setAlpha(a);
-      else f.obj.setAlpha(a).setScale((f.obj.getData('k') as number) * (f.sc0! + f.sc! * k));
+      else if (f.sc0 === undefined) f.obj.setAlpha(a);
+      else f.obj.setAlpha(a).setScale((f.obj.getData('k') as number) * (f.sc0 + f.sc! * k));
     }
   }
 

@@ -141,8 +141,9 @@ export class Ground {
         if (this.cells.has(key)) continue;
         let im = this.free.pop();
         const tex = `land${this.type}${VARS[hash(k, m, this.seed) & 3]}`;
-        // +2 px нахлёст: без него при повороте 90/270 (Land13/14) и дробном масштабе камеры между плитками светятся стыки (скрин Дениса 2026-12-21)
-        if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX * (512 + 2) / 512).setDepth(DEPTH.ground); this.all.add(im); }
+        // Стыки Land13/14 (2026-12-21) были не из-за зазора: крайний ряд пикселей lossy-webp (Land14DecoB, ряд 0) был искажён и, при нахлёсте 7 px, рисовал линию поверх соседа.
+        // Тайлы перекодированы без потерь из PNG оригинала — нахлёст не нужен.
+        if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX).setDepth(DEPTH.ground); this.all.add(im); }
         else im.setTexture(tex).setVisible(true);
         // Unity поворачивает против часовой, Phaser — по часовой (y вниз): знак минус
         im.setTint(this.tint);
