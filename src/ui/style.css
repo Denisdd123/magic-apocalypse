@@ -925,3 +925,15 @@ button:disabled { opacity: 0.38; }
 .ubguide.b { background: rgba(0, 0, 0, 0.725); }
 .levelup:has(> .ubguide.a) .mergebtn { z-index: 4; }
 .combolist > .ubbtn { z-index: 4; }
+
+/* Play_AreaOpen_NameEffect: имя зоны (0,150) 720×100, шрифт 50; линия AreaProgressBarA 300×5 ×.88 на (0,−50) от текста.
+   Альфа 15 шагов по 0.04 с (0.6 с) ↑, 0.54 с держится, 0.64 с ↓ — всего 1.78 с. Без нажатий. */
+.areaname { position: absolute; inset: 0; pointer-events: none; z-index: 6; --v: calc(var(--app-h, 100lvh) / 1280); opacity: 0; animation: areaNameFx 1.78s linear forwards; }
+.areaname > p { position: absolute; left: 50%; top: calc(50% - var(--v) * 150); width: calc(var(--u) * 720); margin: 0; transform: translate(-50%, -50%); text-align: center; font-family: var(--font); font-size: calc(var(--u) * 50); line-height: 1.2; color: #fff; text-shadow: 0 0 4px #000, 0 0 8px #000; }
+.areaname > i { position: absolute; left: 50%; top: calc(50% - var(--v) * 100); width: calc(var(--u) * 264); height: calc(var(--u) * 4.4); transform: translate(-50%, -50%); background: center / 100% 100% no-repeat; }
+@keyframes areaNameFx { 0% { opacity: 0; } 33.7% { opacity: 1; } 64% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Окно сундука: Img_EffectGround_Chest (заливка при открытии, chest.ts chestEffect) и плашка Img_SynergySheetGround под значком синергии */
+.modal.chest .cfx { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.modal.chest .chip.syn::before, .shop .chip.syn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 137.7%; height: 163%; transform: translate(-50%, -50%); background: #000; -webkit-mask: var(--sheet) 0 0 / 100% 100% no-repeat; mask: var(--sheet) 0 0 / 100% 100% no-repeat; pointer-events: none; } /* 190×225 при кольце 128×1.08 */
+.modal.chest .chip.syn.full::before, .shop .chip.syn.full::before { background: #090909; }

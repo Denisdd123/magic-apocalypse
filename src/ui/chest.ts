@@ -77,7 +77,9 @@ export function synChip(s: SynergyDef, plus: 0 | 1) {
   const f = Math.min(1, n / max);
   // полный адрес: «/art/…» на Pages (подпапка репо) даёт 404, а относительный в CSS-переменной считается от assets/
   const ring = `url('${new URL(`art/ui/synnum${Math.min(5, Math.max(1, max))}.webp`, document.baseURI).href}')`;
-  return `<button class="chip syn${f >= 1 ? ' full' : ''}" data-s="${s.id}" title="${esc(s.name)}" style="--f:${f};--ring:${ring}">${artIcon(s, 'ci')}<i class="snb"></i><i class="snw"><i class="snf"></i></i></button>`;
+  // Img_SynergySheetGround: плашка Sheet_Artifact 190×225 под значком, чёрная; собрана — (.035,.035,.035)
+  const sheet = `url('${new URL('art/ui/sheet_artifact.webp', document.baseURI).href}')`;
+  return `<button class="chip syn${f >= 1 ? ' full' : ''}" data-s="${s.id}" title="${esc(s.name)}" style="--f:${f};--ring:${ring};--sheet:${sheet}">${artIcon(s, 'ci')}<i class="snb"></i><i class="snw"><i class="snf"></i></i></button>`;
 }
 
 /** «□» в строках таблицы: строка 6 — текущий показатель артефакта (нет артефакта — строки нет); 218/222 — мана за покупку */
@@ -104,12 +106,32 @@ const CHEST: Record<number, [string, string]> = {
   9: ['Обелиск', '#f0e6d6'], 10: ['Обелиск', '#f0e6d6'], 11: ['Сломанный обелиск', '#a0a0a0'],
 };
 
+/**
+ * Play_ChestEffect / Play_ChestLuckEffect (V_Artifact_Manager @01231880 / @01231a98): полноэкранная заливка Img_EffectGround_Chest
+ * (720×1280, без спрайта — белая) при открытии окна (Create_Artifact, рядом с Play_LimitGround). Шаг 0.03 с (realtime):
+ * обычный сундук — цвет (1, 1, .8), 11 кадров, α .1 − .01·i; «удача» (IsChestLuck: чёрный ящик, обелиски 9/10) — (1, .95, .75), 13 кадров, α .12 − .01·i.
+ * Кадры с i=0 и далее; после последнего — выключается.
+ */
+function chestEffect(el: HTMLElement, luck: boolean) {
+  const n = luck ? 13 : 11, a0 = luck ? 0.12 : 0.1;
+  el.style.background = luck ? 'rgb(255,242,191)' : 'rgb(255,255,204)';
+  let i = 0;
+  const step = () => {
+    if (!el.isConnected || i >= n) { el.remove(); return; }
+    el.style.opacity = String(Math.round((a0 - 0.01 * i) * 100) / 100);
+    i++;
+    setTimeout(step, 30);
+  };
+  step();
+}
+
 export interface ChestOpts { type: number; title?: string; keys: number; onReroll?: () => void; onDiscard: () => void; onQuit?: () => void }
 
 export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => void, opts: ChestOpts) {
   clearModals();
   const [title, color] = CHEST[opts.type];
   const m = div(opts.type >= 9 ? 'modal chest obelisk' : 'modal chest', `
+    <div class="cfx"></div>
     <div class="cbg"><i></i><i></i><i></i><i></i></div>
     <button class="cbtn cexcl" aria-label="Характеристики">!</button>
     <button class="cbtn cman" aria-label="Пауза"><img src="art/ui/chest_man.webp" alt=""></button>
@@ -119,6 +141,7 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
     <div class="ccards"></div>
     <div class="cinfo"><div class="hint">Выберите желаемый артефакт</div></div>
     <button class="take get" disabled>Получить</button>${opts.onReroll ? `<button class="take reroll">Обновить <span>(Доступно: ${opts.keys})</span></button>` : ''}`);
+  chestEffect(m.querySelector<HTMLElement>('.cfx')!, opts.type === 6 || opts.type >= 9 && opts.type <= 10);
   const cards = m.querySelector('.ccards')!;
   const info = m.querySelector('.cinfo')!;
   const take = m.querySelector('.take') as HTMLButtonElement;

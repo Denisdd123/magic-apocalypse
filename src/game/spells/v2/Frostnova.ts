@@ -133,9 +133,10 @@ class Frostnova extends DataSpell {
     const sc = base * area * PX;
     if (base === 1.2) {
       // Explosion117_Animation (frostnova.md «7-й круг»): как 87 — 8 кадров по 0.03 с, z = Random(0, 361)°.
-      // TODO ульта 24: вид ульты — спрайтов Explosion117_01..08 нет в game/public, берём Explosion87; цвет кадров 1/2/7/8 не снят — тинт как у 87
+      // Цвета по состояниям MoveNext d__137 (C_Battle_AllyExplosion.c:5449+): кадр 1 (1,1,1,0.85); 2–6 (0.94,0.98,1,0.85); 7 α0.7; 8 α0.5.
+      // Спрайтов Explosion117_01..08 в ресурсах оригинала нет (find по research/ и Assets/) — берём кадры Explosion87.
       W.fx.anim(x, y, EX87, 0.03, 0.03, sc, sc, {
-        hook: (img, _t, f) => { img.setRotation(rot).setTint(f === 0 ? 0xe7faff : 0xbcf0ff).setAlpha(0.9); },
+        hook: (img, _t, f) => { img.setRotation(rot).setTint(f === 0 ? 0xffffff : 0xf0faff).setAlpha(f === 7 ? 0.5 : f === 6 ? 0.7 : 0.85); },
       });
     } else if (base === 1.45) {
       // Explosion87_Animation: 8 кадров по 0.03 с (01 — окно коллайдера), поворот z = Random(0, 361)°, масштаб area (с k) × 1.45;

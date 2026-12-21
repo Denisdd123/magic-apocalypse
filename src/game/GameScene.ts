@@ -1,4 +1,5 @@
 import { ultGuideReset } from '../ui/ultbook';
+import { showAreaName, hideAreaName } from '../ui/areaName';
 import Phaser from 'phaser';
 import { DEPTH, VIEW_H, VIEW_W } from '../config';
 import { makeTextures } from '../textures';
@@ -220,6 +221,7 @@ export class GameScene extends Phaser.Scene {
     this.hud = new Hud(() => this.openPause());
     this.joy = new Joystick(document.getElementById('game')!);
     this.paused = false; this.inModal = false; this.running = true;
+    showAreaName(W.waves.areas.mapKey);   // Play_AreaOpen_NameEffect после первого осветления (c:5163)
     if (import.meta.env.DEV) { (window as any).W = W; (window as any).SPELLS = SPELLS; } // для отладки
   }
 
@@ -227,6 +229,7 @@ export class GameScene extends Phaser.Scene {
   private cleanupRun() {
     if (!this.running) return;
     this.running = false;
+    hideAreaName();
     W.book?.destroy();
     W.test = null;
     this.tbar?.destroy(); this.tbar = null;

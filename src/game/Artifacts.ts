@@ -708,8 +708,7 @@ export class ArtifactSet {
     if (this.nums.has(54) && this.ffCd <= 0) {                                                    // Силовое поле
       this.ffCd = 60 * this.artCdMul();
       P.invulnT = Math.max(P.invulnT, 3);
-      W.fx.burst(P.x, P.y, 30, 0x8fd8ff, 0.4, 'ring');
-      return 0;
+      return 0; // эффекта у мага в оригинале нет (кольцо-заглушка убрано)
     }
     if (this.nums.has(94)) d = Math.min(d, s.maxHp * 0.3);                                        // Барьер
     if (this.extraHp > 0) { const t = Math.min(this.extraHp, d); this.extraHp -= t; d -= t; }   // Жизненный щит
@@ -721,8 +720,23 @@ export class ArtifactSet {
     if (!this.synNums.has(34) || W.stats.revives > 0 || Math.random() >= 0.3) return false;
     const P = W.player;
     P.hp = W.stats.maxHp; P.invulnT = Math.max(P.invulnT, 3);
-    W.fx.burst(P.x, P.y, 80, 0xffffff, 0.6, 'ring');
+    // Play_Unit_Death @0x118b…: ApplyAriseRan → Play_Arise (белая вспышка на весь экран) + Unit_AriseDivine (+4 с) — как обычное воскрешение
+    P.invulnT = Math.max(P.invulnT, 0) + 1; // к уже заданным 3 с → 4 с
+    W.fx.screenFlash(0xffffff, 0.5, 0.025, 0, 19, 0.03);
     return true;
+  }
+
+  /** Play_HpPotionEffect (C_Battle_AllyUnit.c:12619): Sprite_EffectGround_HpPotion = UI_WhiteGround 720×1280 × 2 (14.4 × 25.6 ед.) на маге, z −9 (поверх юнитов),
+   *  цвет (0.33, 1, 0), альфа 0.22 − 0.022·i, i = 0..10 по 0.08 с, затем гаснет */
+  private potionGround() {
+    const sc = W.scene, U = ORIG_U;
+    const r = sc.add.rectangle(W.player.x, W.player.y, 14.4 * U, 25.6 * U, 0x54ff00, 0.22).setDepth(DEPTH.top);
+    const follow = () => r.setPosition(W.player.x, W.player.y);
+    sc.events.on('update', follow);
+    let i = 0;
+    sc.time.addEvent({ delay: 80, repeat: 10, callback: () => {
+      if (++i > 10) { sc.events.off('update', follow); r.destroy(); } else r.setAlpha(0.22 - 0.022 * i);
+    } });
   }
 
   /** Orbs: подобрана сфера жизни на v лечения (до лечения) */
@@ -861,7 +875,7 @@ export class ArtifactSet {
       this.potionCd = 50 * this.artCdMul();
       if (this.synNums.has(40)) P.heal(s.maxHp * 0.5);
       else { this.potionLeft = s.maxHp * 0.5; this.potionT = 3; }
-      W.fx.burst(P.x, P.y, 26, 0x6bff8a, 0.5, 'ring');
+      this.potionGround();
     }
     if (this.potionT > 0 && !P.dead) {
       const step = Math.min(dt, this.potionT);

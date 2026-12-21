@@ -1,4 +1,5 @@
 import { W } from './World';
+import { showAreaName } from '../ui/areaName';
 
 /**
  * Смена карты (зоны 12–14) — порт `C_Battle_Manager`: Start (набор Area_SpecialVal01…10), Create_UnitEnemy_StartLoop
@@ -113,6 +114,7 @@ export class Areas {
       this.land().prefetch(this.landSprite(this.target));
       this.phase = 'out'; this.fade = 0;
     } else { this.phase = 'wait'; this.t = -1; }   // зоны 1–11: ждёт 1 с, затем 2 с (state 4 → 5)
+    // зоны 1–11: Play_AreaChange ждёт 1 с и идёт к торговцу (c:5694, AreaID < 12) — имени зоны нет; NameEffect (c:5917) только в ветке ≥ 12
     // зона 14, ур. 1, AreaChangeNum ≥ 5: волны 5 и 6 → мобы 39 и 40 (Play_AreaChange c:5593)
     this.enemyVar = 0;
     if (this.zone === 14 && this.level === 1 && W.waves.areaChangeNum >= 5) {
@@ -137,6 +139,7 @@ export class Areas {
         const lt = this.landType(this.target);
         L.setLand(this.landSprite(this.target), lt === 13 || lt === 14);
         L.setWeather(this.target);
+        showAreaName(this.target);   // Play_AreaChange c:5917: Play_AreaOpen_NameEffect, затем пауза 0.5 с
         this.phase = 'hold'; this.t = 0; this.step = 0;
       }
     } else if (this.phase === 'hold') {

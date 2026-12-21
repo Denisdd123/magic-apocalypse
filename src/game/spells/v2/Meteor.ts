@@ -51,7 +51,7 @@ const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 }
 const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04 };   // Delay_BoxCollider = Delay_ExplosionAni = 0.04 (case 0x19, SpecialVar03 = 1, c:25509)
 /** ульта 5: ускорение падения (Тип Б, 2026-12-17) */
 const ULT5_FALL = 1.25;
-const TR_H: Trail = { time: 0.8, color: 0xff1601 };   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); TODO ульта 5: цвет Material_MeteorH не найден — взят от MeteorD
+const TR_H: Trail = { time: 0.8, color: 0xff0101 };   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); Material_MeteorH._Color = (1, 0.0039, 0.0039, 1) (Assets/Material/Material_MeteorH.mat; _MainTex = MeteorH1, Mode 2 fade)
 const TR_H5: Trail = { ...TR_H, time: TR_H.time / ULT5_FALL };
 // ульта 35 «Гигантский удар» (ID 93, SpecialVar03 = 1, case 0x5d): Area_Plus 1.5, коллайдер (7.5, 10, 4) center (0, 0.5, 5), StunTime 0.15 (C_Battle_AllyExplosion.c:26194+)
 const XPU: Expl = { base: 0.23, plus: 1.5, cw: 7.5, ch: 10, cy: 0.5, fr: EX93, stun: 0.15 };

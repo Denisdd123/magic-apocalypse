@@ -360,7 +360,8 @@ class Eshock extends DataSpell {
    * Геометрия и кадры — как у 472 (ElectricB): коллайдер высота 0.85, корень +0.8 ед. вперёд (+0.45 первому), SV = Random(2,5)·10;
    * масштаб (S·0.9 + 0.185, S·0.8 + c); на шаге 7 при SV ≥ 10 — ОДНА ветка из EndPoint01 (не две, урон не падает ×0.8, размер ×0.925), SV − 9.
    * Паузы шагов: 0.03 0.03 0.03 0.04 0.05 0.03 0.05 0.05 0.03 0.05 0.04 0.03 0.03 0.03. Урон ×12 (levelup.md §7b, строка 34) поверх ×8 слияния.
-   * TODO ульта 34: константа y-масштаба (S·0.8 + ?) в декомпиляции потеряна (fVar38) — взято 0.185 как у x; BulletSize — как у ID 92 (ElectricSize);
+   * y-масштаб = S·0.8 + 0.2: в декомпиляции слагаемое — безымянная fVar38 = регистр s8, который общий пролог BulletAttack (asm 0x102d0b4: ldr s8,[0x636248]) загружает константой 0.2 до таблицы переходов
+   * (0x102d12c); в ветке 0x72 (asm 0x1031ce0: fadd s1, s3, s8) s8 не меняется. x-масштаб S·0.9 + 0.185 (0x636 0xb4). BulletSize — как у ID 92 (ElectricSize);
    * вид ульты 34 — спрайтов Incinerate (SpriteList[16] ID 114) нет, берём Incinerate16 (кадры 472, та же сетка шагов).
    */
   private *arc(px: number, py: number, ang: number, bs = this.size, chain = -1, vx = px, vy = py): Generator<number, void, unknown> {
@@ -368,7 +369,7 @@ class Eshock extends DataSpell {
     const c = Math.cos(ang), s = Math.sin(ang);
     let ox = px + c * 0.8 * U, oy = py + s * 0.8 * U;
     if (chain === -1) { ox += c * 0.45 * U; oy += s * 0.45 * U; chain = (2 + ((Math.random() * 3) | 0)) * 10; }
-    const sx = bs * 0.9 + 0.185, sy = bs * 0.8 + 0.185;
+    const sx = bs * 0.9 + 0.185, sy = bs * 0.8 + 0.2;
     const sh = this.add(ox, oy, ang, sx, dmg, 0.85 * sy / 2 * U, I16[0]);
     sh.on = true;
     const W_ = [0.03, 0.03, 0.03, 0.04, 0.05, 0.03, 0.05, 0.05, 0.03, 0.05, 0.04, 0.03, 0.03, 0.03];

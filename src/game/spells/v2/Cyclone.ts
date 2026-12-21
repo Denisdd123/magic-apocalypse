@@ -139,7 +139,7 @@ class Cyclone extends DataSpell {
   /** ульта 10 «Тьма»: Apply_TornadoCastNumB (Play_Void) — каждый второй каст силён */
   private voidAlt = false;
   /** взрывы ульты 14 (Explosion118_Animation_A): коллайдер растёт по кадрам */
-  private booms: { x: number; y: number; sc: number; dmg: number; t: number; i: number; hits: Set<number>; img?: Phaser.GameObjects.Image; f?: number; ft?: number }[] = [];
+  private booms: { x: number; y: number; sc: number; dmg: number; t: number; i: number; hits: Set<number>; img?: Phaser.GameObjects.Image; f?: number; ft?: number; gr?: Phaser.GameObjects.Image }[] = [];
 
   private get size(): number { return Math.round(100 + this.pctOf('size') + W.stats.size * 100) / 100; }
   private get pSpeed(): number { return Math.max(0.2, this.cdOrig(this.data.base.cd ?? 3.5) * this.cdGlobal); }
@@ -154,7 +154,7 @@ class Cyclone extends DataSpell {
   destroy() {
     for (const w of this.winds) { w.img.destroy(); w.aura?.destroy(); }
     for (const i of this.pool) i.destroy();
-    this.winds = []; this.pool = []; this.co = null; for (const b of this.booms) b.img?.destroy(); this.booms = [];
+    this.winds = []; this.pool = []; this.co = null; for (const b of this.booms) { b.img?.destroy(); b.gr?.destroy(); } this.booms = [];
     this.bolts.destroy();
   }
 
@@ -170,7 +170,13 @@ class Cyclone extends DataSpell {
         boxDamage(b.x, b.y, 0, h, h, b.dmg, this.def.id, b.hits);
         b.i++;
       }
-      // вид: Explosion83 по паузам _A, масштаб +0.015 за 0.03 с (_B); TODO ульта 14: подложка EffectGround_TornadoA (0.8, 0.2, 0.5) не рисуется
+      // вид: Explosion83 по паузам _A, масштаб +0.015 за 0.03 с (_B); подложка EffectGround_TornadoA (Explosion118_Animation_B, C_Battle_AllyExplosion.c:6192):
+      // UI_WhiteGround 720×1280 ×2, цвет (0.8, 0.2, 0.5), α = 0.25 − 0.0125·i, i = 0..20 по unityWait(0.03), затем выкл.
+      if (b.gr) {
+        const i = Math.floor(b.t / unityWait(0.03));
+        if (i > 20) { b.gr.destroy(); b.gr = undefined; }
+        else b.gr.setAlpha(Math.max(0, 0.25 - 0.0125 * i));
+      }
       if (b.img) {
         while (b.f! < F83.length && b.t >= b.ft! + F83_DT[b.f!]) { b.ft! += F83_DT[b.f!]; b.f!++; }
         if (b.f! >= F83.length) { b.img.destroy(); b.img = undefined; }
@@ -179,7 +185,7 @@ class Cyclone extends DataSpell {
           b.img.setTexture(F83[b.f!]).setScale(PX * (b.sc + 0.015 * Math.floor(b.t / 0.03))).setTint(Phaser.Display.Color.GetColor(255, Math.round(g * 255), Math.round(bl * 255)));
         }
       }
-      if (b.i >= BOOM.length && !b.img) { this.booms[i] = this.booms[this.booms.length - 1]; this.booms.pop(); }
+      if (b.i >= BOOM.length && !b.img && !b.gr) { this.booms[i] = this.booms[this.booms.length - 1]; this.booms.pop(); }
     }
     for (let i = this.winds.length - 1; i >= 0; i--) {
       const w = this.winds[i];
@@ -311,19 +317,29 @@ class Cyclone extends DataSpell {
   /**
    * Ульта 14 «Омега» (levelup.md §7b-числа): TornadoDamage = BaseDamage × (100 + MTimeU)% × clamp × Attack × 50 — длительность превращается в урон,
    * бонус урона слияния ×10 заменяется (процент урона заклинания в формуле не участвует). MTimeU — как в holeDmg: % длительности + общий.
-   * TODO ульта 14: clamp (100 − MTimeD) не учтён (понижения длительности нет в нашей модели); % урона заклинания/магии в формуле отсутствует (по библии) — проверить на живом.
+   * clamp (100 − MTimeD)%: отрицательные 'duration'-моды (как у dmg38u в Ray.ts) идут в MTimeD, положительные — в MTimeU. % урона заклинания/магии в формуле отсутствует (по библии).
    */
   private omegaDmg(): number {
-    const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
-    const pct = (this.data.base.dmgPct ?? 100) * (1 + time / 100) * 50 * this.dmgMul * this.castDmg * classDmgMul(this.data.key);
+    let time = (W.stats.durMul - 1) * 100, down = 0;
+    for (const m of this.mods()) if (m.stat === 'duration' && m.op === 'pct') { if (m.v >= 0) time += m.v; else down -= m.v; }
+    const pct = (this.data.base.dmgPct ?? 100) * (1 + time / 100) * Math.max(0.01, 1 - down / 100) * 50 * this.dmgMul * this.castDmg * classDmgMul(this.data.key);
     return W.stats.spellDamage(pct, 1 + W.stats.comboDmg, true);
   }
 
   /** Конец Омеги (Tornado_AnimationE_U @0x11bf3a4): ExplosionAttack ID 118, урон = FirstAttack × 3, Area = scale вихря, взрыв scale = Area·0.5 */
   private omegaBoom(w: Wind) {
-    // TODO ульта 14: оглушение/заморозка вихря не перенесены
+    // Stun/Freeze взрыва 118 = UnitApply_StunTime/FreezeTime вихря; для ApplyID 80 Bullet_Create case 0x50 кладёт в стек 0/0 (asm 0x103e7e0 [sp+0x50],[sp+0x48] = wzr) — оглушения/заморозки нет
     const img = this.hasOrig() ? W.scene.add.image(w.x, w.y, F83[0]).setDepth(DEPTH.zone + 1).setScale(PX * w.sc * 0.5) : undefined;
-    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set(), img, f: 0, ft: 0 });
+    let gr: Phaser.GameObjects.Image | undefined;
+    if (this.hasOrig()) {
+      if (!W.scene.textures.exists('cy_white')) {
+        const g = W.scene.make.graphics({ x: 0, y: 0 }, false);
+        g.fillStyle(0xffffff, 1); g.fillRect(0, 0, 4, 4); g.generateTexture('cy_white', 4, 4); g.destroy();
+      }
+      gr = W.scene.add.image(w.x, w.y, 'cy_white').setDisplaySize(720 * 2 * PX, 1280 * 2 * PX).setDepth(DEPTH.ground + 0.5)
+        .setTint(0xcc3380).setAlpha(0.25).setBlendMode(Phaser.BlendModes.NORMAL);
+    }
+    this.booms.push({ x: w.x, y: w.y, sc: w.sc * 0.5, dmg: w.dmg * 3, t: 0, i: 0, hits: new Set(), img, f: 0, ft: 0, gr });
   }
 
   // ———— создание (TornadoAttack) ————

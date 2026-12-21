@@ -220,6 +220,7 @@ export class Pickups {
 
   update(dt: number) {
     if (this.runeGround?.visible) this.runeGround.setPosition(W.player.x, W.player.y);
+    this.tickTreeGround(dt);
     const P = W.player;
     const view = camViewNow(this.scene);
     for (let i = this.items.length - 1; i >= 0; i--) {
@@ -285,7 +286,9 @@ export class Pickups {
   activate(r: RuneType, showFx = true) {
     const P = W.player, s = W.stats;
     const dur = RUNES[r].dur * (1 + s.runeDur);
-    W.fx.burst(P.x, P.y, 60, RUNES[r].tint, 0.5, 'ring');
+    // Start_Rune_Attack/Obtain, Unit_Rune_DefenceDivine: Start_TextEffect(название руны, цвет (1, 0.9, 0.5), шрифт 19) над магом; кольца в оригинале нет.
+    // Руна очищения: только Play_Rune_Clear_Effect (ниже). Obj_AllObtain_ManaBall (0.05 с, магнит) — SpriteRenderer без спрайта, только коллайдер.
+    if (showFx && r !== 'cleanse') this.popText(RUNES[r].name);
     switch (r) {
       // Unit_StatBuff: атака +0.5 к сумме множителя, скорость +25
       case 'fury': s.runeAmp = 0.5; s.runeSpeed = 0.25; this.setRuneGround(0xff4d80); break;
@@ -334,6 +337,40 @@ export class Pickups {
     const P = W.player;
     P.hp = W.stats.maxHp;
     this.treeN += 25; this.treeT = 0;
-    W.fx.burst(P.x, P.y, 80, 0x6dff8a, 0.5, 'ring');
+    // Play_Obtain_WorldTreeOrb_Effect (C_Battle_AllyUnit.c:17690): Sprite_EffectGround_WorldTreeOrb (UI_WhiteGround ×2 = 14.4×25.6 ед., z 70, на маге),
+    // цвет (0.5, 1, 0.8), α = 0.2 − 0.0067·i, i 0..30 по 0.05 с (1.5 с затухания), затем выключается; кольца в оригинале нет.
+    this.treeGround ??= this.scene.add.rectangle(0, 0, 14.4 * ORIG_U, 25.6 * ORIG_U, 0x80ffcc, 0.2).setDepth(DEPTH.ground + 1.6).setVisible(false);
+    this.treeI = 0; this.treeA = 0; this.treeGround.setVisible(true).setFillStyle(0x80ffcc, 0.2).setPosition(P.x, P.y);
+  }
+
+  private treeGround?: Phaser.GameObjects.Rectangle; private treeI = 99; private treeA = 0;
+  private tickTreeGround(dt: number) {
+    const g = this.treeGround; if (!g?.visible) return;
+    this.treeA += dt;
+    while (this.treeA >= 0.05) { this.treeA -= 0.05; this.treeI++; }
+    if (this.treeI > 30) { g.setVisible(false); return; }
+    g.setPosition(W.player.x, W.player.y).setFillStyle(0x80ffcc, Math.max(0, 0.2 - 0.0067 * this.treeI));
+  }
+
+  /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */
+  private popText(str: string) {
+    const sc = this.scene, k = 4, UIPX = (14.5 * ORIG_U) / 1280, P = W.player;
+    const t = sc.add.text(0, 0, str, { fontFamily: 'Kurale, "Noto Sans Display", serif', fontSize: `${19 * k}px`, color: '#ffffff', stroke: '#2a1e05', strokeThickness: 2 * k })
+      .setOrigin(0.5).setScale(UIPX / k).setDepth(DEPTH.player + 5);
+    const st = { i: 0, acc: 0 };
+    const place = () => {
+      const c = Math.max(0, Math.min(1, 0.3 - 0.04 * st.i));
+      t.setPosition(P.x, P.y - (55 + 1.33 * st.i) * UIPX)
+        .setTint(Phaser.Display.Color.GetColor(255, Math.min(255, (0.9 + c) * 255) | 0, Math.min(255, (0.5 + c) * 255) | 0))
+        .setAlpha(Math.max(0, Math.min(1, 2 - 0.08 * st.i)));
+    };
+    place();
+    const ev = (_t: number, dms: number) => {
+      st.acc += dms / 1000;
+      while (st.acc >= 0.03) { st.acc -= 0.03; st.i++; }
+      if (st.i > 25 || !t.active) { sc.events.off('update', ev); t.destroy(); return; }
+      place();
+    };
+    sc.events.on('update', ev);
   }
 }

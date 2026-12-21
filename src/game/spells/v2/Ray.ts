@@ -279,8 +279,10 @@ class Ray extends DataSpell {
     let vsy = sy, dotK = ((S - 0.5) * 0.8 + 0.5) * 0.7;
     if (mode === 'c58') dotK = S * 0.5 + 0.3;
     if (mode === 'c4' || mode === 'c16') { vsy = 1; dotK = 1; }
-    // ульта 16: BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5097): толщина спрайта (Transform_ObjBulletSprite) y = 1.5 при n<7, 1.7 при n>=7. Хитбокс не трогаем (коллайдер на другом объекте; TODO ульта 16: не доказано, масштабируется ли он)
-    if (mode === 'c16' && this.ult(16)) vsy = this.c16n() < 7 ? 1.5 : 1.7;
+    // ульта 16: BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5097): Transform_ObjBulletSprite.localScale.y = 1.5 при n<7, 1.7 при n>=7.
+    // Коллайдер BoxCollider_ObjArcaneRaySprite (10.5 × 0.3, center x 0.85) висит на ТОМ ЖЕ объекте (GO 2003 = Obj_BulletSprite, сцена C_BattleField.unity:
+    // Transform 2589 и BoxCollider 2821 → m_GameObject 2003), поэтому толщина хитбокса растёт вместе со спрайтом: 0.3 × 1.5 / 1.7.
+    if (mode === 'c16' && this.ult(16)) { vsy = this.c16n() < 7 ? 1.5 : 1.7; sy = vsy; }
     if (mode === 'c38') { vsy = ((S - 0.5) * 0.85 + 0.5) * 1.15 + 0.75; dotK = (S - 0.5) * 0.85 + 0.5; }
     if (mode === 'u38') dotK = (S - 0.5) * 0.5 + 0.5;
     const rotating = mode === 'hyper' || mode === 'c16';

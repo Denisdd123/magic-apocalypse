@@ -29,11 +29,18 @@ export const BLIZZARD_LOAD: [string, string][] = [
   ...[...EX17F, ...EX34F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.webp`]),
   ...[...NEEDLE_C, ...NEEDLE_D, ...EX29F, ...EX81F, ...EX105F].map((k): [string, string] => [k, `vfx/blizzard/orig/${k.slice(3)}.webp`]),
   ...EX50F.map((k): [string, string] => [k, `vfx/incinerate/orig/${k.slice(3)}.webp`]),
+  // текстура шлейфа ульты 51: Material_BlizzardD._MainTex = Shader_BlizzardD (490×110, без потерь)
+  ['bz_TrailD', 'vfx/blizzard/orig/Shader_BlizzardD.webp'],
 ];
 /** кадр сосульки меняется каждые 0.04 с (BlizzardA/B_AnimationA) */
 const NEEDLE_DT = 0.04;
 /** Sprite_Blizzard (общий для A–E): цвет (1,1,1,0.882); материал EffectSprite_Mat — обычная альфа (Src 1 / Dst 0) */
 const SPRITE_BLIZZARD_A = 0.882;
+
+/** шлейф TrailRenderer (Trail_Explosion у BlizzardE: время 0.6 с, ширина 1 ед. = scene 2843, Material_BlizzardD — аддитив, градиент α 1 → 0 по длине;
+ *  после посадки последний ключ градиента (0, t=1) ×0.8 каждые 0.03 с ×8 шагов, затем объект гаснет — BlizzardE_AnimationB, C_Battle_AllyExplosion.c:1511) */
+interface Trail { rope: Phaser.GameObjects.Rope; x: number; y: number; c: number; s: number; step: number; n: number; ahead: number; t: number; land: number }
+const TRAIL_N = 10, TRAIL_TIME = 0.6, TRAIL_W = 110;
 
 interface Vis { img: Phaser.GameObjects.Image; t: number; step: (v: Vis, dt: number) => boolean }
 
@@ -62,6 +69,7 @@ const WIN81 = 0.03 + 8 * 0.05;
 class Blizzard extends DataSpell {
   private co: Co | null = null;
   private vis: Vis[] = [];
+  private trails: Trail[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
   private frzRes = new Map<number, number>();
   /** 506: флаг «метель идёт», стек и таймер ColdSeason */
@@ -91,6 +99,8 @@ class Blizzard extends DataSpell {
     this.dim?.destroy(); this.dim = null;
     this.rain = [];
     for (const v of this.vis) v.img.destroy();
+    for (const tr of this.trails) tr.rope.destroy();
+    this.trails = [];
     for (const i of this.pool) i.destroy();
     this.vis = []; this.pool = []; this.co = null; this.frzRes.clear();
   }
@@ -109,6 +119,7 @@ class Blizzard extends DataSpell {
         for (const e of W.enemies.list) if (e.alive) { e.slowT = 0; W.enemies.slow(e, k, 1e9); }
       }
     }
+    this.updateTrails(dt);
     for (let i = this.vis.length - 1; i >= 0; i--) {
       const v = this.vis[i];
       v.t += dt;
@@ -116,6 +127,37 @@ class Blizzard extends DataSpell {
         v.img.setVisible(false); this.pool.push(v.img);
         this.vis[i] = this.vis[this.vis.length - 1]; this.vis.pop();
       }
+    }
+  }
+
+  /** шлейф: голова = центр сосульки + ahead ед. вперёд по курсу (Trail.localPosition += right), хвост — путь за последние 0.6 с */
+  private updateTrails(dt: number) {
+    for (let i = this.trails.length - 1; i >= 0; i--) {
+      const tr = this.trails[i];
+      tr.t += dt;
+      let T = 1;
+      if (tr.land >= 0) {
+        const k = Math.floor((tr.t - tr.land) / TICK);
+        if (k >= 8) { tr.rope.destroy(); this.trails.splice(i, 1); continue; }
+        T = Math.pow(0.8, k + 1);
+      }
+      // пройденный путь (ед.) к моменту τ: step за тик, не больше n тиков
+      const dist = (tau: number) => tr.step * Math.max(0, Math.min(tr.n, tau / TICK));
+      const sc = U / TRAIL_W;
+      const hd = dist(tr.land >= 0 ? tr.land : tr.t);
+      const hx = tr.x + tr.c * (hd + tr.ahead) * U, hy = tr.y + tr.s * (hd + tr.ahead) * U;
+      const pts = tr.rope.points, alphas: number[] = [];
+      for (let j = 0; j < TRAIL_N; j++) {
+        // j = 0 — хвост (левый край текстуры), последний — голова
+        const q = (TRAIL_N - 1 - j) / (TRAIL_N - 1);
+        const d = dist(tr.t - q * TRAIL_TIME) + tr.ahead + (j - (TRAIL_N - 1)) * 0.002;
+        pts[j].x = (tr.x + tr.c * d * U - hx) / sc;
+        pts[j].y = (tr.y + tr.s * d * U - hy) / sc;
+        alphas.push(Math.max(0, 1 - q / T));
+      }
+      tr.rope.setPosition(hx, hy).setScale(sc);
+      tr.rope.setAlphas(alphas);
+      tr.rope.setDirty();
     }
   }
 
@@ -222,8 +264,8 @@ class Blizzard extends DataSpell {
       const r = rnd(0.7, 0.85);
       const ex: Ex = { base: 0.33 * r, plus: 0.25, coll: 3, frames: EX105F, vb: 0.33 * r, vp: 0.25, anim: { f0: 0.04, f: 0.04, last: 0.08 } };
       const d = this.dmg * 3.25 * r * 0.85;   // урон фиксируется при Bullet_Create
-      // BlizzardE_AnimationB: старт 20, 40 × 0.5, scale 1; TODO ульта 51: Trail (0.6 с) не рисуем, как и у D
-      this.fall(x, y, rnd(70, 75) * DEG, 20, 0.5, 40, NEEDLE_D[0], 1, 0, () => this.explode(x, y, d, ex, true, 6 * 0.04), NEEDLE_D, 0.06);
+      // BlizzardE_AnimationB: старт 20, 40 × 0.5, scale 1; Trail 0.6 с (+1 ед. вперёд, Trail.localPosition += right) — см. updateTrails
+      this.fall(x, y, rnd(70, 75) * DEG, 20, 0.5, 40, NEEDLE_D[0], 1, 0, () => this.explode(x, y, d, ex, true, 6 * 0.04), NEEDLE_D, 0.06, 1);
     }
   }
 
@@ -239,10 +281,17 @@ class Blizzard extends DataSpell {
 
   // ———— падения ————
   /** сосулька от (x, y) − dir·start ед., шаг step ед. за тик, n тиков; затем onLand */
-  private fall(x: number, y: number, ang: number, start: number, step: number, n: number, tex: string, k: number, spin: number, onLand: () => void, frames?: string[], fdt = NEEDLE_DT) {
+  private fall(x: number, y: number, ang: number, start: number, step: number, n: number, tex: string, k: number, spin: number, onLand: () => void, frames?: string[], fdt = NEEDLE_DT, trailAhead?: number) {
     const c = Math.cos(ang), s = Math.sin(ang);
     const im = this.img(tex, DEPTH.top, false).setRotation(spin ? Math.random() * 6.28 : ang).setScale(PX * k);
     if (frames === NEEDLE_C || frames === NEEDLE_D) im.setAlpha(SPRITE_BLIZZARD_A);   // Sprite_Blizzard.color.a = 0.88 (сцена C_BattleField)
+    let tr: Trail | undefined;
+    if (trailAhead !== undefined) {
+      const pts = Array.from({ length: TRAIL_N }, () => ({ x: 0, y: 0 }));
+      const rope = W.scene.add.rope(x, y, 'bz_TrailD', undefined, pts, true).setDepth(DEPTH.top - 0.05).setBlendMode(Phaser.BlendModes.ADD);
+      tr = { rope, x: x - c * start * U, y: y - s * start * U, c, s, step, n, ahead: trailAhead, t: 0, land: -1 };
+      this.trails.push(tr);
+    }
     let i = 0, acc = 0;
     const place = () => im.setPosition(x - c * (start - step * i) * U, y - s * (start - step * i) * U);
     place();
@@ -252,7 +301,7 @@ class Blizzard extends DataSpell {
       while (acc >= TICK && i < n) { acc -= TICK; i++; }
       place();
       if (spin) im.rotation += spin * dt;
-      if (i >= n) { onLand(); return false; }
+      if (i >= n) { if (tr) tr.land = tr.t; onLand(); return false; }
       return true;
     });
   }
