@@ -124,6 +124,25 @@ export class Ground {
     this.floorRush(false);
   }
 
+  private clamped = new Set<string>();
+  /** WRAP = CLAMP_TO_EDGE для тайла (см. update) */
+  private clamp(key: string) {
+    if (this.clamped.has(key)) return;
+    this.clamped.add(key);
+    const r = this.scene.renderer;
+    if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    const w = this.scene.textures.get(key).source[0].glTexture as (Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper & { wrapS: number; wrapT: number }) | null;
+    if (!w?.webGLTexture) return;
+    const gl = r.gl;
+    w.wrapS = w.wrapT = gl.CLAMP_TO_EDGE;   // и при восстановлении контекста
+    gl.activeTexture(gl.TEXTURE0);   // как Phaser setTextureFilter: привязать, поправить, вернуть прежнюю
+    const cur = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    gl.bindTexture(gl.TEXTURE_2D, w.webGLTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (cur) gl.bindTexture(gl.TEXTURE_2D, cur);
+  }
+
   /** Каждый кадр: клетки в кадре камеры */
   update(v: Phaser.Geom.Rectangle) {
     const k0 = Math.floor((v.x - HALF) / STEP - 0.5), k1 = Math.ceil((v.right + HALF) / STEP - 0.5);
@@ -141,8 +160,9 @@ export class Ground {
         if (this.cells.has(key)) continue;
         let im = this.free.pop();
         const tex = `land${this.type}${VARS[hash(k, m, this.seed) & 3]}`;
-        // Стыки Land13/14 (2026-12-21) были не из-за зазора: крайний ряд пикселей lossy-webp (Land14DecoB, ряд 0) был искажён и, при нахлёсте 7 px, рисовал линию поверх соседа.
-        // Тайлы перекодированы без потерь из PNG оригинала — нахлёст не нужен.
+        // Стыки (2026-12-22): тайл 512×512 — степень двойки, Phaser ставит ему WRAP = REPEAT, и на краю (дробный зум камеры)
+        // семплер брал столбец с ПРОТИВОПОЛОЖНОГО края текстуры → светлая линия в 1 px. Лечится CLAMP_TO_EDGE (как Clamp у спрайтов Unity).
+        this.clamp(tex);
         if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX).setDepth(DEPTH.ground); this.all.add(im); }
         else im.setTexture(tex).setVisible(true);
         // Unity поворачивает против часовой, Phaser — по часовой (y вниз): знак минус
