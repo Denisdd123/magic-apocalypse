@@ -1,3 +1,4 @@
+import { ultGuideReset } from '../ui/ultbook';
 import Phaser from 'phaser';
 import { DEPTH, VIEW_H, VIEW_W } from '../config';
 import { makeTextures } from '../textures';
@@ -187,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     W.player = new Player(this);
     W.artifacts = new ArtifactSet();
     W.book = new SpellBook();
+    ultGuideReset();
     W.pickups = new Pickups(this);
     if (!test) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
@@ -433,7 +435,9 @@ export class GameScene extends Phaser.Scene {
     if (this.hudT <= 0) {
       this.hudT = 0.1;
       const P = W.player;
-      this.hud!.set(P.level >= P.levelMax && P.levelAdd >= P.levelAddMax ? 1 : P.xp / P.xpNeed, W.time, W.mana); // предел «+N»: полоса полная (X_Select_Ability, fillAmount 1)
+      const atMax = P.level >= P.levelMax, spent = atMax && P.levelAdd >= P.levelAddMax;
+      const bar = !atMax ? (W.book.ultReady() ? 'ultimate' : 'normal') : spent ? 'special' : 'max'; // Img_ManaBar_Front
+      this.hud!.set(spent ? 1 : P.xp / P.xpNeed, W.time, W.mana, bar); // предел «+N»: полоса полная (X_Select_Ability, fillAmount 1)
       // полоска Obj_MonsterClearBar во время зачистки (вид — партия 7); HP боссов и эпиков — полоски под ними
       this.hud!.boss(W.waves.clearFrac);
       this.hud!.merchant(W.zone.merchantFrac);

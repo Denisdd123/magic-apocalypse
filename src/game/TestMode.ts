@@ -1,6 +1,7 @@
 // Режим проверки «30 с на заклинание» (Отзыв №5, П2). Запускается из бестиария: игра с нуля, маг бессмертен,
 // уровни растут без экранов, урон идёт, но смерти нет; дано ровно одно: заклинание на макс. уровне, слияние (обе стороны со своими свойствами), артефакт,
 // синергия (все её артефакты) или враг (кучкой вокруг мага). Через 30 с — следующий пункт той же вкладки.
+import { ultGuideForce } from '../ui/ultbook';
 import { W } from './World';
 import { ABILITY } from '../data/orig';
 import { COMBOS, SPELL_BY_ID } from '../data/spells_data';
@@ -79,6 +80,7 @@ export function applyTest(key: string): string {
     W.book.learnMerge(c);
     if (!W.book.ultPossible.includes(id)) W.book.ultPossible.push(id);
     W.player.level = 99; W.player.pendingLevels = 1;
+    ultGuideForce(); // часть «Д»: подсказки книги ульт на следующем экране выбора
     return `Ультимейт №${id}: ${c.ultimate?.name ?? '?'} (${c.name})`;
   }
   if (kind === 'art') {

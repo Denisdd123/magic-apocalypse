@@ -1,4 +1,5 @@
 import './meta.css';
+import { showUltBook, ultBookOpen } from './ultbook';
 import { RESEARCH, SUBJECTS, SUBJECT_PRICE } from '../data/meta';
 import { ART_DATA } from '../data/artifacts_data';
 import { buyPoint, buySubject, freePoints, investPoint, meta, nextPointCost, refundPoint, researchValue, selectSubject } from '../game/Meta';
@@ -22,12 +23,15 @@ export function moneyHtml(boxed = true) {
 export function menuMetaHtml() {
   return `<div class="mt-cv mt-menu">${moneyHtml()}
     <button class="mt-ico res" aria-label="Исследование"><i></i></button>
-    <button class="mt-ico subj" aria-label="Подопытные"><i></i></button></div>`;
+    <button class="mt-ico subj" aria-label="Подопытные"><i></i></button>${ultBookOpen() ? `
+    <button class="mt-ico ubk" aria-label="Ультимативное умение"><i></i></button>` : ''}</div>`;
 }
 export function bindMenuMeta(m: HTMLElement) {
   const refresh = () => { const mm = m.querySelector('.mt-money'); if (mm) mm.outerHTML = moneyHtml(); };
   m.querySelector('.mt-ico.res')?.addEventListener('click', () => showResearch(refresh));
   m.querySelector('.mt-ico.subj')?.addEventListener('click', () => showSubjects(refresh));
+  // Button_BookUltimate (книга, A_MainMenu) — у нас книги нет, кнопка рядом с «Подопытными»; в меню все условия яркие
+  m.querySelector('.mt-ico.ubk')?.addEventListener('click', () => showUltBook(false, () => {}));
 }
 
 // ---------------- Подопытные (Field_Expleriment) ----------------

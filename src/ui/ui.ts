@@ -8,6 +8,7 @@ import { COMBOS, SPELL_BY_ID, combosForProp, type ComboData } from '../data/spel
 import { showBestiary } from './bestiary';
 import { ULT_NUMS, ultPortrait } from '../data/ult';
 import { bindMenuMeta, menuMetaHtml } from './meta';
+import { guideAEl, guideAOff, ultBookButton, ultGuideStep } from './ultbook';
 
 // Интерфейс поверх игры — обычный HTML: чёткий текст на любом экране и простая вёрстка.
 // Стиль 2.0 — Dark Fantasy: почти чёрные плашки с рваным краем, кистевые иконки, тусклое золото и багрянец.
@@ -125,6 +126,9 @@ const STATE_LOOK: Record<string, { bg: string; filter: string; w: number; h: num
   fury:   { bg: 'rgba(50,15,15,.78)', filter: 'none', w: 100, h: 100 },
   greed:  { bg: 'rgba(45,40,5,.78)', filter: 'none', w: 100, h: 100 },
 };
+/** Img_ManaBar_Front (C_Battle_Manager @0x11f2d00, V_Ability_Manager): ур. < предела → Normal, но ур. 99 и есть ульта → Ultimate;
+ *  ур. = предел: «+N» не исчерпан → Max, исчерпан → Special (fill 1) */
+export type ManaBarKind = 'normal' | 'ultimate' | 'max' | 'special';
 export class Hud {
   private wrap = el('div', 'hud');
   private xp = el('div');
@@ -137,6 +141,7 @@ export class Hud {
   private bossEl: HTMLElement | null = null;
   private merchEl: HTMLElement | null = null;
   private lastMana = -1;
+  private barKind: ManaBarKind = 'normal';
 
   constructor(onPause: () => void) {
     // Obj_ManaBar (опыт, 720×14 у верхнего края) + Field_BattleUI (720×58, чёрный α .314): мана слева, таймер по центру, пауза справа
@@ -152,7 +157,8 @@ export class Hud {
   }
 
   /** Сверху: полоса опыта, мана (Img_Money + Text_Money) слева, таймер по центру; уровня в полосе у оригинала нет */
-  set(xpFrac: number, time: number, mana: number) {
+  set(xpFrac: number, time: number, mana: number, bar: ManaBarKind = 'normal') {
+    if (bar !== this.barKind) { this.barKind = bar; this.xp.className = bar === 'normal' ? '' : 'mb-' + bar; }
     this.xp.style.width = Math.min(100, xpFrac * 100).toFixed(1) + '%';
     const mn = Math.floor(mana);
     if (mn !== this.lastMana) { this.lastMana = mn; this.mana.innerHTML = `<i></i><b>${mn}</b>`; }
@@ -340,18 +346,21 @@ export function showLevelUp(level: number | string, scr: LevelScreen, onPick: (c
   m.appendChild(el('h1', '', scr.random ? '<span style="color:#5EFFE4">Выбор заклинания</span>' : 'Choose One'));
   let locked = true;
   setTimeout(() => (locked = false), 250); // защита от случайного тапа
+  // Game_GuideNumA (Create_Ability): шаг подсказок; на 2→3 — подсказка A у кнопки комбинаций
+  ultGuideStep(scr.merges.length > 0);
+  const ga = guideAEl();
   // Button_MagicCom_IN (280, 400): мигает, когда есть слияние (List_ApplyMagicComPossible)
   if (scr.merges.length) {
     const mb = el('button', 'mergebtn', 'Слияние');
     if (scr.choices.length >= 4) mb.style.setProperty('--my', '500'); // 4 карточки: кнопка в (280,500)
-    mb.addEventListener('click', () => { if (locked) return; showMerge(scr.merges, (c) => { m.remove(); onMerge(c); }, () => root().appendChild(m)); m.remove(); });
+    mb.addEventListener('click', () => { if (locked) return; guideAOff(); ga?.remove(); showMerge(scr.merges, (c) => { m.remove(); onMerge(c); }, () => root().appendChild(m)); m.remove(); });
     m.appendChild(mb);
   } else {
     // Button_MagicComShow_IN (280, 400) → «Список комбинаций»; кнопка слияния встаёт на то же место поверх неё
     const lb = el('button', 'mergebtn list', 'Комбинации');
     lb.setAttribute('aria-label', 'Список комбинаций');
     if (scr.choices.length >= 4) lb.style.setProperty('--my', '500');
-    lb.addEventListener('click', () => { if (locked) return; showComboList(() => root().appendChild(m)); m.remove(); });
+    lb.addEventListener('click', () => { if (locked) return; guideAOff(); ga?.remove(); showComboList(() => root().appendChild(m)); m.remove(); });
     m.appendChild(lb);
   }
   const cards = el('div', 'cards');
@@ -370,7 +379,14 @@ export function showLevelUp(level: number | string, scr: LevelScreen, onPick: (c
   rb.style.setProperty('--ry', String(refundY));
   rb.addEventListener('click', () => { if (locked || !scr.refundOn) return; m.remove(); onRefund(); });
   if (!scr.noRefund) m.appendChild(rb); // класс 6: кнопки нет
+  if (ga) m.appendChild(ga);
   root().appendChild(m);
+  // подсветка подсказки A — по центру кнопки комбинаций (у нас при 1–3 и 4 карточках кнопка смещена)
+  const btn = m.querySelector<HTMLElement>('.mergebtn');
+  if (ga && btn) {
+    const r = btn.getBoundingClientRect(), mr = m.getBoundingClientRect();
+    for (const e of ga.querySelectorAll<HTMLElement>('.ga, .gb')) { e.style.left = `${r.left + r.width / 2 - mr.left}px`; e.style.top = `${r.top + r.height / 2 - mr.top}px`; e.style.setProperty('--k', String(r.width / 140)); }
+  }
 }
 
 /** Маленький значок заклинания (или пассивки) половины слияния, без подписи */
@@ -380,7 +396,7 @@ function comboMini(s: ComboData['base']) {
 }
 
 /** Field_MagicComShow (ui.md §4): все слияния беты одним списком; под каждым — нужные заклинания и свойства */
-function showComboList(onBack: () => void) {
+export function showComboList(onBack: () => void) {
   const m = el('div', 'modal levelup combolist');
   m.appendChild(el('h2', '', 'Комбинация заклинаний'));
   m.appendChild(el('p', '', 'Если выучить необходимые заклинания, то на 25, 50, 75 уровнях будет даваться некоторое число комбинаций.'));
@@ -393,9 +409,11 @@ function showComboList(onBack: () => void) {
     card.addEventListener('click', () => showComboDetail(c));
     list.appendChild(card);
   }
-  const back = el('button', 'learn', 'Назад');
+  const back = el('button', 'learn cl-back', 'Назад');
   back.addEventListener('click', () => { m.remove(); onBack(); });
-  m.append(list, back);
+  const ub = ultBookButton(() => m.remove(), () => root().appendChild(m)); // Button_UltimateShow_IN (285,560)
+  if (ub.length) m.classList.add('hasub');
+  m.append(list, back, ...ub);
   root().appendChild(m);
 }
 

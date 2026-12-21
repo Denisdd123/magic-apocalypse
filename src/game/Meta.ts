@@ -27,10 +27,12 @@ export interface MetaSave {
   journal: number[];
   /** List_Book_Ultimate: номера слияний, чей ультимейт хоть раз выбран (книга ультимейтов) */
   ultBook: number[];
+  /** Game_GuideNumA (Z_Database+0x8c4, сохраняется): 0→1→2 — подсказки комбинаций, 2→3 — подсказки ульт A/B (ULT_BOOK.md §3) */
+  guideA: number;
 }
 
 function fresh(): MetaSave {
-  return { v: VER, gold: 0, gems: 0, subj: SUBJECTS.map((s) => s.n === 1), sel: 1, res: RESEARCH.map(() => 0), bought: 0, journal: [], ultBook: [] };
+  return { v: VER, gold: 0, gems: 0, subj: SUBJECTS.map((s) => s.n === 1), sel: 1, res: RESEARCH.map(() => 0), bought: 0, journal: [], ultBook: [], guideA: 0 };
 }
 
 function load(): MetaSave {
@@ -51,6 +53,7 @@ function load(): MetaSave {
     if (d.bought < used) d.bought = used;
     if (Array.isArray(o.journal)) d.journal = o.journal.filter((x) => typeof x === 'number');
     if (Array.isArray(o.ultBook)) d.ultBook = o.ultBook.filter((x) => typeof x === 'number');
+    d.guideA = Math.max(0, Math.min(3, Math.floor(n(o.guideA, 0))));
   } catch { /* битое сохранение — с нуля */ }
   return d;
 }

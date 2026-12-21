@@ -6,7 +6,7 @@
  */
 import { W } from '../game/World';
 
-const SEL = '.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick';
+const SEL = '.close, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick, .ub-out, .ud-x, .cl-back';
 const sl = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function probe(where: string, bad: string[]) {
@@ -43,6 +43,10 @@ export async function checkClose(): Promise<string[]> {
   click('.mt-res .mt-rb'); await sl(200); probe('Исследование (выбрано)', bad);
   click('.mt-res .mt-pts'); await sl(400); probe('Покупка очка', bad);
   clear(); click('.mt-ico.subj'); await sl(500); click('.mt-subj [data-n]'); await sl(300); probe('Подопытные', bad);
+  clear(); if (document.querySelector('.mt-ico.ubk')) {
+    click('.mt-ico.ubk'); await sl(400); probe('Книга ульт (меню)', bad);
+    click('.ub-card'); await sl(300); probe('Книга ульт → подробности', bad);
+  }
   clear(); click('button.play'); await sl(600); probe('Выбор зоны', bad);
   click('.zonesel button.go'); await sl(600); probe('Выбор класса', bad);
   // бой: пауза и списки (нужен забег)
@@ -67,6 +71,12 @@ export async function checkClose(): Promise<string[]> {
   const U = await import('../ui/ui'), D = await import('../data/spells_data');
   clear(); U.showUltimate(D.COMBOS.filter((c) => c.id === 33 || c.id === 7), () => {}); await sl(800); probe('Ультимейт (вход)', bad);
   click('.ult-in'); await sl(300); probe('Ультимейт', bad);
+  // список комбинаций → книга ульт (кнопка при зоне ≥ 12)
+  clear(); U.showComboList(() => {}); await sl(300); probe('Список комбинаций', bad);
+  if (document.querySelector('.ubbtn')) {
+    click('.ubbtn'); await sl(400); probe('Книга ульт (бой)', bad);
+    click('.ub-card'); await sl(300); probe('Книга ульт (бой) → подробности', bad);
+  }
   clear();
   return bad;
 }

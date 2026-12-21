@@ -23,6 +23,8 @@
 .mt-ico.res i { width: calc(var(--k) * 70); height: calc(var(--k) * 140); background: rgb(235, 255, 250); -webkit-mask-image: url("/art/meta/icon_research.webp"); mask-image: url("/art/meta/icon_research.webp"); } /* col (.922, 1, .98) */
 .mt-ico.subj { left: calc(var(--k) * 540); }
 .mt-ico.subj i { width: calc(var(--k) * 90); height: calc(var(--k) * 140); background: rgb(255, 240, 240); -webkit-mask-image: url("/art/meta/icon_subject.webp"); mask-image: url("/art/meta/icon_subject.webp"); } /* col (1, .941, .941) */
+.mt-ico.ubk { left: calc(var(--k) * 728); }
+.mt-ico.ubk i { width: calc(var(--k) * 122); height: calc(var(--k) * 140); background: rgb(255, 250, 240); -webkit-mask-image: url("/art/ult/UI_Icon011.webp"); mask-image: url("/art/ult/UI_Icon011.webp"); } /* UI_Icon011 80×92 */
 .mt-ico:active { transform: translate(-50%, -50%) scale(0.92); }
 
 /* крестик: чёрный квадрат 88×110 с белым крестом (кадр 960…1048, 37…147) */
