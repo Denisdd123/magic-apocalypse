@@ -6,7 +6,7 @@ import { RARITY, SYNERGIES, artifactById } from '../game/Artifacts';
 import { artIcon, artifactText, synChip, synergyPopup } from './chest';
 import { COMBOS } from '../data/spells_data';
 import { CLASS_EN, classIcon } from '../game/Classes';
-import { creditRun, runReward } from '../game/Meta';
+import { creditRun, recordBestTime, runReward } from '../game/Meta';
 import { ZONE } from '../data/orig/waves';
 
 /** «Ваши артефакты»: сетка карточек 134×238 (рамка по редкости); пусто — бирюзовая подпись по центру панели */
@@ -193,6 +193,7 @@ interface ResultOpts { title: string; win?: boolean; onOk: () => void; extra?: {
 function showResult(o: ResultOpts) {
   clearModals();
   // End_Battle: награды забега — плашки Obj_ResultRewardSheet01 (золото) / 02 (алмазы), только если > 0; x по их числу N (шаг 145)
+  if (!W.test) recordBestTime(); // End_Battle: Array_AreaBestScoreNum[зона] = Game_SurvivalTime, если больше прежнего
   const rw = W.test ? null : runReward(W.waves.won);
   const sheets = rw ? ([['gold', rw.gold], ['gem', rw.gems]] as [string, number][]).filter(([, v]) => v > 0) : [];
   const sheetsHtml = sheets.map(([k, v], i) => `<div class="dsheet ${k}" style="--x:${(i - (sheets.length - 1) / 2) * 145}"><i></i><b>${v}</b></div>`).join('');

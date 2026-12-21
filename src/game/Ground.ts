@@ -10,7 +10,8 @@ import { Weather } from './Weather';
  * (j·5 − 7.5) внутри группы, группы с шагом 20 ед. Тип зоны 1 — Random.Range(1,4) → 1 / 31 / 32 один раз на забег,
  * вид A–D — случайно на клетку (здесь — детерминированный хэш клетки и зерна забега, чтобы клетка не «мигала»).
  * Зона → тип (visual.md §6.1, switch по Game_AreaID @0x10a5334): 2–11 → Land{зона}; 1, 12, 13, 14 → случайно 1 / 31 / 32 (таблица @0x65381c).
- * В 12–14 оригинал меняет пол при смене зоны (Play_AreaChange: LandType = AreaChangeID) — смен зон у нас пока нет, пол остаётся первым.
+ * В 12–14 пол меняет Play_AreaChange (Areas.ts): LandType = AreaChangeID (1 → Area_SpecialVal01), у ур. 1 зоны 14 спрайт = LandType + 19 / 20.
+ * Для LandType 13 и 14 тайлы повёрнуты по чётности (строка, столбец) в группе 4×4 (c:5855: 0°, 90°, 270°, 180°).
  * Тайлы зон 2–14 тяжёлые (до 390 КБ на зону) — грузятся при выборе зоны (prepare), а не в preload.
  * Бесконечная решётка вместо 3×3 групп по 4×4 с перекладкой (C_LandChange.LandChange, сдвиг ±20/±40 ед.) — визуально то же.
  * Рисуются только клетки в кадре камеры (≈12 спрайтов на телефоне), пересчёт — когда сменился набор клеток.
@@ -20,6 +21,9 @@ const VARS = ['A', 'B', 'C', 'D'];
 const landFiles = (t: number) => VARS.map((v) => [`land${t}${v}`, `art/location/Land${t}Deco${v}.webp`] as [string, string]);
 /** LandType зоны; null — случайный из {1, 31, 32} (зоны 1, 12–14) */
 const zoneLand = (zone: number) => zone >= 2 && zone <= 11 ? zone : null;
+/** повороты Land13/14 в Unity (против часовой), по (строка % 2, столбец % 2): Play_AreaChange c:5855 */
+// (2026-12-21) 90/270 были перепутаны: швы вместо островов. Плитка A — угол «материка» (суша справа-снизу); бесшовно только так — остров в центре блока 2×2
+const ROT = [[0, 270], [90, 180]];
 export const LOCATION_LOAD: [string, string][] = [
   ...TYPES.flatMap(landFiles),
   ['vision01', 'art/location/Vision01.webp'],
@@ -43,6 +47,27 @@ export class Ground {
   private type = 1;
   private seed = 1;
   private range = '';
+  private rotate = false;
+  /** Obj_LandEffectGround: чёрная плёнка смены карты (ребёнок мага z 70 — над землёй и погодой, под мобами), 14.4 × 25.6 ед. */
+  private black: Phaser.GameObjects.Rectangle;
+  /**
+   * Красный пол босс-волны карты 2 (Play_BossWaveEffect_Start c:7910, AreaChangeID == 2): IsRushON = 1, все 9×16 тайлов (0.2, 0.2, 0.2) на 0.2 с,
+   * затем (1, 0.4, 0.36) ≈ ×#ff665c до конца зачистки; Play_BossWaveEffect_End (IsRushON) мгновенно возвращает (1, 1, 1). Дымки в этой ветке нет.
+   */
+  private tint = 0xffffff;
+  private rushT = -1;
+  floorRush(on: boolean) {
+    if (on) { this.tint = 0x333333; this.rushT = 0.2; } else { this.tint = 0xffffff; this.rushT = -1; }
+    this.paintFloor();
+  }
+  private paintFloor() { for (const im of this.cells.values()) im.setTint(this.tint); }
+  /** каждый кадр боя: переход тёмный → красный через 0.2 с */
+  tick(dt: number) {
+    if (this.rushT < 0) return;
+    this.rushT -= dt;
+    if (this.rushT <= 0) { this.rushT = -1; this.tint = 0xff665c; this.paintFloor(); }
+  }
+
   /** Sprite_Weather (z 90): между тайлами (DEPTH.ground) и следами на полу (DEPTH.zone) */
   readonly weather: Weather;
 
@@ -50,7 +75,29 @@ export class Ground {
     this.vision = scene.add.image(0, 0, 'vision01').setScale(6 * PX).setDepth(DEPTH.top + 1).setVisible(false);
     this.all.add(this.vision);
     this.weather = new Weather(scene, DEPTH.ground + 0.5);
+    this.black = scene.add.rectangle(0, 0, 14.4 * ORIG_U, 25.6 * ORIG_U, 0x000000, 0).setDepth(DEPTH.ground + 0.6).setVisible(false);
+    this.all.add(this.black);
   }
+
+  /** тайлы с индексом t загружены */
+  ready(t: number) { return this.scene.textures.exists(`land${t}D`); }
+  /** начать загрузку тайлов (смена карты: пока обелиск стоит) */
+  prefetch(t: number) { this.loadLand(t); }
+  private loadLand(t: number) {
+    const ld = this.scene.load, miss = landFiles(t).filter(([k]) => !this.scene.textures.exists(k));
+    if (!miss.length) return;
+    for (const [k, p] of miss) ld.image(k, p);
+    ld.once(Phaser.Loader.Events.COMPLETE, () => { this.range = ''; });
+    if (!ld.isLoading()) ld.start();
+  }
+  /** Play_AreaChange: новый пол (спрайт = LandType + смещение), rotate — LandType 13/14 */
+  setLand(t: number, rotate: boolean) {
+    this.type = t; this.rotate = rotate;
+    for (const im of this.cells.values()) { im.setVisible(false); this.free.push(im); }
+    this.cells.clear(); this.range = '';
+  }
+  /** Play_AreaChange: Play_Weather_Area{AreaChangeID} */
+  setWeather(id: number) { this.weather.setId(id); }
 
   owns(o: Phaser.GameObjects.GameObject) { return this.all.has(o) || this.weather.owns(o); }
 
@@ -58,22 +105,23 @@ export class Ground {
   prepare(zone: number) {
     const t = zoneLand(zone);
     if (t === null) return;
-    const ld = this.scene.load, miss = landFiles(t).filter(([k]) => !this.scene.textures.exists(k));
-    if (!miss.length) return;
-    for (const [k, p] of miss) ld.image(k, p);
-    ld.once(Phaser.Loader.Events.COMPLETE, () => { this.range = ''; });   // перерисовать, если забег уже идёт
-    if (!ld.isLoading()) ld.start();
+    this.loadLand(t);
   }
 
   /** Новый забег: тип земли по зоне (2–11 — своя; 1, 12–14 — Random.Range(1,4) → 1 / 31 / 32), новое зерно видов */
   newRun(zone = 1) {
-    this.type = zoneLand(zone) ?? TYPES[(Math.random() * 3) | 0];
-    this.prepare(zone);
-    this.weather.newRun(zone, this.type);
+    const A = W.waves?.areas;
+    // зоны 12–14: стартовый LandType = Area_SpecialVal01 (12, 13 — 1/31/32; 14 — 1 или 14); Areas уже его выбрал
+    this.type = zoneLand(zone) ?? (A && A.hasMaps ? A.sv[1] : TYPES[(Math.random() * 3) | 0]);
+    this.rotate = this.type === 13 || this.type === 14;
+    this.loadLand(this.type);
+    this.weather.newRun(zone, A ? A.id : 1);
+    if (A?.hasMaps) this.loadLand(A.landSprite(A.sv[2]));   // первая смена карты — через обелиск
     this.seed = (Math.random() * 0x7fffffff) | 0;
     for (const im of this.cells.values()) { im.setVisible(false); this.free.push(im); }
     this.cells.clear(); this.range = '';
     this.vision.setVisible(false);
+    this.floorRush(false);
   }
 
   /** Каждый кадр: клетки в кадре камеры */
@@ -93,8 +141,12 @@ export class Ground {
         if (this.cells.has(key)) continue;
         let im = this.free.pop();
         const tex = `land${this.type}${VARS[hash(k, m, this.seed) & 3]}`;
-        if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX).setDepth(DEPTH.ground); this.all.add(im); }
+        // +2 px нахлёст: без него при повороте 90/270 (Land13/14) и дробном масштабе камеры между плитками светятся стыки (скрин Дениса 2026-12-21)
+        if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX * (512 + 2) / 512).setDepth(DEPTH.ground); this.all.add(im); }
         else im.setTexture(tex).setVisible(true);
+        // Unity поворачивает против часовой, Phaser — по часовой (y вниз): знак минус
+        im.setTint(this.tint);
+        im.setRotation(this.rotate ? -ROT[m & 1][k & 1] * Math.PI / 180 : 0);
         im.setPosition(Math.round((k + 0.5) * STEP), Math.round((m + 0.5) * STEP));
         this.cells.set(key, im);
       }
@@ -103,6 +155,9 @@ export class Ground {
 
   /** Виньетка Vision01 ×6 на маге; null — боя нет */
   vignette(px: number | null, py = 0) {
+    const f = W.waves?.areas?.fade ?? 0;
+    if (px === null || f <= 0) this.black.setVisible(false);
+    else this.black.setPosition(px, py).setFillStyle(0x000000, f).setVisible(true);
     if (px === null) { this.vision.setVisible(false); this.weather.hide(); }
     else {
       // UnitApply_Vision = UnitBase_Vision × (100 + VisionRatio + BossWave_VisionRatio) × 0.01 (StartInformation_B @0x11c5338);

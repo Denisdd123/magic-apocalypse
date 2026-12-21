@@ -43,10 +43,14 @@ export class Zone {
   /**
    * Вид (Play_BossWaveEffect_Start, visual.md §6.3): Vision01 ×5 с центром на маге, альфа 0.85, + 4 чёрных прямоугольника
    * (0,0,0,0.851) снаружи (внутренние края на ±5.12×5 ед. от центра); багровая дымка (0.5,0.1,0) альфа 0→0.1 за 1.05 с
-   * (21 шаг по 0.005 каждые 0.05 с). Покраска пола зоны 2 (×#ff665c) здесь не делается — зона 2 не в 3.0.
+   * (21 шаг по 0.005 каждые 0.05 с). На карте 2 (AreaChangeID == 2) вместо дымки пол красится: 0.2 с тёмный, затем ×#ff665c (Ground.floorRush).
    */
   startArena(x: number, y: number, haze = false) {
     this.endArena();
+    // haze = арена волны-зачистки (Play_BossWaveEffect_Start): на карте AreaChangeID 2 вместо дымки красится пол (IsRushON), в остальных — дымка
+    const rush = haze && W.waves.areas.mapKey === 2;
+    if (rush) (W.scene as unknown as { floorRush(on: boolean): void }).floorRush(true);
+    haze = haze && !rush;
     const sc = W.scene, hs = 5.12 * 5 * U, big = 400 * U, D = DEPTH.ground + 1;
     const img = sc.add.image(x, y, 'vision01').setDepth(D).setScale(5 * U / 100).setAlpha(0.85);
     const objs: Phaser.GameObjects.GameObject[] = [img];
@@ -59,6 +63,8 @@ export class Zone {
     this.arena = { x, y, objs, haze: hz, hazeOn: haze }; this.hazeT = 0; this.arenaHurtT = 0;
   }
   private hazeT = 0;
+  /** Play_BossWaveEffect_End (IsRushON): пол сразу обратно белым */
+  endRush() { (W.scene as unknown as { floorRush(on: boolean): void }).floorRush(false); }
   endArena() { this.arena?.objs.forEach((o) => o.destroy()); this.arena = null; }
   arenaClamp(P: { x: number; y: number }, dt: number) {
     const a = this.arena; if (!a) return;

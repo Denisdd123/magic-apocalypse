@@ -33,7 +33,7 @@ export const PICKUPS_LOAD: [string, string][] = [
   // череп указателя босса/эпика (Obj_UnitEnemyPos/Sprite_Portrait = ReviveCancel_Image, 90 px → 151)
   ['pkSkull', 'art/pickups/ReviveCancel_Image_s.webp'],
   // обелиски 10 / 11 (после волны-зачистки)
-  ...[10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.webp`], ['pkFx' + n, `art/pickups/ItemEffect${n}.webp`]]),
+  ...[9, 10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.webp`], ['pkFx' + n, `art/pickups/ItemEffect${n === 9 ? 10 : n}.webp`]]),   // ItemEffect9 в оригинале нет — как у 10
 ];
 /** Цвет стрелки-указателя: предмет / сундук (Obj_ItemPos) */
 const ARROW_ITEM = 0xfffae1;
@@ -123,13 +123,14 @@ export class Pickups {
     const img = this.scene.add.image(x, y, 'pkChest' + type).setDepth(DEPTH.orb).setScale(PXI);
     const fx = this.scene.add.image(x, y, 'pkFx' + type).setDepth(DEPTH.orb + 0.1).setScale(PXI);
     // тени у сундуков 5/6/7 нет: TreasureBox.Play_CreateItem_EffectA гасит Obj_ItemShadow, включает только у 9–11
-    this.items.push({ kind: 'chest', chest: type, x, y, t: 0, img, fx, ...this.arrow(ARROW_ITEM, type < 9 ? 'pkPos' + type : undefined) });
+    this.items.push({ kind: 'chest', chest: type, x, y, t: 0, img, fx, ...this.arrow(ARROW_ITEM, 'pkPos' + (type < 9 ? type : 5)) });   // обелиск 9–11: своего ItemPos нет — указатель как у сундука (решение Дениса 2026-12-21, Тип Б)
   }
 
   /** Play_BossWaveEffect_End → CreateItem_Character(10; с 30:05 — 11 «Сломанный»): обелиск в 2.5 ед. над магом и арена вокруг него */
-  obelisk() {
+  obelisk(type?: 9 | 10 | 11) {
     const P = W.player, x = P.x, y = P.y - 2.5 * U;
-    this.chest(x, y, W.time >= 1805 ? 11 : 10);
+    // порог «Сломанного обелиска»: зоны 13–14 — Game_SurvivalTime ≥ 1505 (@0x635bec), остальные — 1805 (@0x63640c) (Play_BossWaveEffect_End c:7620)
+    this.chest(x, y, type ?? (W.time >= (W.waves.zone >= 13 ? 1505 : 1805) ? 11 : 10));
     W.zone.startArena(x, y);
   }
 
@@ -142,7 +143,7 @@ export class Pickups {
   }
 
   /** ApplyObeliskON: обелиск стоит и не подобран */
-  get obeliskOn() { return this.items.some((it) => it.kind === 'chest' && it.chest! >= 10); }
+  get obeliskOn() { return this.items.some((it) => it.kind === 'chest' && it.chest! >= 9); }
 
   rune(type: RuneType, x: number, y: number, tile?: { x: number; y: number }) {
     const img = this.scene.add.image(x, y, 'pkRune' + RUNES[type].id).setDepth(DEPTH.orb).setScale(PXI);
@@ -251,7 +252,7 @@ export class Pickups {
           it.port?.setPosition(ax, ay);
         }
       }
-      const obelisk = it.kind === 'chest' && it.chest! >= 10;
+      const obelisk = it.kind === 'chest' && it.chest! >= 9;
       const pr = obelisk ? 30 : it.kind === 'chest' ? 16 : 14;
       const touch = Math.hypot(P.x - it.x, P.y - it.y) < pr + P.r;
       if (touch) {

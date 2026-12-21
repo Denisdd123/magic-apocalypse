@@ -42,7 +42,7 @@ import { W } from './World';
 import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu, showUltimate } from '../ui/ui';
 import { COMBOS } from '../data/spells_data';
 import { showClassSelect } from '../ui/classes';
-import { showZoneSelect } from '../ui/zoneSelect';
+import { showZoneSelect, zoneAreaLevel } from '../ui/zoneSelect';
 import { showDeath, showPause, showRevive } from '../ui/screens';
 import { showChest, toast } from '../ui/chest';
 import { ALL_SPELLS } from './spells/registry';
@@ -52,7 +52,7 @@ import { applyClass } from './Classes';
 import { applyMetaStart } from './Meta';
 import { ArtifactSet, LONGINUS_LOAD } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
-import { Waves } from './Waves';
+import { Waves, getAreaLevel, setAreaLevel } from './Waves';
 import type { ChestType } from './ArtifactDeck';
 import { ORIG_U } from '../config';
 import { startTestItem, testBar, testCrowd, testTick, TEST_SEC, type TestBar } from './TestMode';
@@ -67,6 +67,8 @@ const SPELL_LOAD_NAMES = ['bolt', 'spirit', 'mcircle', 'shield', 'satellite', 'c
 
 export class GameScene extends Phaser.Scene {
   private land!: Ground;
+  /** красный пол босс-волны карты 2 (Ground.floorRush) */
+  floorRush(on: boolean) { this.land.floorRush(on); }
   private hud: Hud | null = null;
   private joy: Joystick | null = null;
   private paused = true;
@@ -143,6 +145,7 @@ export class GameScene extends Phaser.Scene {
   private loopMode = false;
   private menu = (): void => showMenu(() => showZoneSelect((z, loop) => {
     this.zoneId = z; this.loopMode = loop; this.land.prepare(z);
+    setAreaLevel(z === 14 ? zoneAreaLevel() : 0); // Game_AreaLevel: кнопки Button_AreaLevel0/1 — только у зоны 14
     showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu);
   }, this.menu));
 
@@ -179,7 +182,8 @@ export class GameScene extends Phaser.Scene {
     W.time = 0; W.kills = 0; W.mana = 0; W.dmgBy = new Map();
     this.freeRevive = true;
     W.stats = new Stats();
-    W.waves = new Waves(test ? 1 : this.zoneId);
+    const areaTest = test?.startsWith('area:') ? test.split(':').map(Number) : null;   // «area:зона:уровень» — быстрый вход в 12–14 (бестиарий)
+    W.waves = new Waves(areaTest ? areaTest[1] : test ? 1 : this.zoneId, areaTest ? areaTest[2] ?? 0 : getAreaLevel());
     W.waves.loopOn = !test && this.loopMode;
     W.fx = new Effects(this);
     W.orbs = new Orbs(this);
@@ -198,18 +202,18 @@ export class GameScene extends Phaser.Scene {
       W.enemies.clearCircle(3.6 * s * ORIG_U, 6.4 * s * ORIG_U);
       // Sprite_ClearGround_Destroy в сцене имеет α 0 (UI_WhiteGround, цвет (1,1,1,0)), код цвет не меняет — круг невидимый, только коллайдер; белое кольцо убрано (Ж5г)
     };
-    this.zoneQ = []; this.land.newRun(test ? 1 : this.zoneId);
+    this.zoneQ = []; this.land.newRun(W.waves.zone);
     W.artifacts.onBond = () => { this.zoneQ.push('bond'); };
     W.waves.onClearEnd = () => W.pickups.obelisk();
+    // зона 14: StartRest = 1 → CreateItem_StartItem: обелиск 9 у мага (C_Battle_Manager.c:28020); его подбор — первая смена карты (AreaChangeID = Area_SpecialVal02)
+    if (W.waves.zone === 14 && !test) W.pickups.obelisk(9);
     // победа (Game_ClearON: 12:00 / 15:00 / 18:00 по зоне) → экран результата; в бесконечном режиме (Game_BattleLoopON) победы нет; обелиск ставит onClearEnd
     W.waves.onVictory = () => { this.zoneQ.push('clear'); };
     // текст при подборе проклятой руны убран (отзыв Дениса Ж5а; в оригинале текста нет — только Play_TransitionEffect)
     W.zone.onMerchant = () => { if (!this.zoneQ.includes('shop')) this.zoneQ.push('shop'); };
     this.chestQ = [];
     W.pickups.onChest = (t) => { this.chestQ.push(t); };
-    // Синергия: окна/текста в оригинале нет (в коде Button_Artifact_Select нет показа; список — только в сундуке/паузе). По просьбе Дениса (Ж11, отступление) —
-    // короткая золотая волна от мага из спрайта оригинала Aura001, без надписей
-    W.artifacts.onSynergy = () => W.fx.burst(W.player.x, W.player.y, 3.5 * ORIG_U, 0xffe673, 0.7, 'aura001', W.player);
+    // Синергия: в оригинале эффекта вокруг мага нет (X_Select_SynergyShow — только UI в окне выбора); кольцо Aura001 убрано (отзыв Дениса)
     // стартовые кристаллы вокруг мага и кристаллы на плитках поля — как в оригинале (Orbs.startField)
     W.orbs.startField();
     this.cameras.main.startFollow(W.player.follow, false, 1, 1);
@@ -325,6 +329,7 @@ export class GameScene extends Phaser.Scene {
   /** Create_Artifact: взять один из показанных, «Обновить» за ключ (один раз на сундук) или крестик — ничего */
   private openChest(type: ChestType) {
     const close = () => { this.inModal = false; this.paused = false; };
+    if (type >= 9) W.waves.areas.onObelisk(type);   // Create_Artifact → Start_AreaChange → Play_AreaChange
     const open = (changed: boolean) => {
       const r = W.artifacts.openChest(type);
       if (!r.items.length) { close(); return; }
@@ -332,7 +337,8 @@ export class GameScene extends Phaser.Scene {
       this.inModal = true; this.paused = true; this.joy?.release();
       showChest(r.items, (a) => {
         close(); W.artifacts.add(a.id);
-        if (type >= 10) W.pickups.activate('greed'); // Button_Artifact_Select: обелиск → Start_Rune_Obtain (притянуть весь опыт)
+        if (type >= 9) W.pickups.activate('greed'); // Button_Artifact_Select: обелиск → Start_Rune_Obtain (притянуть весь опыт)
+        if (type === 9) W.player.pendingLevels += 12;   // ArtifactType 9: ApplyLevelUpNum += 12 (levelup.md:479)
       }, {
         type, title: r.roulette ? 'Золотая рулетка' : undefined, onDiscard: close, onQuit: () => this.die(), keys,
         onReroll: keys >= 1 && !changed && !r.legend && type !== 7 && type !== 11 ? () => { W.artifacts.deck.keys--; open(true); } : undefined,
@@ -387,7 +393,9 @@ export class GameScene extends Phaser.Scene {
     if (!this.running || this.paused) return;
     const dt = Math.min(deltaMs / 1000, 1 / 20);
     if (!W.zone.timeFrozen) W.time += dt;
+    this.land.tick(dt);
     this.land.weather.update(dt, W.player.x, W.player.y);   // Play_Weather_AreaNN (Weather.ts)
+    W.waves.areas.update(dt);                                // Play_AreaChange: чёрная плёнка, пол, погода, пересброс цен торговца
     W.waves.update(dt);
     // orthographicSize = база × (100 + VisionRatio + BossWave_VisionRatio) × 0.01 — ставят только Play_BossWave_Enforce / Play_BossWaveEffect_End
     // (C_Battle_Manager.c:7659, 8249): «Ясновидение» (эффект 34) отдаляет камеру с первой волны боссов

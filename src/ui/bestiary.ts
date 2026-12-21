@@ -13,12 +13,12 @@ import { ULT_DONE, ULT_NUMS, ultPortrait } from '../data/ult';
 type Flag = 'ok' | 'look' | 'mech';
 interface Mark { f: Flag[]; note: string; t: number }
 interface Entry { key: string; tab: TabId; num: string; name: string; img: string; big?: boolean; tint?: string; sub: string; body: string }
-type TabId = 'spell' | 'combo' | 'ult' | 'art' | 'syn' | 'mob';
+type TabId = 'spell' | 'combo' | 'ult' | 'art' | 'syn' | 'mob' | 'area';
 /** вкладка списка: обычные + «Проверка» (очередь CHECK_QUEUE) */
 type ListTab = TabId | 'chk';
 
-const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', 'Комбинации'], ['ult', 'Ультимейты'], ['art', 'Артефакты'], ['syn', 'Синергии'], ['mob', 'Враги']];
-const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', ult: 'Ультимейт', art: 'Артефакт', syn: 'Синергия', mob: 'Враг' };
+const TABS: [TabId, string][] = [['spell', 'Заклинания'], ['combo', 'Комбинации'], ['ult', 'Ультимейты'], ['art', 'Артефакты'], ['syn', 'Синергии'], ['mob', 'Враги'], ['area', 'Смена зоны']];
+const TAB_ONE: Record<TabId, string> = { spell: 'Заклинание', combo: 'Комбинация', ult: 'Ультимейт', art: 'Артефакт', syn: 'Синергия', mob: 'Враг', area: 'Зона' };
 const FLAGS: [Flag, string][] = [['ok', 'Всё хорошо'], ['look', 'Вид не так'], ['mech', 'Работает не так']];
 const LS = 'ma-bestiary-v1';
 /** выбранные свойства заклинаний для режима проверки: { id заклинания: [id свойств] } */
@@ -84,6 +84,15 @@ function entries(): Entry[] {
       sub: `HP ${u.hp} · атака ${u.attack}`,
       body: `<p>HP (база): <b>${u.hp}</b><br>Атака: <b>${u.attack}</b><br>Скорость: <b>${u.moveSpeed}</b><br>Размер: <b>${u.size}%</b><br>Мана за убийство: <b>${u.mana}</b>${u.debuffResist ? `<br>Сопротивление эффектам: <b>${u.debuffResist}%</b>` : ''}</p><p class="bst-mut">Код оригинала: ${esc(u.nameKr)}, способности ${u.abilities.join(', ') || '—'}</p>` });
   }
+  // быстрый вход в зоны со сменой карты: забег в зоне, обелиск через 1 с (зона 14 — свой стартовый обелиск 9), второй — через 20 с
+  const AREAS: [string, string, string][] = [
+    ['area:2:0', '2', 'Лаборатория: через 1 с волна-зачистка — пол на 0.2 с темнеет и краснеет (×#ff665c) вместо дымки; через 20 с возвращается'],
+    ['area:12:0', '12', 'Виртуальная экосистема: карты 1 → SV02 → SV03 → SV04 → 12 по кругу'],
+    ['area:13:0', '13', 'Глубинная зона: 1 → SV02…SV04 → 12 → SV05…SV07 → 12 → 13 …'],
+    ['area:14:0', '14', 'Терра, уровень 0: старт на карте 1, обелиск 9 → SV02, затем SV03, SV04, 12, 13 …'],
+    ['area:14:1', '14+', 'Терра, уровень 1: старт на карте 14 (Land14, поворот тайлов), затем SV03, SV04, 13, 14 …'],
+  ];
+  for (const [key, num, text] of AREAS) out.push({ key, tab: 'area', num, name: num === '14+' ? 'Зона 14, ур. 1' : `Зона ${num}`, img: '', sub: 'смена карты', body: `<p>${esc(text)}</p><p class="bst-mut">Подбери обелиск рядом с магом: чёрная плёнка, новый пол и погода, через ~4 с перебросятся цены торговца (скидка 75–79 % на один товар).</p>` });
   return out;
 }
 

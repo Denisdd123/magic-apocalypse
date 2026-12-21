@@ -101,7 +101,7 @@ export function artifactText(a: ArtifactDef) {
 /** Названия и цвета заголовка по типу сундука (ui.md §5) */
 const CHEST: Record<number, [string, string]> = {
   5: ['Сундук с сокровищами', '#ffdc9e'], 6: ['Чёрный ящик', '#ffe7cb'], 7: ['Хранилище реликвий', '#fff0f4'],
-  10: ['Обелиск', '#f0e6d6'], 11: ['Сломанный обелиск', '#a0a0a0'],
+  9: ['Обелиск', '#f0e6d6'], 10: ['Обелиск', '#f0e6d6'], 11: ['Сломанный обелиск', '#a0a0a0'],
 };
 
 export interface ChestOpts { type: number; title?: string; keys: number; onReroll?: () => void; onDiscard: () => void; onQuit?: () => void }
@@ -109,7 +109,7 @@ export interface ChestOpts { type: number; title?: string; keys: number; onRerol
 export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => void, opts: ChestOpts) {
   clearModals();
   const [title, color] = CHEST[opts.type];
-  const m = div(opts.type >= 10 ? 'modal chest obelisk' : 'modal chest', `
+  const m = div(opts.type >= 9 ? 'modal chest obelisk' : 'modal chest', `
     <div class="cbg"><i></i><i></i><i></i><i></i></div>
     <button class="cbtn cexcl" aria-label="Характеристики">!</button>
     <button class="cbtn cman" aria-label="Пауза"><img src="art/ui/chest_man.webp" alt=""></button>

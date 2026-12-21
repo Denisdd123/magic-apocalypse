@@ -15,7 +15,7 @@ import { MOB_RU, testProps } from '../ui/bestiary';
 export const TEST_SEC = 30;
 
 /** Нужен ли классу маг с его стартовыми заклинаниями (для артефактов/синергий/врагов) */
-export const testNeedsClass = (key: string) => !key.startsWith('spell:') && !key.startsWith('combo:') && !key.startsWith('ult:');
+export const testNeedsClass = (key: string) => !key.startsWith('area:') && !key.startsWith('spell:') && !key.startsWith('combo:') && !key.startsWith('ult:');
 
 /** Заклинание (или пассивка 30–39) до макс. уровня; props — свойства, каждое занимает один из уровней */
 function give(oid: number, props: number[] = []) {
@@ -57,6 +57,7 @@ function giveMentioned(nums: number[]) {
 /** Выдать пункт проверки (после startRun). Возвращает подпись для полоски. */
 export function applyTest(key: string): string {
   const [kind, s] = key.split(':'), id = Number(s);
+  if (kind === 'area') { applyClass(1); return `Смена карты: зона ${s}${key.endsWith(':1') ? ', ур. 1' : ''}`; }
   if (kind === 'spell') {
     const props = testProps(id);
     give(id, props);
@@ -98,9 +99,24 @@ export function applyTest(key: string): string {
   return `Враг №${id}: ${MOB_RU[id] ?? '?'}`;
 }
 
+/** Смена карты: обелиск через 1 с (зона 14 — стартовый обелиск 9), второй конец зачистки — через 20 с */
+let areaT = 0, areaStep = 0;
+function areaTick(dt: number) {
+  areaT += dt;
+  const z = W.waves.zone;
+  if (z === 2) {   // красный пол босс-волны: зачистка через 1 с, конец — через 20 с
+    if (areaStep === 0 && areaT >= 1) { areaStep = 1; W.waves.testClear(); }
+    else if (areaStep === 1 && areaT >= 20) { areaStep = 2; W.zone.endRush(); W.zone.endArena(); }
+    return;
+  }
+  if (areaStep === 0 && areaT >= 1) { areaStep = 1; if (z === 14) W.pickups.obelisk(9); else W.waves.testClearEnd(); }
+  else if (areaStep === 1 && areaT >= 20) { areaStep = 2; W.waves.testClearEnd(); }
+}
+
 /** Враг на проверке: кучка вокруг мага раз в 6 с (боссы — по одному) */
 let mobT = 0;
 export function testTick(key: string, dt: number) {
+  if (key.startsWith('area:')) { areaTick(dt); return; }
   if (!key.startsWith('mob:')) return;
   if ((mobT -= dt) > 0) return;
   const id = Number(key.slice(4));
@@ -112,7 +128,7 @@ export function testTick(key: string, dt: number) {
     W.enemies.spawn(t, P.x + Math.cos(a) * r, P.y + Math.sin(a) * r);
   }
 }
-export function testReset() { mobT = 0; }
+export function testReset() { mobT = 0; areaT = 0; areaStep = 0; }
 
 /** Кнопка «враги к магу»: 12 обычных врагов кольцом в 2.5–3.5 ед. */
 export function testCrowd() {

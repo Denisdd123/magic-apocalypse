@@ -83,6 +83,8 @@ export const ENEMY_TYPES: Record<string, EnemyType> = {
 };
 
 export class Enemy {
+  /** AreaChangeID на момент создания (Start_Unit читает его: UColor и DeathColorID) */
+  areaKey = 1;
   x = 0; y = 0; r = 10; alive = false;
   /** полуширина/полувысота BoxCollider моба (px): касание мага — прямоугольники, как в оригинале */
   hx = 8; hy = 10; oy = 0; // oy — смещение центра коробки вниз от позиции
@@ -291,7 +293,8 @@ export class Enemies {
     if (bossId) kSizeU = 0.25;                    // боссы/эпики 41–46: ApplyUnitSizeRatioU × 0.25
     // HP (balance.md §2): база элитки (2·HP + 1500 | 4000) × ApplyEliteMonsterHpRatio, + HpMax_Bonus
     let baseHp = st.hp, bonus = 0;
-    if (cat === 1) { baseHp = (2 * st.hp + 1500) * s.eliteHpRatio; bonus = 10000; }   // +10000 при AreaChangeNum ≥ 0 (дальше — смены карты)
+    // UnitApply_HpMax_Bonus элитки — сумма по AreaChangeNum n (balance.md:70, C_Battle_EnemyUnit @0x109839c): 10000 (n ≥ 0) + 30000 (≥ 1) + 50000 (≥ 2) + 70000 (≥ 3) + 90000 (≥ 4) + 120000 (≥ 5) + 150000 (≥ 6)
+    if (cat === 1) { baseHp = (2 * st.hp + 1500) * s.eliteHpRatio; const n = Wv.areaChangeNum; bonus = 10000 + [30000, 50000, 70000, 90000, 120000, 150000].reduce((a, v, i) => a + (n >= i + 1 ? v : 0), 0); }
     if (cat === 2) { baseHp = (2 * st.hp + 4000) * s.eliteHpRatio; bonus = 1000000; }
     if (bossId) bonus = type.uid === 41 && Wv.areaChangeNum < 1 ? 300000 : BOSS_HP_BONUS[type.uid];
     e.maxHp = e.hp = fixedHp ? fixedHp * (1 - s.enemyHpRed)
@@ -329,7 +332,7 @@ export class Enemies {
     e.frames = mobFrames(type.uid); e.frame = (Math.random() * e.frames) | 0;
     const sc = (ORIG_U / 100) * S / mobTexScale(type.uid);
     e.img.setTexture(mobTex(type.uid, e.frame)).setVisible(true).setPosition(x, y).setAlpha(1).setRotation(0).setFlipX(false)
-      .setScale(sc).setTint(ucolor(type.uid, Wv.zone));
+      .setScale(sc).setTint(ucolor(type.uid, e.areaKey = Wv.areas.mapKey));
     e.fl.setTexture(mobTex(type.uid, e.frame)).setScale(sc).setVisible(false);
     // появление: коллайдер выключен до конца корутины Play_CreateEffect0N
     const born = elite ? [1, 0] : BORN[type.uid];
@@ -766,7 +769,7 @@ export class Enemies {
       return;
     }
     // DUnit-анимация смерти (Unit_DeathMotion), цвет DeathColor
-    if (!quiet) mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size, W.waves.zone);
+    if (!quiet) mobDeath(W.fx, e.type.uid, e.x, e.y, e.unitSize, e.type.stat.size, e.areaKey);
     if (e.elite) {
       // Play_Unit_Death, tag "99": счёт проклятой руны, затем Random(1, 400): ≤270 средняя, ≤395 большая, 396–399 руны 31–34
       W.pickups.eliteKilled(e.x, e.y);

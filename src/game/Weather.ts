@@ -5,9 +5,9 @@ import { ORIG_U, unityWait } from '../config';
  * Погода зоны — Sprite_Weather оригинала (C_BattleField.unity: ребёнок мага, UI_WhiteGround 7.2×12.8 × scale 2 = 14.4×25.6 ед.,
  * мировой z = 90 — сразу над тайлами земли (z = 92) и под всем остальным: красит только пол).
  * Цвет меняет корутина Play_Weather_AreaNN (C_Battle_Manager.c:10172…11780), NN = AreaChangeID на старте боя
- * (First_Fade_IN: имя из таблицы @0x24ef768, только при AreaChangeID 1…14). AreaChangeID нового забега (Start, asm):
- * зоны 2–11 → номер зоны (Game_AreaID @0x10a1150); 1, 12, 13 → 1 (@0x10af70c); 14 → Area_SpecialVal01 = LandType 1/31/32 (@0x10afff8;
- * погода есть только на полу Land1). Погода у 2, 3, 5, 6, 8, 9 (и 12–14 как своя) — пустая (одно ожидание 1 с).
+ * (First_Fade_IN: имя из таблицы @0x24ef768, только при AreaChangeID 1…14). AreaChangeID нового забега (Start, C_Battle_Manager.c:19420+):
+ * зоны 2–11 → номер зоны; 12, 13 → 1 (Area_SpecialVal01 — пол 1/31/32); 14 → Area_SpecialVal01 = 1 (ур. 0) или 14 (ур. 1) (c:20098).
+ * Дальше погоду меняет Play_AreaChange (Areas.ts). Погода у 2, 3, 5, 6, 8, 9 (и 12–14 как своя) — пустая (одно ожидание 1 с).
  * Дождь C_Battle_WeatherObj (RainA/RainB) в этой сборке не запускается ни разу (строк Play_WeatherObj_Rain* нет).
  * Время — WaitForSeconds (масштабируемое): идёт только в бою, на паузе стоит.
  */
@@ -53,12 +53,16 @@ export class Weather {
   /** боя нет — пелену не показываем */
   hide() { this.rect.setVisible(false); }
 
-  /** zone — Game_AreaID, land — выпавший LandType */
-  newRun(zone: number, land: number) {
-    const id = zone >= 2 && zone <= 11 ? zone : zone === 14 ? land : 1;
+  /** id — AreaChangeID (Play_Weather_AreaNN): 1 закат, 4 гроза, 7 мерцание, 10 / 11 закат-ночь; прочие — пусто (одно ожидание 1 с) */
+  setId(id: number) {
     this.kind = id === 1 ? 'sunset1' : id === 10 ? 'sunset10' : id === 11 ? 'sunset11' : id === 4 ? 'storm' : id === 7 ? 'pulse' : 'none';
     this.t = 0; this.i = 0; this.wait = 0; this.flash = false;
     this.rect.setVisible(false);
+  }
+
+  /** zone — Game_AreaID, areaId — AreaChangeID на старте (зоны 2–11 — номер зоны; 12, 13 — 1; 14 — Area_SpecialVal01: 1 или 14) */
+  newRun(zone: number, areaId: number) {
+    this.setId(zone >= 2 && zone <= 11 ? zone : areaId);
   }
 
   /** dt — время боя (стоит на паузе); x, y — маг (объект привязан к магу) */

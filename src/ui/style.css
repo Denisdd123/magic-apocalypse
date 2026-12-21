@@ -804,11 +804,35 @@ button:disabled { opacity: 0.38; }
 .zonesel :is(.zl, .zr):disabled { opacity: 0.35; }
 .zonesel .zpic { position: absolute; left: calc(var(--k) * 155); top: calc(var(--k) * 470); width: calc(var(--k) * 770); height: calc(var(--k) * 770); object-fit: contain; pointer-events: none; } /* Img_AreaPortrait */
 .zonesel .ztext { position: absolute; left: calc(var(--k) * 70); top: calc(var(--k) * 1700); width: calc(var(--k) * 940); text-align: center; color: #cfcac2; font-size: calc(var(--k) * 38); line-height: 1.45; pointer-events: none; } /* Text_AreaExplain (540,1830) */
+.zonesel .zbar { position: absolute; left: calc(var(--k) * 202.5); top: calc(var(--k) * 1594.5); width: calc(var(--k) * 675); height: calc(var(--k) * 10.5); pointer-events: none; } /* Img_AreaProgressBar_A: центр (540,1600), 450×7 ед. ×1.5 */
+.zonesel .zbar i { position: absolute; left: 0; top: 0; height: 100%; background-size: calc(var(--k) * 675) 100%; background-repeat: no-repeat; image-rendering: pixelated; }
+.zonesel .zbb { width: 100%; background-image: url("/art/ui/area_bar_back.webp"); }
+.zonesel .zbf { background-image: url("/art/ui/area_bar_fill.webp"); }
+.zonesel .zbico { position: absolute; left: calc(var(--k) * 447); top: calc(var(--k) * 1663); width: calc(var(--k) * 36); height: calc(var(--k) * 36); background: url("/art/ui/area_time_icon.webp") center / 100% 100% no-repeat; pointer-events: none; } /* Img_AreaProgressTime (465,1681) */
+.zonesel .zbt { position: absolute; left: calc(var(--k) * 481); top: calc(var(--k) * 1660); width: calc(var(--k) * 180); height: calc(var(--k) * 54); line-height: calc(var(--k) * 54); text-align: center; white-space: nowrap; font-family: "Jeju Hallasan", var(--font); font-weight: 400; font-size: calc(var(--k) * 36); letter-spacing: 0; color: rgb(165, 255, 60); pointer-events: none; } /* Text_AreaBestScore «MM : SS», центр (571,1687) */
+.zonesel .zbt.wide { margin-left: calc(var(--k) * 15); }
 .zonesel .zbtns { position: absolute; left: 0; top: calc(var(--k) * 2075); width: 100%; height: calc(var(--k) * 120); display: flex; justify-content: center; gap: calc(var(--k) * 40); }
 .zonesel .zbtns .go { position: static; width: calc(var(--k) * 500); height: 100%; line-height: 1.1; }
 .zonesel .zbtns .go.loop { display: none; }
 .zonesel .zbtns.two .go { width: calc(var(--k) * 400); font-size: calc(var(--k) * 46); } /* PositionX_ButtonAreaStart_A/B = ∓115 */
 .zonesel .zbtns.two .go.loop { display: block; }
+/* Field_AreaLevel (зона 14): Button_AreaLevel00/01 (±72, −135, 132×132), Img_AreaLevelPortrait 720×720 (0, 110), Text_AreaLevelName (0, 412); канвас → css: x·1.5+540, 1020−y·1.5 */
+.zonesel.lv .zpic { left: 0; top: calc(var(--k) * 315); width: calc(var(--k) * 1080); height: calc(var(--k) * 1080); z-index: 0; }
+.zonesel.lv :is(.zl, .zr, .zname) { z-index: 1; }
+.zonesel .zlv[hidden] { display: none; }
+.zonesel .zlb { position: absolute; top: calc(var(--k) * 1123.5); width: calc(var(--k) * 198); height: calc(var(--k) * 198); padding: 0; border: none; border-radius: 0; box-shadow: none; background: none; z-index: 1; }
+.zonesel .zlb[data-l="0"] { left: calc(var(--k) * 333); }
+.zonesel .zlb[data-l="1"] { left: calc(var(--k) * 549); }
+.zonesel .zlb::after { content: ""; position: absolute; inset: -6px; }
+.zonesel .zlb i { position: absolute; pointer-events: none; background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
+.zonesel .zlo { inset: 0; background-image: url("/art/ult/AreaLevel_Outline.webp"); filter: brightness(0.353); } /* Image.color 0.35 у невыбранной */
+.zonesel .zlb.sel .zlo { filter: none; }
+.zonesel .zli { left: calc(var(--k) * 3); top: calc(var(--k) * 3); width: calc(var(--k) * 192); height: calc(var(--k) * 192); }
+.zonesel .zlb[data-l="0"] .zli { background-image: url("/art/ui/AreaLevel00.webp"); }
+.zonesel .zlb[data-l="1"] .zli { background-image: url("/art/ui/AreaLevel01.webp"); }
+.zonesel .zlb[data-l="1"].off .zli { background-image: url("/art/ui/AreaLevel01_OFF.webp"); }
+.zonesel .zln { display: none; position: absolute; left: 0; top: calc(var(--k) * 364.5); width: 100%; height: calc(var(--k) * 75); line-height: calc(var(--k) * 75); text-align: center; white-space: nowrap; font-size: calc(var(--k) * 39); font-weight: 500; color: #ff6e5a; pointer-events: none; z-index: 1; }
+.zonesel .zlv.on1 .zln { display: block; }
 
 /* Экран ультимейта (showUltimate) — Canvas_Ultimate оригинала, координаты от центра 720×1280 (y вверх) */
 .ult h1 { --y: 510; font-size: calc(var(--u) * 45); color: #fff; }

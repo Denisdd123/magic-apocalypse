@@ -29,10 +29,12 @@ export interface MetaSave {
   ultBook: number[];
   /** Game_GuideNumA (Z_Database+0x8c4, сохраняется): 0→1→2 — подсказки комбинаций, 2→3 — подсказки ульт A/B (ULT_BOOK.md §3) */
   guideA: number;
+  /** Array_AreaBestScoreNum (int[22]): лучшее время забега в секундах; индекс = Game_AreaID (зона 14, сложность 1 — индекс 21, у нас сложности нет) */
+  best: number[];
 }
 
 function fresh(): MetaSave {
-  return { v: VER, gold: 0, gems: 0, subj: SUBJECTS.map((s) => s.n === 1), sel: 1, res: RESEARCH.map(() => 0), bought: 0, journal: [], ultBook: [], guideA: 0 };
+  return { v: VER, gold: 0, gems: 0, subj: SUBJECTS.map((s) => s.n === 1), sel: 1, res: RESEARCH.map(() => 0), bought: 0, journal: [], ultBook: [], guideA: 0, best: new Array(22).fill(0) };
 }
 
 function load(): MetaSave {
@@ -54,6 +56,7 @@ function load(): MetaSave {
     if (Array.isArray(o.journal)) d.journal = o.journal.filter((x) => typeof x === 'number');
     if (Array.isArray(o.ultBook)) d.ultBook = o.ultBook.filter((x) => typeof x === 'number');
     d.guideA = Math.max(0, Math.min(3, Math.floor(n(o.guideA, 0))));
+    if (Array.isArray(o.best)) d.best = d.best.map((_, i) => Math.max(0, Math.floor(n(o.best![i], 0))));
   } catch { /* битое сохранение — с нуля */ }
   return d;
 }
@@ -68,6 +71,18 @@ export function maxZone(): number {
 }
 /** Array_JournalProgress[зона − 1] ≥ 1: зона хоть раз пройдена (запись дневника N = зона N) */
 export const zoneCleared = (z: number) => meta.journal.includes(z);
+/** Индекс Array_AreaBestScoreNum: зона 14 со сложностью 1 — 21 (AreaLevelInf @0x1123918), иначе номер зоны */
+const bestIdx = (z: number, lvl: number) => (z === 14 && lvl === 1 ? 21 : z);
+/** Лучшее время зоны, с (Array_AreaBestScoreNum[зона]); 0 — забегов ещё не было */
+export const bestTime = (z: number, lvl = 0) => meta.best[bestIdx(z, lvl)] ?? 0;
+/**
+ * End_Battle (C_Battle_Manager @0x10ba3c0…): если Game_SurvivalTime > Array_AreaBestScoreNum[Game_AreaID] и < 999999 —
+ * записать round(время). Вызывается в конце любого забега (смерть / победа), не в тестовых.
+ */
+export function recordBestTime() {
+  const z = W.waves?.zone ?? 1, t = W.time, lvl = z === 14 ? W.waves?.level ?? 0 : 0;
+  if (z >= 1 && z <= 14 && t > bestTime(z, lvl) && t < 999999) { meta.best[bestIdx(z, lvl)] = Math.round(t); saveMeta(); }
+}
 export function saveMeta() { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* приватный режим */ } }
 
 // ---------------- Исследование ----------------

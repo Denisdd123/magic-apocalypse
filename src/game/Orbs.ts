@@ -98,10 +98,22 @@ export class Orbs {
 
   /** Старт забега: кристаллы вокруг мага + заполнение плиток поля 3×3 (вызывать после создания мага) */
   startField() {
-    const P = W.player, n = Math.floor(START.num * (1 + W.stats.startOrbs));
+    // CreateItem_StartItem (C_Battle_Manager.c:27840): N = (+0xbfc + 100) × 0.5; зона 14: N += 50 и радиус до 26 вместо 11;
+    // зона 13: перед кристаллами CreateItem_Character(3, 11) — 11 больших сфер маны (тип 3), угол R(0,1)·2π, радиус по x и по y R(2, 5.5) ед.
+    const P = W.player, zone = W.waves.zone;
+    let n = Math.floor(START.num * (1 + W.stats.startOrbs));
+    let rMax = START.rMax;
+    if (zone === 14) { n += 50; rMax = 26 * U; }
+    else if (zone === 13) {
+      for (let i = 0; i < 11; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rx = (2 + Math.random() * 3.5) * U, ry = (2 + Math.random() * 3.5) * U;
+        this.drop(P.x + Math.cos(a) * rx, P.y + Math.sin(a) * ry, 'l', 1);
+      }
+    }
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const rx = START.rMin + Math.random() * (START.rMax - START.rMin), ry = START.rMin + Math.random() * (START.rMax - START.rMin);
+      const rx = START.rMin + Math.random() * (rMax - START.rMin), ry = START.rMin + Math.random() * (rMax - START.rMin);
       this.drop(P.x + Math.cos(a) * rx, P.y + Math.sin(a) * ry, 1 + ((Math.random() * 100) | 0) <= START.smallPct ? 's' : 'm', 1);
     }
     this.tileX = this.tileY = NaN;

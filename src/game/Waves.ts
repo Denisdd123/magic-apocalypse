@@ -3,6 +3,7 @@ import {
 } from '../data/orig';
 import { W } from './World';
 import { onLevelNumGold } from './Meta';
+import { Areas } from './Areas';
 
 /**
  * Время забега и рост мобов — порт `C_Battle_Manager.EnemyLevelUp` (MoveNext @0x10d11b0) и волн-зачисток
@@ -31,6 +32,22 @@ const LOOP_EPIC: Readonly<Record<number, [number, number]>> = { 1: [46, 4], 2: [
 
 /** Волны-зачистки зон 1–11 (spawn.md §2, таблица «Раскладка по времени, зона 1»): индекс волны → убийств */
 const CLEAR_WAVES: Readonly<Record<number, number>> = { 6: 1000, 13: 2000, 20: 3000, 27: 3000, 34: 3000, 41: 3000, 48: 3000, 55: 3000, 62: 3000, 69: 5000 };
+
+/**
+ * Боссы и зачистки зон 12–14 по индексу волны (spawn.md «Зоны 12–14 — отличия от зоны 1», прогон absint; строка таблицы «время» =
+ * индекс в WAVE_TIMES_30: 3:00 → 6, 6:00 → 13, 9:00 → 20, 12:00 → 27, 15:00 → 34, 18:00 → 41, 21:00 → 48, 24:00 → 55, 27:00 → 62, 30:00 → 69).
+ * Остальные отметки (сундуки, руны, торговцы, эпики, элитки) у них как у зоны 1.
+ */
+const ZONE_BOSS: Readonly<Record<string, Readonly<Record<number, [number, number]>>>> = {
+  '12': { 20: [41, 3], 27: [42, 3], 34: [43, 2], 55: [41, 3], 62: [42, 3], 69: [43, 2] },
+  '13': { 20: [41, 3], 27: [42, 3], 34: [43, 2], 48: [41, 3], 55: [42, 3], 62: [43, 2] },
+  '14/0': { 13: [41, 3], 20: [42, 3], 27: [43, 2], 41: [41, 3], 48: [42, 3], 55: [43, 2], 69: [44, 7] },
+  '14/1': { 6: [41, 3], 13: [42, 3], 20: [43, 2], 34: [44, 7], 41: [41, 6], 48: [42, 4], 55: [43, 3], 69: [44, 9] },
+};
+/** «мобов 150 → N» в тех же строках: итоговое EnemyCreateNum волны */
+const ZONE_CREATE: Readonly<Record<string, Readonly<Record<number, number>>>> = {
+  '13': { 69: 100 }, '14/0': { 62: 100, 69: 80 }, '14/1': { 62: 100, 69: 80 },
+};
 
 /** EnemyCreateDelay_Min (C_Battle_Manager.Start, spawn.md §1) */
 const DELAY_MIN = 0.05;
@@ -79,6 +96,14 @@ export class Waves {
   areaChangeNum = 0;
   /** Z_Database.Game_BattleLoopON — бесконечный режим после победы */
   loopOn = false;
+  /** Z_Database.Game_AreaLevel: у зоны 14 — 0 или 1 (кнопки Button_AreaLevel0/1 лобби) */
+  level = 0;
+  /** карты зоны (Area_SpecialVal, AreaChangeID) и Play_AreaChange — Areas.ts */
+  areas: Areas;
+  /** после зачистки Play_Time и EnemyLevelUp остановлены, пока не взят обелиск (Play_AreaChange их запускает) */
+  areaWait = false;
+  /** Dictionary_AreaEnemyID[зона][индекс], переписанный Play_AreaChange (зона 14, ур. 1, AreaChangeNum ≥ 5: 5 → 39, 6 → 40) */
+  enemyOverride: Record<number, number> = {};
   /** ApplyBossNum — сколько боссов надо убить, чтобы закрыть зачистку */
   bossNum = 0;
   /** OnlyBossON: полоска заполнена, но боссы живы — обычные мобы не идут */
@@ -97,8 +122,10 @@ export class Waves {
   private circleT = 0;
   onClearCircle: ((step: number) => void) | null = null;
 
-  constructor(zone = 1) {
+  constructor(zone = 1, level = 0) {
     this.zone = zone;
+    this.level = zone === 14 ? level : 0;
+    this.areas = new Areas(zone, this.level);
     const z = ZONE[zone];
     // старт забега (IsEnemyStatON): шаги сложности Game_BattleLevel
     for (let k = 0; k < z.battleLevel; k++) {
@@ -109,8 +136,24 @@ export class Waves {
     if (zone === 6) this.hpU += 500;
     if (zone === 13) this.hitD += 10;
     if (zone === 14) { this.hitD += 10; this.hpU += 1000; }
-    this.enemyId = z.enemies[0];
+    this.enemyId = this.enemyOf(0);   // Start @0x10a9270: [AreaEnemyID[AreaChangeID][0]]
     this.applyTail(false);
+  }
+
+  /** Dictionary_AreaEnemyID[зона][k] с поправками Play_AreaChange */
+  private enemyOf(k: number) {
+    // ключ словаря — AreaChangeID (EnemyLevelUp: все 76 чтений +0x33c, @0x10d2160…), а не Game_AreaID: в зонах 12–14 это текущая карта.
+    // Play_AreaChange (зона 14, ур. 1, AreaChangeNum ≥ 5) переписывает [14][5], [14][6] — действует только пока ключ = 14
+    const key = this.areas.mapKey;
+    return (key === 14 ? this.enemyOverride[k] : undefined) ?? ZONE[key].enemies[k];
+  }
+  /** ключ таблиц ZONE_BOSS / ZONE_CREATE */
+  private get zkey() { return this.zone === 14 ? `14/${this.level}` : String(this.zone); }
+
+  /** Play_AreaChange (первый шаг, c:5340): Play_Time и EnemyLevelUp заново — время и волны снова идут */
+  resume() {
+    if (!this.areaWait) return;
+    this.areaWait = false; this.running = true; this.tickT = 0;
   }
 
   get times() { return this.zone === 13 || this.zone === 14 ? WAVE_TIMES_25 : WAVE_TIMES_30; }
@@ -152,7 +195,7 @@ export class Waves {
     let changed = false;
     this.epicSet = null; this.bossSet = null;
     for (let i = 1; i < T.length; i++) if (T[i] === n) { this.waveBlock(i); changed = true; }
-    if (this.zone <= 11 || this.zone === 15) this.timeline(n);
+    if (this.zone <= 11 || this.zone === 15 || this.zone === 12 || this.zone === 13 || this.zone === 14) this.timeline(n);
     if (n >= 1802 && !changed && this.loopBlock(n)) changed = true;
     // блоки «после списка» (бесконечный хвост)
     for (const b of LATE_BLOCKS) {
@@ -176,11 +219,12 @@ export class Waves {
   private timeline(n: number) {
     const ev = EV1[n];
     if (!ev) return;
+    const own = this.zone >= 12 && this.zone <= 14;   // боссы 12–14 — по индексу волны (ZONE_BOSS)
     if (ev.chest) W.pickups.chestAt(ev.chest);
     if (ev.rune) W.pickups.curse();
     if (ev.merchant) W.zone.merchant();
     if (ev.epic) { if (ev.epic[2] !== undefined) this.epicFirstDelay = ev.epic[2]; this.epicSet = [ev.epic[0], ev.epic[1], this.epicFirstDelay]; }
-    if (ev.boss) this.bossSet = [ev.boss[0], ev.boss[1]];
+    if (ev.boss && !own) this.bossSet = [ev.boss[0], ev.boss[1]];
     if (ev.elite) [this.superNum, this.superCon, this.superUp] = ev.elite;
   }
 
@@ -191,7 +235,7 @@ export class Waves {
     let changed = false;
     if (this.waveId === 7) {
       this.waveId = 1; this.createNum = 150; this.createDelay = DELAY_MIN * 20;
-      this.enemyId = z.enemies[1];
+      this.enemyId = this.enemyOf(1);
       this.hpU += R[0] * WAVE_HP[70]; this.atkU += R[2] * 10;
       this.superNum = 20; this.superCon = 2;
       this.superUp = ac >= 30 ? 15 : ac >= 25 ? 10 : ac >= 20 ? 8 : ac >= 15 ? 6 : 4;
@@ -202,7 +246,7 @@ export class Waves {
     if (n % 25 === 0 && this.waveId >= 1 && this.waveId <= 6) {
       const k = this.waveId;
       this.waveId = k + 1; this.createNum = 150;
-      this.enemyId = z.enemies[k + 1];
+      this.enemyId = this.enemyOf(k + 1);
       this.hpU += R[0] * WAVE_HP[70 + k];
       const ep = LOOP_EPIC[k];
       if (ep) this.epicSet = [ep[0], ep[1], this.epicFirstDelay];
@@ -212,10 +256,20 @@ export class Waves {
         this.spdU += ac >= 19 ? 30 : R[1] * 12;
         if (this.hitD < 98) this.hitD = Math.min(this.hitD + 7, 98);
         else this.hitD += Math.min(100, Math.max(0, (100 - this.hitD) * 0.15));
-        // хвост круга (@0x10dea94): зачистка 3000; боссы по AreaChangeNum % 5 (прочие зоны: 2 → 41×4, 3 → 42×4, 4 → 43×3)
+        // хвост круга (@0x10dea94, spawn.md «Хвост круга после состояния 6»): зачистка 3000; боссы по AreaChangeNum % 5 и зоне / уровню зоны 14
         this.startClear(3000);
         const kk = ac % 5;
-        const boss: [number, number] | null = kk === 2 ? [41, 4] : kk === 3 ? [42, 4] : kk === 4 ? [43, 3] : null;
+        let boss: [number, number] | null = null;
+        if (this.zone === 14 && this.level <= 1) {
+          const L = this.level;
+          this.hpU += [25000, 25000, 25000, 25000, 30000][kk] + (L === 1 ? [5000, 5000, 5000, 5000, 10000][kk] : 0);
+          boss = (L === 0 ? [[41, 4], [42, 4], [43, 3], null, [44, 9]] : [[41, 8], [42, 5], [43, 4], null, [44, 9]])[kk] as [number, number] | null;
+          if (kk === 3) this.createNum = 100;
+          if (kk === 4) this.createNum = 80;
+        } else if (this.zone === 13) {
+          boss = kk === 1 ? [41, 4] : kk === 2 ? [42, 4] : kk === 3 ? [43, 3] : null;
+          if (kk === 4) this.createNum = 100;
+        } else boss = kk === 2 ? [41, 4] : kk === 3 ? [42, 4] : kk === 4 ? [43, 3] : null;
         const [a, b] = ac >= 30 ? [1.5, 3] : ac >= 25 ? [1.4, 2.25] : ac >= 20 ? [1.3, 1.75] : ac >= 15 ? [1.2, 1.5] : [1.1, 1.25];
         if (this.epicSet) this.epicSet[1] = Math.round(Math.min(12, a * this.epicSet[1]));
         if (boss) this.bossSet = [boss[0], Math.round(Math.min(12, b * boss[1]))];
@@ -244,14 +298,23 @@ export class Waves {
     if (i === 61 || i === 67) this.sizeU = Math.min(30, Math.max(0, this.sizeU + 5));
     const [wid, num, m] = WAVE_SPAWN[i];
     if (wid >= 1 && wid <= 7) {
-      const id = ZONE[this.zone].enemies[wid];
+      const id = this.enemyOf(wid);
       this.enemyId = id;
       this.waveId = wid;
     }
     this.createNum = num;
     this.createDelay = m === null ? Math.min(100, Math.max(DELAY_MIN, R[3] * 0.3)) : DELAY_MIN * m;
-    // волны-зачистки (зоны 1–11 и 15; у 12–14 своё расписание боссов — партия 3)
-    const cond = this.zone <= 11 ? CLEAR_WAVES[i] : undefined;
+    // зоны 12–14: боссы по индексу волны, число мобов в последних строках (spawn.md «Зоны 12–14»)
+    if (this.zone >= 12 && this.zone <= 14) {
+      const bs = ZONE_BOSS[this.zkey]?.[i];
+      if (bs) this.bossSet = [bs[0], bs[1]];
+      const cn = ZONE_CREATE[this.zkey]?.[i];
+      if (cn !== undefined) this.createNum = cn;
+      // тот же блок волны 34 (balance.md:454, @0x10e0bc0): зона 14 — +100000 % HP, HitDamageRatioD +10
+      if (this.zone === 14 && i === 34) { this.hpU += 100000; this.hitD += 10; }
+    }
+    // волны-зачистки (зоны 1–11 и 12–14; зона 15 — без)
+    const cond = this.zone <= 11 || (this.zone >= 12 && this.zone <= 14) ? CLEAR_WAVES[i] : undefined;
     if (cond) this.startClear(cond);
   }
 
@@ -312,17 +375,36 @@ export class Waves {
       // Create_UnitEnemy_StartLoop: Play_Time, EnemyLevelUp заново; Game_SurvivalTime += 1
       this.clearOn = false; this.clearPhase = 'none'; this.spawnStopped = false;
       this.clearKills = 0; this.enforce = 0;
-      this.running = true; this.tickT = 0;
+      // Create_UnitEnemy_StartLoop (C_Battle_Manager.c:25800): AreaChangeNum += 1, Last = ID, следующий AreaChangeID;
+      // Play_Time и EnemyLevelUp СТОЯТ, пока обелиск не взят (их запускает Play_AreaChange) — Areas.onObelisk → resume()
+      this.areaChangeNum++;
+      this.areas.startLoop(this.areaChangeNum);
+      this.running = false; this.areaWait = true;
       W.time += 1;
       this.waveSerial++;
       // Play_BossWaveEffect_End (C_Battle_Manager.c:7522): WaveEffectGround α 0.4 − 0.02·i, i 0..20 по 0.03 с, цвет волны (дымка арены 0.5, 0.1, 0)
       if (W.zone.arena?.hazeOn) W.fx.screenFlash(0x7f1900, 0.4, 0.02, 0, 20, 0.03);
+      W.zone.endRush();  // IsRushON: пол карты 2 мгновенно белый
       W.zone.endArena(); // Play_BossWaveEffect_End: ApplyBossGround_Size = 0, круг гаснет
       this.onClearEnd?.();
       if (this.victory) { this.victory = false; this.onVictory?.(); }
     }
   }
 
+  /** Проверка (бестиарий «Смена зоны»): конец зачистки без самой зачистки — как updateCircle в конце */
+  /** тест-режим: волна-зачистка сразу (красный пол карты 2) */
+  testClear() { this.startClear(1000); }
+  testClearEnd() {
+    this.areaChangeNum++; this.areas.startLoop(this.areaChangeNum);
+    this.running = false; this.areaWait = true; W.time += 1; this.waveSerial++;
+    this.onClearEnd?.();
+  }
+
   /** Таймер (Play_Time) стоит во время зачистки */
-  get timeFrozen() { return this.clearOn; }
+  get timeFrozen() { return this.clearOn || this.areaWait; }
 }
+
+/** Game_AreaLevel (0 / 1): выбирает лобби кнопками Button_AreaLevel0/1 (только зона 14). Лобби ставит setAreaLevel(1) перед забегом. */
+let areaLevel = 0;
+export const getAreaLevel = () => areaLevel;
+export const setAreaLevel = (l: 0 | 1) => { areaLevel = l; };
