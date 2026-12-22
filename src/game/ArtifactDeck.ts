@@ -25,6 +25,8 @@ function remove(list: number[], id: number, n = 1) {
     list.splice(k, 1);
   }
 }
+/** С 40 добавочных уровней (AllyUnitGlobal_LevelAdd > 39) не предлагаются (Create_Artifact c:1984, Create_Merchant c:4315) */
+const LEVEL_ARTS = [155, 217, 82, 184];
 const distinct = (l: number[]) => [...new Set(l)];
 
 /** Одна обычная фаза колоды: `rolls` выборов по шансам редкостей, выпавший «остывает» `cool` выборов */
@@ -121,12 +123,13 @@ export class ArtifactDeck {
    * Create_Artifact: что показать в сундуке. `legend` — берутся легендарные из хвоста колоды.
    * Показанные артефакты уходят из колоды, даже если их не взяли.
    */
-  open(type: ChestType, owned: (id: number) => boolean, level: number): { ids: number[]; legend: boolean; roulette: boolean } {
+  open(type: ChestType, owned: (id: number) => boolean, level: number, levelAdd = 0): { ids: number[]; legend: boolean; roulette: boolean } {
     const free = (id: number) => !owned(id);
     const a = distinct(this.drop).filter(free);
     const b = distinct(this.drop.slice(-99)).filter(free);
     remove(b, 168);
     if (level >= 100) remove(a, 168); // Global_LevelMax
+    if (levelAdd >= 40) for (const id of LEVEL_ARTS) remove(a, id);
     const roulette = this.roulette;
     if (type === 6 || type === 9 || type === 10 || roulette) {
       this.roulette = false;
@@ -149,9 +152,10 @@ export class ArtifactDeck {
   get merchantStock() { return distinct(this.merchant).length; }
 
   /** Create_Merchant: до 8 первых неполученных товаров (пока в списке ≥ 3); показанные уходят из колоды */
-  merchantItems(owned: (id: number) => boolean, level: number): number[] {
+  merchantItems(owned: (id: number) => boolean, level: number, levelAdd = 0): number[] {
     const items = distinct(this.merchant).filter((id) => !owned(id));
     if (level >= 100) remove(items, 168);
+    if (levelAdd >= 40) for (const id of LEVEL_ARTS) remove(items, id);
     const out: number[] = [];
     while (out.length < 8 && items.length >= 3) {
       const id = items.shift()!;

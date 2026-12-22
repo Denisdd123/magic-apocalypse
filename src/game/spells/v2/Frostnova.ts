@@ -212,10 +212,7 @@ class Frostnova extends DataSpell {
     const rift = !!h.rift;
     this.boxHit(h.x, h.y, 0, h.half, h.hits, (e) => {
       if (rift) {
-        // отталкивание от мага: 0.45·KR/dist ед., clamp ±1.25 ед. (KnockbackResistance = 1)
-        const dx = e.x - W.player.x, dy = e.y - W.player.y, d = Math.max(0.01, Math.hypot(dx, dy) / U);
-        const m = Math.min(1.25, 0.45 / d) * U;
-        e.x += (dx / (d * U)) * m; e.y += (dy / (d * U)) * m;
+        W.enemies.knock(e, h.x, h.y, 0.45, 1.25);
       }
       W.enemies.damage(e, h.dmg, 0, 0, this.def.id);
       W.enemies.stun(e, STUN);   // сопротивление одно на врага (C_Battle_EnemyUnit.c:10003), ×0.67 делает Enemies

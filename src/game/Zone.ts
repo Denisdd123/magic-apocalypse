@@ -72,7 +72,7 @@ export class Zone {
     const dx = P.x - a.x, dy = P.y - a.y, d = Math.hypot(dx, dy);
     if (d > Rw) { P.x = a.x + (dx / d) * Rw; P.y = a.y + (dy / d) * Rw; }
     this.arenaHurtT -= dt;
-    if (d > Rd && this.arenaHurtT <= 0) { this.arenaHurtT = 0.8; W.player.hurt(W.stats.maxHp * 0.1); }
+    if (d > Rd && this.arenaHurtT <= 0) { this.arenaHurtT = 0.8; W.player.hurt(W.stats.maxHp * 0.1, true); }
   }
 
   /** CreateItem_Character(12): подходить не надо — через 40 с окно открывается само (Play_MerchantTime) */

@@ -64,6 +64,8 @@ interface Item {
   rune?: RuneType;
   chest?: ChestType;
   x: number; y: number; t: number;
+  /** был ли на экране в прошлом кадре (OnBecameVisible) */
+  seen?: boolean;
   /** предмет слота поля (CreateItem_Field) — исчезает вместе с плиткой */
   tile?: { x: number; y: number };
   img: Phaser.GameObjects.Image;
@@ -255,6 +257,13 @@ export class Pickups {
       it.img.setPosition(it.x, it.y);
       const appearing = it.kind === 'curse' && it.t < 21 * 0.04;
       if (it.kind === 'curse') it.img.setAlpha(appearing ? Math.min(1, 0.05 * Math.floor(it.t / 0.04)) : 1);
+      // C_Battle_Item.OnBecameVisible: при каждом появлении на экране 90 с отсчитываются заново; руна поля, которую ещё не видели, ждёт
+      if (it.dur && it.kind !== 'curse') {
+        const vis = view.contains(it.x, it.y);
+        if (vis && !it.seen) { it.t = 0; it.dur.next = 1; it.dur.t0 = -1; it.dur.fl.setVisible(false); it.img.setVisible(true); }
+        else if (!vis && it.tile && it.seen === undefined) it.t = 0;
+        if (vis || it.seen !== undefined) it.seen = vis;
+      }
       if (it.dur) {
         if (this.tickDur(it)) { this.kill(it); this.items.splice(i, 1); continue; }
         it.dur.fl.setPosition(it.img.x, it.img.y);
@@ -279,8 +288,9 @@ export class Pickups {
         }
       }
       const obelisk = it.kind === 'chest' && it.chest! >= 9;
-      const pr = obelisk ? 30 : it.kind === 'chest' ? 16 : 14;
-      const touch = Math.hypot(P.x - it.x, P.y - it.y) < pr + P.r;
+      // касание: коробка «1001» мага 0.35×0.5 ед. против BoxCollider предмета (× масштаб 0.8): сундук 0.55×0.5, обелиск 0.5×1 (центр +0.15), руны и плод Древа 0.45×0.45, проклятая руна 0.6×0.7 (C_Battle_Manager.c:27018, 27084, 27123)
+      const [hw, hh] = obelisk ? [0.2, 0.4] : it.kind === 'chest' ? [0.22, 0.2] : it.kind === 'curse' ? [0.24, 0.28] : [0.18, 0.18], oy = obelisk ? -0.12 : 0;
+      const touch = Math.abs(P.x - it.x) < (0.175 * P.unitSize + hw) * U && Math.abs(P.y - it.y - oy * U) < (0.25 * P.unitSize + hh) * U;
       if (touch) {
         this.kill(it);
         this.items.splice(i, 1);
@@ -384,7 +394,9 @@ export class Pickups {
   }
 
   /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */
-  private popText(str: string) {
+  /** Unit_Damage: «Уклонение» — цвет 0.9, шрифт 21 */
+  evadeText() { this.popText('Уклонение', 0.9, 0.9, 0.9); }
+  private popText(str: string, r = 1, gr = 0.9, b = 0.5) {
     const sc = this.scene, UIPX = (14.5 * ORIG_U) / 1280, P = W.player;
     let t = this.popPool.get(str)?.pop();
     if (!t?.active) t = this.popMake(str); // после очистки сцены пул мог остаться с уничтоженными объектами
@@ -394,7 +406,7 @@ export class Pickups {
       const c = Math.max(0, Math.min(1, 0.3 - 0.04 * st.i));
       // подъём плавно между шагами 0.03 с (цвет/альфа — по шагам, как в Play_TextEffect)
       t.setPosition(P.x, P.y - (55 + 1.33 * (st.i + st.acc / 0.03)) * UIPX)
-        .setTint(Phaser.Display.Color.GetColor(255, Math.min(255, (0.9 + c) * 255) | 0, Math.min(255, (0.5 + c) * 255) | 0))
+        .setTint(Phaser.Display.Color.GetColor(Math.min(255, (r + c) * 255) | 0, Math.min(255, (gr + c) * 255) | 0, Math.min(255, (b + c) * 255) | 0))
         .setAlpha(Math.max(0, Math.min(1, 2 - 0.08 * st.i)));
     };
     place();

@@ -443,7 +443,7 @@ export class ArtifactSet {
   gravityWaves: ((dt: number) => boolean)[] = [];
   private ffCd = 0;          // Силовое поле
   private potionCd = 0;      // Зелье здоровья
-  private potionLeft = 0;    // сколько ещё вылечить
+  private potionN = 0;       // сколько порций ещё впереди (Play_HpPotion: 3 по 1 с)
   private potionT = 0;
   private standT = 0;        // Военный флаг
   private lastKills = 0;
@@ -481,8 +481,7 @@ export class ArtifactSet {
   private dynArmor = 0;
   // удары и убийства
   private sClov = new Uint8Array(MASK + 1);   // Клевер: Unit_CriTriggerHitNum — счётчик на каждом враге
-  private underKills = 0;    // Загробный мир: убийств до заряда
-  private underCharges = 0;  // сколько ещё врагов погибнут от удара
+  private underKills = 0;    // Загробный мир: ApplyDeadlyAttackKillNum — на 101…149 удары убивают, на 150 счёт с нуля
   private killedByUnder: Enemy | null = null;
   private reaped: Enemy | null = null;   // убит Косой жнеца (для Некроманта)
   private boomDepth = 0;
@@ -594,7 +593,7 @@ export class ArtifactSet {
 
   /** Create_Artifact: артефакты сундука из колоды `List_ArtifactDrop` */
   openChest(type: ChestType) {
-    const r = this.deck.open(type, (n) => this.nums.has(n), W.player.level);
+    const r = this.deck.open(type, (n) => this.nums.has(n), W.player.level, W.player.levelAdd);
     return { ...r, items: r.ids.map((n) => BY_ID.get(KEY_BY_NUM.get(n)!)!) };
   }
 
@@ -612,7 +611,7 @@ export class ArtifactSet {
     const mul = VISIT_MUL[Math.min(Math.max(this.merchantNum, 1), 7) - 1];
     const ratio = Math.max(0, 100 + W.stats.merchantCostRatio) * 0.01;
     const C = this.merchantCost;
-    const ids = this.deck.merchantItems((n) => this.nums.has(n), W.player.level);
+    const ids = this.deck.merchantItems((n) => this.nums.has(n), W.player.level, W.player.levelAdd);
     if (C[1] === 0) {
       for (let i = 1; i <= 8; i++) C[i] = 98 + Math.floor(Math.random() * 11);   // Random(98, 109)
       if (ids.length) C[1 + Math.floor(Math.random() * ids.length)] = Math.random() < 1 / 6 ? 65 : 75;   // Тип Б
@@ -659,12 +658,11 @@ export class ArtifactSet {
     const s = W.stats, n = this.nums, y = this.synNums, base = amount;
     const i = this.slot(e), first = (this.sFlags[i] & 4) === 0;
     this.sFlags[i] |= 4;
-    const boss = e.type.id === 'boss';
-    if (!boss) {
+    if (e.deathRes > 0 && !e.trans) {   // особый эффект 6 (боссы, элитки проклятой руны) — иммунитет
       // Загробный мир: заряженные враги гибнут от удара
-      if (this.underCharges > 0 && !e.elite) { this.underCharges--; this.killedByUnder = e; return e.hp + 1; }
+      if (this.underKills > 100 && Math.random() < e.deathRes) { this.killedByUnder = e; return Infinity; }
       // Коса жнеца: мгновенная смерть при первом ударе
-      if (first && n.has(98) && Math.random() < 0.08) { this.reaped = e; if (!y.has(9)) reaperHit(e.x, e.y); return e.hp + 1; }
+      if (first && n.has(98) && Math.random() < 0.08 * e.deathRes) { this.reaped = e; if (!y.has(9)) reaperHit(e.x, e.y); return Infinity; }
     }
     if (!crit && src) { const sc = s.spellCrit[src]; if (sc && Math.random() < sc) crit = true; } // Сюрикен
     if (!crit && first && n.has(60)) crit = true;                                                // Убийство
@@ -676,15 +674,13 @@ export class ArtifactSet {
       amount *= Math.random() < sumP ? 2 * s.critMult - 1 : s.critMult;                         // Джокер (Трикстер)
     } else if (n.has(123)) amount *= 1.2;                                                          // Таран
     if (n.has(50) && this.desperadoT > 0) amount *= 1.5;                                          // Десперадо: DesperadoDamageRatio — отдельный множитель (Unit_Damage)
-    let mul = 1;
-    if (n.has(154)) { const fan = y.has(37); if (W.time - this.sBorn[i] > (fan ? 2.5 : 5)) mul += fan ? 0.3 : 0.15; } // Клеймо (Фанатик)
+    if (n.has(154)) { const fan = y.has(37); if (W.time - this.sBorn[i] > (fan ? 2.5 : 5)) amount *= fan ? 1.3 : 1.15; } // Клеймо (Фанатик)
     if (n.has(196)) amount *= 1 + ((s.artFx[139] ?? 0) / 100) * (1 - e.hp / e.maxHp);            // Затмение: отдельный множитель (Unit_Damage)
     if (this.auraR2 && Math.abs(e.x - W.player.x) + Math.abs(e.y - W.player.y) < this.auraR * ORIG_U) amount *= 1 + this.auraK; // Экскалибур (Play_Excalibur: ромб, множитель)
-    if (y.has(32) && W.zone.bossFight && !boss) mul += 0.15;                                      // Мясник
+    if (y.has(32) && e.waveBorn) amount *= 1.15;                                                 // Мясник: BossWaveDamageAddRatio — все созданные в волну босса, и сами боссы
     // Unit_Damage @0x109a328: HydraAttackNum++ на каждом ударе, с 26-го Гидра не режет HP; Медуза: ×(1 + 0.01·HydraAttackNum),
     // 0.01 = List_ApplySynergyVar[38] (=1) × 0.01 (StartInformation_B @0x11c6cb4), без потолка
     if ((n.has(102) || y.has(38)) && this.sHydra[i] < 65535) this.sHydra[i]++;                    // счётчик идёт и без самой Гидры
-    if (n.has(102) && this.sHydra[i] <= 25) amount += e.hp * 0.01;                               // Гидра
     if (y.has(38)) amount *= 1 + 0.01 * this.sHydra[i];                                           // Медуза
     if (src === 'satellite') {
       if (n.has(147)) { if (this.sSaw[i] < 50) this.sSaw[i]++; amount *= 1 + 0.01 * this.sSaw[i]; }   // Пильный диск: +1% за удар, 50 ударов = +50% (решение Дениса; в оригинале 0.5% × 50 = +25%)
@@ -702,10 +698,15 @@ export class ArtifactSet {
         }
       }
     } else if (src === 'incinerate' && n.has(144)) { if (this.sBurn[i] < 65535) this.sBurn[i]++; amount *= 1 + 0.01 * this.sBurn[i]; } // Дыхание дракона: счётчик +1, затем ×(1+0.01·n), без потолка
-    amount *= mul;
-    // Магический меч: казнь (Эгосворд — порог 25%)
-    if (!boss && n.has(74) && e.hp - amount < e.maxHp * (y.has(1) ? 0.25 : 0.2)) return e.hp + 1;
     return amount;
+  }
+
+  /** Enemies.damage после вычета урона (Unit_Damage c:10203): Гидра — HP × 0.99 (до 25 ударов, множители урона её не усиливают),
+   *  затем Магический меч: HP < макс × 20 % (Эгосворд 25 %) → 0; порог ставится всем в Start_Unit, боссам тоже */
+  afterHit(e: Enemy) {
+    const n = this.nums;
+    if (n.has(102) && this.sHydra[this.slot(e)] <= 25) e.hp *= 0.99;
+    if (n.has(74) && e.hp < e.maxHp * (this.synNums.has(1) ? 0.25 : 0.2)) e.hp = 0;
   }
 
   /** Некромант: этот враг убит Косой жнеца → взрывается наверняка (C_Battle_EnemyUnit.c:9413) */
@@ -714,7 +715,7 @@ export class ArtifactSet {
   /** Enemies.kill (только при killFx) */
   onKill(e: Enemy) {
     const n = this.nums, y = this.synNums, boss = e.type.id === 'boss';
-    if (n.has(193) && this.underCharges === 0 && ++this.underKills >= 100) { this.underKills = 0; this.underCharges = 50; } // Загробный мир
+    if (n.has(193) && ++this.underKills >= 150) this.underKills = 0;                              // Загробный мир
     if (this.killedByUnder === e) { this.killedByUnder = null; if (y.has(36) && n.has(87)) this.bell(1); } // Реквием
     if (this.boomDepth >= 2) return;
     // взрывы при убийстве: урон — доля макс. HP убитого
@@ -731,7 +732,7 @@ export class ArtifactSet {
       P.invulnT = Math.max(P.invulnT, 3);
       return 0; // эффекта у мага в оригинале нет (кольцо-заглушка убрано)
     }
-    if (this.nums.has(94)) d = Math.min(d, s.maxHp * 0.3);                                        // Барьер
+    if (this.nums.has(94)) d = Math.min(d, Math.round(s.maxHp * 0.3));                                        // Барьер
     if (this.extraHp > 0) { const t = Math.min(this.extraHp, d); this.extraHp -= t; d -= t; }   // Жизненный щит
     return d;
   }
@@ -867,7 +868,7 @@ export class ArtifactSet {
     }
     if (this.desperadoT > 0) this.desperadoT -= dt;
     if (this.ffCd > 0) this.ffCd -= dt;
-    if (this.potionCd > 0) this.potionCd -= dt;
+    if (this.potionCd > 0 && this.potionN === 0) this.potionCd -= dt;   // откат — после последней порции
     if (this.bondPending) this.pickBond();
     // Эфир (эффект 67): Play_Regen раз в 1 с ManaGain(ManaCost × MpRegenRateNum × 0.0001); у нас размазано по кадрам, как реген HP
     // На волне босса и при обелиске не капает (AU:20262: OnlyBossON + обелиск == 0)
@@ -888,18 +889,16 @@ export class ArtifactSet {
     // осмотр новых врагов (размер/HP при появлении, первая заморозка, время жизни для Клейма)
     if (this.scanFx) { this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.2; this.scan(); } }
 
-    // Зелье здоровья: при HP < 25% — 50% HP за 3 с (Эликсир — сразу)
-    if (this.nums.has(65) && !P.dead && this.potionCd <= 0 && P.hp < s.maxHp * 0.25) {
+    // Зелье здоровья (Play_HpPotion): HP ≤ 25 % → 3 порции по round(макс × 0.165) раз в 1 с, первая сразу; Эликсир — round(макс × 0.5) сразу
+    if (this.nums.has(65) && !P.dead && this.potionCd <= 0 && P.hp <= s.maxHp * 0.25) {
       this.potionCd = 50 * this.artCdMul();
       if (this.synNums.has(40)) P.heal(s.maxHp * 0.5);
-      else { this.potionLeft = s.maxHp * 0.5; this.potionT = 3; }
+      else { this.potionN = 3; P.heal(Math.round(s.maxHp * 0.165)); this.potionT = 1; }
       this.potionGround();
     }
-    if (this.potionT > 0 && !P.dead) {
-      const step = Math.min(dt, this.potionT);
-      P.heal(this.potionLeft * step / this.potionT);
-      this.potionLeft -= this.potionLeft * step / this.potionT;
-      this.potionT -= step;
+    else if (this.potionN > 0 && !P.dead && (this.potionT -= dt) <= 0) {
+      this.potionT += 1;
+      if (--this.potionN > 0) P.heal(Math.round(s.maxHp * 0.165));
     }
 
     this.dynT -= dt;
@@ -925,7 +924,7 @@ export class ArtifactSet {
   }
 
   private scan() {
-    const n = this.nums, y = this.synNums, boss = W.zone.bossFight;
+    const n = this.nums, y = this.synNums;
     for (const e of W.enemies.list) {
       if (!e.alive) continue;
       const i = this.slot(e);
@@ -937,10 +936,9 @@ export class ArtifactSet {
           if (y.has(26)) k *= 0.91;                                        // Вондерлэнд: враги меньше
           // Игрушечный замок (162, эффект 79) — при спавне: Stats.eliteSizeRatio в Enemies.spawn
           if (k !== 1) { e.r *= k; e.unitSize *= k; e.img.setScale(e.img.scaleX * k); e.fl.setScale(e.img.scaleX); }
-          let h = 1;
-          if (n.has(187)) h *= boss ? 0.9 : 1.1;                            // Имп
-          if (h !== 1) { e.hp *= h; e.maxHp *= h; }
         }
+        // Имп: волна босса −10 %, обычная +10 % — по моменту создания, боссам тоже (Start_Unit c:9258)
+        if (n.has(187)) { const h = e.waveBorn ? 0.9 : 1.1; e.hp *= h; e.maxHp *= h; }
         // Мутировавший ген: −15 % HP только у мобов со способностью 11 (EU:9246 — это боссы 41–46, не Трупер)
         if (n.has(88) && e.type.stat.abilities.includes(11)) { e.hp *= 0.85; e.maxHp *= 0.85; }
       }

@@ -43,3 +43,6 @@ export const LOOT = {
 
 /** Unity WaitForSeconds(s) при targetFrameRate 60 заканчивается на целом кадре: 0.03 → 2/60 с, 0.06 → 4/60 с */
 export const unityWait = (s: number) => Math.ceil(s * 60 - 1e-6) / 60;
+
+/** Math.Round C#: половины — к чётному (бесконечность и целые — как есть) */
+export const roundEven = (v: number) => { const r = Math.round(v); return r - v === 0.5 && r % 2 ? r - 1 : r; };

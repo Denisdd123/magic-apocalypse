@@ -311,7 +311,7 @@ export class SpellBook {
     const want = {
       amp: this.globalCombos.has(26) ? 0.015 * lv : 0,
       size: this.globalCombos.has(26) ? 0.005 * lv : 0,
-      cdr: this.globalCombos.has(26) ? Math.min(0.5, 0.003 * lv) : 0,
+      cdr: this.globalCombos.has(26) ? Math.min(0.99, 0.003 * lv) : 0,
       atk: this.globalCombos.has(28) ? 0.2 * this.fusions.size : 0,
     };
     // 60: L = сумма уровней всех изученных заклинаний (StartInformation_B @0x11c39a0)

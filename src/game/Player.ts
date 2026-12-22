@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, LEVEL_MAX, ORIG_U, PLAYER, unityWait } from '../config';
+import { DEPTH, LEVEL_MAX, ORIG_U, PLAYER, roundEven, unityWait } from '../config';
 import { MANA_COST } from '../data/orig';
 import { W } from './World';
 import { meta } from './Meta';
@@ -252,12 +252,14 @@ export class Player {
       .setScale(im.scaleX * 1.15, im.scaleY * 1.1).setTintFill(c60 ? 0xffffff : 0xb3051a).setAlpha(c60 ? 0.35 : 1);
   }
 
-  hurt(amount: number) {
+  /** raw — урон мимо брони (Unit_Damage, тип 3: край арены) */
+  hurt(amount: number, raw = false) {
     // общей неуязвимости после удара в оригинале нет (C_Battle_AllyUnit.Unit_Damage): откат 0.15 с — у каждого моба свой
     if (this.dead || this.ghost || this.invulnT > 0) return;
     if (this.onBeforeHurt && this.onBeforeHurt()) return;
-    if (Math.random() < W.stats.evasion) return;
-    let d = amount * (1 - W.stats.dmgTaken);
+    if (Math.floor(Math.random() * 101) < Math.round(W.stats.evasion * 100)) { W.pickups.evadeText(); return; }   // Random(0, 101) < шанс → надпись «Уклонение»
+    // Unit_Damage (C_Battle_AllyUnit.c:42639): Math.Round, не меньше 3
+    let d = Math.max(3, roundEven(raw ? amount : amount * (1 - W.stats.dmgTaken)));
     const A = W.artifacts;
     // артефакты: Силовое поле, Барьер, доп. здоровье Жизненного щита
     if (A.hurtFx) { d = A.onHurt(d); if (d <= 0) return; }

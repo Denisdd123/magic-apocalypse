@@ -88,7 +88,7 @@ export class Waves {
   camZoom = 0;
   /** камеру уже пересчитывала волна боссов (только тогда в размер входит VisionRatio — эффект 34, «Ясновидение») */
   camSet = false;
-  private clearPhase: 'none' | 'fill' | 'circle' = 'none';
+  clearPhase: 'none' | 'fill' | 'circle' = 'none';
 
   // элитки по таймеру (Create_UnitEnemySpecial): SuperEnemyCreateNum / _Con / UPCreateNum — до 15:02 нули
   superNum = 0; superCon = 0; superUp = 0;

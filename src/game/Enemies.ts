@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, LOOT, MAX_ENEMIES, ORIG_U } from '../config';
+import { DEPTH, LOOT, MAX_ENEMIES, ORIG_U, roundEven } from '../config';
 import { MANA_BALL_KILLS, UNIT_STAT, type UnitStat } from '../data/orig';
 import { EnemyBullets, type Gun } from './EnemyBullets';
 import { Grid } from './Grid';
@@ -137,6 +137,10 @@ export class Enemy {
   cat = 0;
   /** призван во время проклятой руны (Transition_EnemyMax ≥ 1): исчезает через 180 с */
   trans = false;
+  /** создан во время волны-зачистки (ApplyMonsterClearKillNumPlus > 0, Start_Unit c:9258): Мясник и Имп */
+  waveBorn = false;
+  /** 1 − DeathResistance (элитки +50): шанс Косы жнеца и Загробного мира (Start_Unit c:9146) */
+  deathRes = 1;
   transT = 0;
   /** полоска HP эпика/босса (Obj_MonsterHpBar под мобом) */
   bar?: Phaser.GameObjects.Image;
@@ -282,6 +286,8 @@ export class Enemies {
     e.type = type; e.x = x; e.y = y; e.alive = true;
     e.elite = elite; e.cat = cat; e.pooled = regular;
     e.trans = false; e.transT = 0;
+    e.waveBorn = W.waves.clearOn && W.waves.clearPhase === 'fill';
+    e.deathRes = Math.max(0, Math.min(1, 1 - (type.stat.deathResist + (elite ? 50 : 0)) * 0.01));
     if (regular) this.poolUsed++;
     if (elite) this.specialUsed++;
     const st = type.stat, s = W.stats, Wv = W.waves;
@@ -712,10 +718,12 @@ export class Enemies {
     const crit = Math.round(s.crit * 100) >= 1 + Math.floor(Math.random() * 100);
     if (A.hitFx) amount = A.onDamage(e, amount, crit, src);
     else if (crit) amount *= s.critMult;
-    if (s.highHpBonus && e.hp > e.maxHp * 0.75) amount *= 1 + s.highHpBonus;
+    if (s.highHpBonus && e.hp >= e.maxHp * 0.75) amount *= 1 + s.highHpBonus;
     amount *= e.hitRatio;
+    amount = roundEven(amount);   // Unit_Damage: Math.Round
     if (src) W.dmgBy.set(src, (W.dmgBy.get(src) ?? 0) + Math.min(amount, e.hp));
     e.hp -= amount;
+    if (A.hitFx && e.hp > 0) A.afterHit(e);   // Гидра и Магический меч — после удара
     // Unit_HitEffect / _Cri: заливка FlashColor с FlashAmount 0.6 на 0.125 с
     if (crit || !e.flashCrit || e.flashT <= 0) {
       e.flashCrit = crit;
@@ -861,6 +869,15 @@ export class Enemies {
       if (!e.alive || e.type.stat.abilities.includes(11)) continue;
       if (Math.abs(e.x - P.x) <= halfW + e.r && Math.abs(e.y - P.y) <= halfH + e.r) this.kill(e);
     }
+  }
+
+  /** Отброс от точки (Unit_Damage c:9902, коды 10031 / 10037): по каждой оси отдельно c / Δ ед. × KnockbackResistance, не больше lim;
+   *  KnockbackResistance = 1 − 0.3·(1 − DebuffResistance) (Start_Unit c:9331), у Амадея (44) — 0 */
+  knock(e: Enemy, x: number, y: number, c: number, lim: number) {
+    const res = e.type.uid === 44 ? 0 : 1 - 0.3 * Math.min(1, (e.type.stat.debuffResist + (e.elite ? 50 : 0)) * 0.01);
+    const k = (d: number) => Math.max(-lim, Math.min(lim, (d === 0 ? c * 10 : c / d) * res)) * U;
+    const kx = k((x - e.x) / U), ky = k((y - e.y) / U);
+    e.x -= kx; e.y -= ky;
   }
 
   freeze(e: Enemy, sec: number) {
