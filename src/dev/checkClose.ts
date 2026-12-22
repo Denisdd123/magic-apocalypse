@@ -6,7 +6,7 @@
  */
 import { W } from '../game/World';
 
-const SEL = '.close, .obno, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick, .ub-out, .ud-x, .cl-back';
+const SEL = '.close, .obno, .mt-x, .clx, .cd-back, .mt-sback, .mt-bback, .en-out, .ult-in, .ult-pick, .ub-out, .ud-x, .cl-back, .as-ok, .as-no';
 const sl = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function probe(where: string, bad: string[]) {
@@ -51,6 +51,10 @@ export async function checkClose(): Promise<string[]> {
   // за вход в зоны 6 / 14
   const zs = await import('../ui/zoneSelect');
   for (const n of [6, 14]) { clear(); zs.showZoneFee(n, () => {}, () => {}); await sl(300); probe(`Вход в зону ${n}`, bad); }
+  // автосохранение: «Восстановление» и «Возврат золота»
+  const as = await import('../ui/autosave');
+  clear(); as.showRestore(() => {}, () => {}); await sl(300); probe('Восстановление', bad);
+  clear(); as.showGoldRefund(228500, () => {}); await sl(300); probe('Возврат золота', bad);
   clear(); click('button.play'); await sl(600); probe('Выбор зоны', bad);
   click('.zonesel button.go'); await sl(600); probe('Выбор класса', bad);
   // бой: пауза и списки (нужен забег)

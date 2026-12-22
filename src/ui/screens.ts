@@ -7,6 +7,7 @@ import { artIcon, artifactText, synChip, synergyPopup } from './chest';
 import { COMBOS } from '../data/spells_data';
 import { CLASS_EN, classIcon } from '../game/Classes';
 import { creditRun, recordBestTime, runReward } from '../game/Meta';
+import { resetSave } from '../game/AutoSave';
 import { ZONE } from '../data/orig/waves';
 
 /** «Ваши артефакты»: сетка карточек 134×238 (рамка по редкости); пусто — бирюзовая подпись по центру панели */
@@ -197,6 +198,7 @@ function showResult(o: ResultOpts) {
   const rw = W.test ? null : runReward(W.waves.won);
   // End_Battle зачисляет и сохраняет сразу, не по кнопке (C_Battle_Manager.c:28148…32255): закрытое приложение награду не теряет
   const undo = rw ? creditRun(rw) : null;
+  if (rw) resetSave(); // End_Battle: AutoSaveLocalData_SaveReset (c:32259)
   const sheets = rw ? ([['gold', rw.gold], ['gem', rw.gems]] as [string, number][]).filter(([, v]) => v > 0) : [];
   const sheetsHtml = sheets.map(([k, v], i) => `<div class="dsheet ${k}" style="--x:${(i - (sheets.length - 1) / 2) * 145}"><i></i><b>${v}</b></div>`).join('');
   const m = div(`modal dead dres${o.win ? ' win' : ''}`, `

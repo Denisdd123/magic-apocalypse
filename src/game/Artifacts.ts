@@ -533,6 +533,9 @@ export class ArtifactSet {
     for (const sp of W.book.spells.values()) sp.onChange();
   }
 
+  /** после автосохранения: быстрые флаги и ореол Экскалибура по списку артефактов (сами бонусы уже в Stats) */
+  afterRestore() { this.lastKills = W.kills; this.lastHp = -1; this.refreshFlags(); }
+
   private refreshFlags() {
     const a = (l: number[]) => l.some((n) => this.nums.has(n)), y = (l: number[]) => l.some((n) => this.synNums.has(n));
     this.hitFx = a(HIT_ARTS) || y(HIT_SYNS);

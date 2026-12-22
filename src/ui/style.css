@@ -964,3 +964,25 @@ button:disabled { opacity: 0.38; }
 .zonefee .zfgo.gems { color: #00f2ff; }
 .zonefee .zfgo:disabled :is(img, span) { opacity: 0.75; }
 .zonefee .clx { position: absolute; left: calc(var(--k) * 956); top: calc(var(--k) * 888.75); width: calc(var(--k) * 97.5); height: calc(var(--k) * 98); padding: 0; border: none; border-radius: 0; box-shadow: none; font-size: 0; background: url("/art/ui/exit.webp") center / contain no-repeat; } /* (310, 155) 65×65 */
+
+/* Автосохранение (ui/autosave.ts): Field_AutoSave / Field_AutoSaveRestore, A_MainMenu.unity — координаты от центра 720×1280 (y вверх) */
+#ui .modal.asave { display: block; padding: 0; z-index: 60; animation: none; background: rgb(7, 5, 3); --v: calc(var(--app-h, 100lvh) / 1280); } /* Img_BackGround001 (.028,.021,.012) */
+.asave > * { position: absolute; left: 50%; top: calc(50% - var(--v) * var(--y, 0)); transform: translate(-50%, -50%); margin: 0; padding: 0; text-align: center; }
+.asave > .as-bg { --y: 2; width: calc(var(--u) * 714); height: calc(var(--v) * 1299); background: rgb(14, 10, 5); -webkit-mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/artifact_bg2.webp") 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.asave > .as-pic { --y: 305; width: calc(var(--u) * 475); height: calc(var(--u) * 475); opacity: 0.96; pointer-events: none; }
+.asave > h2 { width: calc(var(--u) * 720); font-family: var(--font); font-weight: 500; font-size: calc(var(--u) * 45); line-height: 1.2; letter-spacing: 0; color: #fff; }
+.asave > .as-line { width: calc(var(--u) * 465); height: calc(var(--u) * 16); background: rgb(65, 50, 44); -webkit-mask: url("/art/ui/as_line.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/as_line.webp") 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.asave > p { width: calc(var(--u) * 700); font-family: var(--font); font-size: calc(var(--u) * 26); line-height: 1.4; color: #fff; }
+.asave > button { height: calc(var(--u) * 75); border: none; border-radius: 0; box-shadow: none; clip-path: none; background: none; isolation: isolate; font-family: var(--font); font-weight: 500; font-size: calc(var(--u) * 30); letter-spacing: 0; color: #fff; }
+.asave > button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(20, 15, 12); -webkit-mask: url("/art/ui/sheet_abilitych.webp") 0 0 / 100% 100% no-repeat; mask: url("/art/ui/sheet_abilitych.webp") 0 0 / 100% 100% no-repeat; }
+.asave > button:active { transform: translate(-50%, -50%) scale(0.96); }
+.asave.comeback > h2 { --y: 20; } .asave.comeback > .as-line { --y: -40; } .asave.comeback > p { --y: -98; } /* поле (0,−145) 720×125, UpperCenter */
+.asave.comeback > .as-ok { --y: -255; width: calc(var(--u) * 500); }
+.asave.comeback > .as-no { --y: -410; width: calc(var(--u) * 500); color: rgb(255, 174, 172); }
+.asave.comeback > .as-no::before { background: rgb(24, 14, 11); }
+.asave.goldback > h2 { --y: 250; } .asave.goldback > .as-line { --y: 170; }
+.asave.goldback > p { --y: 65; line-height: calc(var(--u) * 70); color: rgb(209, 255, 66); } /* поле (0,−10) 720×250, UpperCenter, межстрочный 2.35 */
+.asave.goldback > .as-gold { --y: -50; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 6); font-family: var(--num); font-size: calc(var(--u) * 34); color: rgb(255, 220, 85); }
+.as-gold img { width: calc(var(--u) * 80); height: calc(var(--u) * 64); object-fit: contain; }
+.as-gold b { font-weight: 400; }
+.asave.goldback > .as-ok { --y: -220; width: calc(var(--u) * 400); }

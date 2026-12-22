@@ -42,6 +42,14 @@ export class Areas {
   /** слой Obj_LandEffectGround: 0…1 (рисует Ground) */
   fade = 0;
 
+  onChanged: (() => void) | null = null;
+  /** автосохранение: смена карты уже начата, а пол ещё старый — какой должен стать */
+  pendingLand() {
+    if (this.phase !== 'out') return null;
+    const lt = this.landType(this.target);
+    return { type: this.landSprite(this.target), rotate: lt === 13 || lt === 14, weather: this.target };
+  }
+
   constructor(readonly zone: number, readonly level: number) {
     const sv = this.sv;
     if (zone === 12) {
@@ -153,6 +161,7 @@ export class Areas {
       if (this.t >= 2) {
         this.phase = 'none';
         W.artifacts.merchantAreaChange();   // List_MerchantSelectCost: 98–108 %, один слот 75–79 %
+        this.onChanged?.();                 // конец Play_AreaChange: StartAutoSave (c:5527)
       }
     }
   }

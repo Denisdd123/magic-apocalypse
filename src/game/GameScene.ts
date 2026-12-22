@@ -1,4 +1,6 @@
 import { ultGuideReset } from '../ui/ultbook';
+import { readSave, refundGold, resetSave, restoreRun, saveCtl, saveRun, takeRefund, type RunSave } from './AutoSave';
+import { showGoldRefund, showRestore } from '../ui/autosave';
 import { showAreaName, hideAreaName } from '../ui/areaName';
 import Phaser from 'phaser';
 import { DEPTH, VIEW_H, VIEW_W } from '../config';
@@ -75,8 +77,8 @@ export class GameScene extends Phaser.Scene {
   private joy: Joystick | null = null;
   private paused = true;
   private inModal = false;
-  /** «Жизнь или смерть» (Field_Revive): у оригинала — за рекламу, 1 раз, после 30 с; у нас бесплатно (решение Дениса) */
-  private freeRevive = true;
+  /** смерть уже записана в автосохранение (Game_ProgressNum = 1) */
+  private deathSaved = false;
   private hudT = 0;
   private running = false;
   /** подобранные сундуки, ждущие окна */
@@ -147,7 +149,32 @@ export class GameScene extends Phaser.Scene {
   private zoneId = 1;
   /** Game_BattleLoopON: «Бесконечный режим» из лобби (Button_AreaStart_Loop) — победы нет, бой идёт дальше */
   private loopMode = false;
-  private menu = (): void => showMenu(() => showZoneSelect((z, loop) => {
+  private menu = (): void => { this.lobby(); this.checkSave(); };
+  /** MainMenuInformation @0x1111b30: сейв жив → «Восстановление», маг погиб без экрана результата → «Возврат золота» */
+  private checkSave() {
+    const s = readSave();
+    if (!s) { resetSave(); return; }
+    if (!s.dead) { showRestore(() => this.resume(s), resetSave); return; }
+    const g = refundGold(s);
+    if (!g) { resetSave(); return; }
+    showGoldRefund(g, () => { takeRefund(g); this.menu(); });
+  }
+  /** Button_AutoSave_IN: тот же забег с последнего сохранения (плата за зону уже внесена) */
+  private resume(s: RunSave) {
+    clearModals();
+    this.zoneId = s.zone; this.loopMode = s.loop; this.classId = s.classId;
+    setAreaLevel(s.areaLevel === 1 ? 1 : 0);
+    this.land.prepare(s.zone);
+    try { this.startRun(null, s); } catch (e) {
+      // сейв не разобрался — золото не теряем
+      console.error('Автосохранение не восстановилось', e);
+      this.running = true; this.cleanupRun(); this.cameras.main.centerOn(0, 0);
+      const g = refundGold(s);
+      resetSave(); this.menu();
+      if (g) showGoldRefund(g, () => { takeRefund(g); this.menu(); });
+    }
+  }
+  private lobby = (): void => showMenu(() => showZoneSelect((z, loop) => {
     this.zoneId = z; this.loopMode = loop; this.land.prepare(z);
     setAreaLevel(z === 14 ? zoneAreaLevel() : 0); // Game_AreaLevel: кнопки Button_AreaLevel0/1 — только у зоны 14
     showClassSelect((id) => { this.classId = id; payZoneEntry(this.zoneId); this.startRun(); }, this.menu);
@@ -179,12 +206,14 @@ export class GameScene extends Phaser.Scene {
     cam.setZoom(zoom / ((100 + (W.waves?.camZoom ?? 0) + (W.waves?.camSet ? (W.stats?.artFx[34] ?? 0) : 0)) / 100));
   }
 
-  private startRun(test: string | null = null) {
+  private startRun(test: string | null = null, saved: RunSave | null = null) {
     this.cleanupRun();
+    if (!test && !saved) resetSave();
     W.test = test;
     W.scene = this;
     W.time = 0; W.kills = 0; W.mana = 0; W.dmgBy = new Map();
-    this.freeRevive = true;
+    saveCtl.first = saved?.first ?? false; saveCtl.freeRevive = saved?.freeRevive ?? true; saveCtl.classId = this.classId;
+    this.deathSaved = false;
     W.stats = new Stats();
     const areaTest = test?.startsWith('area:') ? test.split(':').map(Number) : null;   // «area:зона:уровень» — быстрый вход в 12–14 (бестиарий)
     W.waves = new Waves(areaTest ? areaTest[1] : test ? 1 : this.zoneId, areaTest ? areaTest[2] ?? 0 : getAreaLevel());
@@ -199,12 +228,13 @@ export class GameScene extends Phaser.Scene {
     ultGuideReset();
     W.pickups = new Pickups(this);
     runClass.id = 0; runClass.mods = {};   // класс прошлого забега не должен протекать в «Проверку»
-    if (!test) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
+    if (!test && !saved) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
-    if (!test) applyMetaStart(); // подопытные (бонусы всех купленных + артефакт выбранного) и исследование — Start_Ability
-    if (!test && W.waves.zone === 6) W.player.pendingLevels += 10; // «Начальный уровень +10»: C_Battle_Manager$$Start, case 6 — ApplyLevelUpNum += 10
+    if (saved) restoreRun(saved);   // First_Fade_IN при Game_IsLoadAutoSave: класс, исследование и стартовые артефакты уже внутри сейва
+    if (!test && !saved) applyMetaStart(); // подопытные (бонусы всех купленных + артефакт выбранного) и исследование — Start_Ability
+    if (!test && !saved && W.waves.zone === 6) W.player.pendingLevels += 10; // «Начальный уровень +10»: C_Battle_Manager$$Start, case 6 — ApplyLevelUpNum += 10
     // Start_Ability @0x1201160 (V_Ability_Manager.c:4352–4430): зона 13/14 → в List_ArtifactObtain +95 «Пространственно-временной контур», зона 14 → ещё +152 «Ясновидение» (лобби: «<имя> +1»)
-    if (!test && (W.waves.zone === 13 || W.waves.zone === 14)) {
+    if (!test && !saved && (W.waves.zone === 13 || W.waves.zone === 14)) {
       for (const num of W.waves.zone === 14 ? [95, 152] : [95]) { const id = artifactIdByNum(num); if (id) W.artifacts.add(id); }
     }
     // круг зачистки Obj_EnemyClearGround_Destroy: Box 7.2×12.8 ед. × масштаб шага (spawn.md §2 «Конец зачистки»)
@@ -213,10 +243,15 @@ export class GameScene extends Phaser.Scene {
       // Sprite_ClearGround_Destroy в сцене имеет α 0 (UI_WhiteGround, цвет (1,1,1,0)), код цвет не меняет — круг невидимый, только коллайдер; белое кольцо убрано (Ж5г)
     };
     this.zoneQ = []; this.land.newRun(W.waves.zone);
+    if (saved) {
+      this.land.prefetch(saved.land.type); this.land.setLand(saved.land.type, saved.land.rotate);
+      if (W.waves.areas.hasMaps) this.land.setWeather(saved.land.weather);
+    }
+    W.waves.areas.onChanged = () => { if (!W.player.dead) saveRun(); };
     W.artifacts.onBond = () => { this.zoneQ.push('bond'); };
-    W.waves.onClearEnd = () => W.pickups.obelisk();
+    W.waves.onClearEnd = () => { W.pickups.obelisk(); if (!W.player.dead) saveRun(); };   // Play_BossWaveEffect_End c:7842
     // зона 14: StartRest = 1 → CreateItem_StartItem: обелиск 9 у мага (C_Battle_Manager.c:28020); его подбор — первая смена карты (AreaChangeID = Area_SpecialVal02)
-    if (W.waves.zone === 14 && !test) W.pickups.obelisk(9);
+    if (W.waves.zone === 14 && !test && !saved) W.pickups.obelisk(9);
     // победа (Game_ClearON: 12:00 / 15:00 / 18:00 по зоне) → экран результата; в бесконечном режиме (Game_BattleLoopON) победы нет; обелиск ставит onClearEnd
     W.waves.onVictory = () => { this.zoneQ.push('clear'); };
     // текст при подборе проклятой руны убран (отзыв Дениса Ж5а; в оригинале текста нет — только Play_TransitionEffect)
@@ -226,11 +261,14 @@ export class GameScene extends Phaser.Scene {
     // Синергия: в оригинале эффекта вокруг мага нет (X_Select_SynergyShow — только UI в окне выбора); кольцо Aura001 убрано (отзыв Дениса)
     // стартовые кристаллы вокруг мага и кристаллы на плитках поля — как в оригинале (Orbs.startField)
     W.orbs.startField();
+    // ApplyObeliskON: забег стоит, пока обелиск не взят, — ставим его заново; Battle_ClearWaveON: зачистка с начала
+    if (saved && W.waves.areaWait) W.pickups.obelisk((saved.obelisk || undefined) as 9 | 10 | 11 | undefined);
+    else if (saved && saved.clearing > 0) W.waves.restoreClear(saved.clearing, saved.bosses);
     this.cameras.main.startFollow(W.player.follow, false, 1, 1);
     this.hud = new Hud(() => this.openPause());
     this.joy = new Joystick(document.getElementById('game')!);
     this.paused = false; this.inModal = false; this.running = true;
-    showAreaName(W.waves.areas.mapKey);   // Play_AreaOpen_NameEffect после первого осветления (c:5163)
+    if (!saved) showAreaName(W.waves.areas.mapKey);   // Play_AreaOpen_NameEffect после первого осветления (c:5163)
     if (import.meta.env.DEV) { (window as any).W = W; (window as any).SPELLS = SPELLS; } // для отладки
   }
 
@@ -299,7 +337,7 @@ export class GameScene extends Phaser.Scene {
     if (!scr.choices.length) { this.afterChoice(true); return; }
     for (const c of scr.choices) preloadSpell(c.id); // пока игрок выбирает — картинки уже грузятся
     const present = () => showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
-      const done = () => { if (!special) P.cardPicked(); this.afterChoice(special); };   // IsLevelUpON = 1 только без флагов Special/Random (X_Select_Ability.c:1903)
+      const done = () => { if (!special) P.cardPicked(); this.afterChoice(special); this.firstSave(); };   // IsLevelUpON = 1 только без флагов Special/Random (X_Select_Ability.c:1903)
       // Button_SelectAbility (type 1) ничего не применяет до Decision: 329, уровень и усиление — в Decision;
       // Button_MagicUpgrade_OUT @0x11301e4 лишь закрывает окно очарования — снова экран выбора, выбор не потрачен
       if (c.kind === 'enchant') { showEnhance((id) => { W.book.pick(c, special); W.book.enchant(id); done(); }, false, present); return; }
@@ -308,8 +346,14 @@ export class GameScene extends Phaser.Scene {
         showAttrPick(attr.spell, attr.options, (a) => { W.book.chooseAttr(attr.spell, a); done(); });
       } else done();
     }, () => { if (!random) W.book.refund(scr); this.afterChoice(special); },
-    (combo) => { W.book.learnMerge(combo); P.cardPicked(); this.afterChoice(); });
+    (combo) => { W.book.learnMerge(combo); P.cardPicked(); this.afterChoice(); this.firstSave(); });
     present();
+  }
+
+  /** X_Select_Ability.Button_SelectAbility c:2060: одно раннее сохранение (FirstSaveON) — после 10 с, ур. < 31, не зона 14 */
+  private firstSave() {
+    if (W.test || saveCtl.first || W.time < 10 || W.player.level >= 31 || W.waves.zone === 14 || W.player.hp <= 0) return;
+    saveCtl.first = true; saveRun();
   }
 
   private afterChoice(special = false) {
@@ -369,6 +413,7 @@ export class GameScene extends Phaser.Scene {
     P.dead = false; P.hp = s.maxHp; P.endDeath();
     this.ariseDivine();
     this.ariseFlash();
+    this.deathSaved = false; saveRun();   // Play_Arise (C_Battle_AllyUnit c:1585)
     return true;
   }
 
@@ -379,7 +424,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Field_Revive: «Возродиться» → Unit_RevivalON (полное HP) + Play_Arise / Unit_AriseDivine, как у артефактного воскрешения */
   private offerRevive() {
-    this.freeRevive = false;
+    saveCtl.freeRevive = false;   // у оригинала — за рекламу, 1 раз, после 30 с; у нас бесплатно (решение Дениса)
     this.paused = true; this.inModal = true;
     this.joy?.release();
     showRevive(() => {
@@ -387,6 +432,7 @@ export class GameScene extends Phaser.Scene {
       P.dead = false; P.hp = W.stats.maxHp; P.endDeath();
       this.ariseDivine();
       this.ariseFlash();
+      this.deathSaved = false; saveRun();
       this.inModal = false; this.paused = false;
     }, () => this.die());
   }
@@ -426,6 +472,8 @@ export class GameScene extends Phaser.Scene {
 
     // смерть: сначала анимация (мир не останавливается), потом воскрешение или экран результата
     if (W.player.dead) {
+      // Play_Unit_Death без возрождений (c:32132): Game_ProgressNum = 1 — закрыл игру на экране смерти → «Возврат золота»
+      if (!this.deathSaved && W.stats.revives <= 0) { this.deathSaved = true; saveRun(true); }
       const done = W.player.playDeath(dt);
       W.enemies.update(dt);
       W.projectiles.update(dt);
@@ -433,7 +481,7 @@ export class GameScene extends Phaser.Scene {
       if (!done) return;
       document.body.classList.remove('fury');
       if (this.tryRevive()) return;
-      if (this.freeRevive && W.time >= 30) this.offerRevive(); else this.die();
+      if (saveCtl.freeRevive && W.time >= 30) this.offerRevive(); else this.die();
       return;
     }
 

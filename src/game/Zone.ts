@@ -32,6 +32,10 @@ export class Zone {
   private merchantT: number | null = null;
   get merchantFrac() { return this.merchantT === null ? null : Math.min(1, this.merchantT / MERCHANT_TIME); }
 
+  /** автосохранение: ApplyMerchantTime (null — торговец не идёт) */
+  get merchantLeft() { return this.merchantT; }
+  set merchantLeft(t: number | null) { this.merchantT = t; }
+
   /** Идёт бой с боссами: ApplyBossNum > 0 или босс ещё на поле */
   get bossFight() { return W.waves.bossNum > 0 || this.count(4) > 0; }
   /** Таймер стоит во время волны-зачистки (Play_Time остановлен) */

@@ -120,6 +120,8 @@ export class Waves {
   private bossSet: [number, number] | null = null;
   private epicFirstDelay = 0;
   private circleT = 0;
+  /** CreateBossEnemyID / Num текущей зачистки (до замен 42/43) — для автосохранения */
+  waveBoss: [number, number] | null = null;
   onClearCircle: ((step: number) => void) | null = null;
 
   constructor(zone = 1, level = 0) {
@@ -208,6 +210,7 @@ export class Waves {
     // хвост: эпики (Create_UnitEnemyEpic) и боссы — первый вызов всегда, второй — если идёт зачистка (spawn.md §6)
     const ep = this.epicSet as [number, number, number] | null, bs = this.bossSet as [number, number] | null;
     if (ep) W.zone.queueEpic(ep[0], ep[1], ep[2]);
+    if (this.clearOn) this.waveBoss = bs;
     if (bs) {
       let [id, num] = bs;
       if (id === 43 && Math.random() < 0.5) { id = 45; num = Math.round(num * 2.5); }   // Random(1,3) == 1
@@ -290,6 +293,12 @@ export class Waves {
     this.spawnStopped = false; this.onlyBoss = false;
     // Play_Time → Play_BossWaveEffect_Start: арена босса с центром на маге (снимается на конце зачистки — обелиск ставит свою)
     W.zone.startArena(W.player.x, W.player.y, true);
+  }
+
+  /** Восстановление забега (Battle_ClearWaveON = 1, EnemyLevelUp @0x10e0590): зачистка идёт заново, боссы — один вызов */
+  restoreClear(cond: number, bosses: [number, number] | null) {
+    this.startClear(cond); this.waveBoss = bosses; this.running = false;
+    this.bossNum = bosses ? W.zone.spawnBosses(bosses[0], bosses[1]) : 0;
   }
 
   private waveBlock(i: number) {
