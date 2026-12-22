@@ -57,7 +57,7 @@ interface Coll { follow?: () => void; on: boolean; x: number; y: number; a: numb
  * Зона включается сразу (КД нет). Масштаб Cul = 0.4·Area + 0.2 (Area ≥ 0.2); кольцо ElectricZone1A 676 px × Cul (230 px на ур.1);
  * хитбокс — КВАДРАТ 5.5·Cul по осям мира (187 px). Play_ElectricZone_Attack: список задетых очищается, коллайдер ON 0.03 с,
  * OFF, wait ADelay (0.25 с, ≥ 0.088) → период ≈ 0.28 с, каждый враг раз за импульс, отброса нет. Анимация: 3 кадра по 0.09 с.
- * 426 ЭМИ: у врага счётчик, 4-й удар — стан 0.2 с × StunRes, StunRes ×0.67. 427 Огненная аура: Cul ×1.33, цикл
+ * 426 ЭМИ: у врага счётчик, 4-й удар — стан 0.2 с × StunResistance врага. 427 Огненная аура: Cul ×1.33, цикл
  * «14 кадров по 0.05 с с ростом коллайдера 1.1 → 4.4, затем wait ADelay (×3)», раз на врага за цикл.
  * Слияния (по библии §8): 20 Отладка молний (4 «спицы», ADelay 0.05), 36 Ледяное сердце (кольцо штампуется у мага, n = 1..4,
  * заморозка 0.2 с), 37 Мейснер (квадрат 5.8, 4-й удар ×10 и сдвиг от центра зоны — решение Дениса, в оригинале баг),
@@ -67,10 +67,8 @@ class Ezone extends DataSpell {
   private co: Co[] = [];
   private mode = -1;
   private colls: Coll[] = [];
-  /** счётчик ЭМИ и сопротивления стану/заморозке по врагам (id → значение) */
+  /** счётчик ЭМИ по врагам (id → значение) */
   private emp = new Map<number, number>();
-  private stunRes = new Map<number, number>();
-  private frzRes = new Map<number, number>();
   private aniT = 0;
   private aniF = 0;
   /** вид зоны: видна ли, кадр, масштаб */
@@ -155,7 +153,7 @@ class Ezone extends DataSpell {
 
   update(dt: number) {
     if (!this.co.length) this.onChange();
-    if (this.emp.size > 2000) { this.emp.clear(); this.stunRes.clear(); this.frzRes.clear(); }
+    if (this.emp.size > 2000) this.emp.clear();
     for (const c of this.co) c.update(dt);
     // Play_ElectricZone_Animation: кадры A/B/C по AniDelay 0.09 с (независимо от ударов)
     this.aniT += dt;
@@ -238,22 +236,18 @@ class Ezone extends DataSpell {
 
   private hit(e: Enemy, dmg: number) {
     if (this.hasProp(426)) {
-      // Unit_Damage, SV01 = 426: удары 1–3 копят счётчик, 4-й — стан 0.2 с × StunRes, StunRes ×0.67
+      // Unit_Damage, SV01 = 426: удары 1–3 копят счётчик, 4-й — стан 0.2 с × StunResistance врага
       const n = this.emp.get(e.id) ?? 0;
       if (n <= 2) this.emp.set(e.id, n + 1);
       else {
         this.emp.set(e.id, 0);
-        const r = this.stunRes.get(e.id) ?? 1;
-        if (r > 0) W.enemies.stun(e, 0.2 * r);
-        this.stunRes.set(e.id, r * 0.67);
+        W.enemies.stun(e, 0.2);   // сопротивление одно на врага (C_Battle_EnemyUnit.c:10003), ×0.67 делает Enemies
         if (this.hasCombo(37)) { dmg *= 10; this.meissner(e); }
       }
     }
     W.enemies.damage(e, dmg, 0, 0, this.def.id);
     if (this.mode === 36) {
-      const r = this.frzRes.get(e.id) ?? 1;
-      if (r > 0) W.enemies.freeze(e, 0.2 * r);
-      this.frzRes.set(e.id, r * 0.67);
+      W.enemies.freeze(e, 0.2);   // сопротивление одно на врага (C_Battle_EnemyUnit.c:10003), ×0.67 делает Enemies
     }
   }
 

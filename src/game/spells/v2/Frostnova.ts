@@ -56,8 +56,6 @@ class Frostnova extends DataSpell {
   private co: Co | null = null;
   private hits: Hit[] = [];
   private rifts: Rift[] = [];
-  /** StunResistance врагов (по id): 1 → ×0.67 после каждого оглушения */
-  private stunRes = new Map<number, number>();
   private ground: Phaser.GameObjects.Rectangle | null = null;
 
   /** Area = (100 + AreaU − AreaD + MSizeU)% */
@@ -83,7 +81,7 @@ class Frostnova extends DataSpell {
   }
 
   destroy() {
-    this.co = null; this.hits.length = 0; this.stunRes.clear(); this.ground?.destroy(); this.ground = null;
+    this.co = null; this.hits.length = 0; this.ground?.destroy(); this.ground = null;
     for (const r of this.rifts) { r.main.destroy(); r.sub.destroy(); r.gr.destroy(); }
     this.rifts.length = 0;
   }
@@ -220,9 +218,7 @@ class Frostnova extends DataSpell {
         e.x += (dx / (d * U)) * m; e.y += (dy / (d * U)) * m;
       }
       W.enemies.damage(e, h.dmg, 0, 0, this.def.id);
-      const r = this.stunRes.get(e.id) ?? 1;
-      if (r > 0) { W.enemies.stun(e, STUN * r); this.stunRes.set(e.id, r * 0.67); }
-      if (this.stunRes.size > 2000) this.stunRes.clear();
+      W.enemies.stun(e, STUN);   // сопротивление одно на врага (C_Battle_EnemyUnit.c:10003), ×0.67 делает Enemies
     });
   }
 

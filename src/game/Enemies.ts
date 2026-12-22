@@ -214,7 +214,7 @@ const PTR_TINT = [0, 0, 0, 0x8325ff, 0xff140f];
 function orbKillsNeed() {
   const t = W.waves.levelNum;
   let n: number = MANA_BALL_KILLS[0][1];
-  for (const [from, k] of MANA_BALL_KILLS) if (t >= from) n = k;
+  for (const [from, k] of MANA_BALL_KILLS) if (!from || t >= W.waves.mark(from)) n = k; // @0x10d1744: W[7], W[14], W[21], W[28], W[70]
   return n;
 }
 /** Unit_AttackDelay (@0x11c7328): 0.15 с */

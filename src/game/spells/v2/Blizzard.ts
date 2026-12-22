@@ -71,7 +71,6 @@ class Blizzard extends DataSpell {
   private vis: Vis[] = [];
   private trails: Trail[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
-  private frzRes = new Map<number, number>();
   /** 506: флаг «метель идёт», стек и таймер ColdSeason */
   private storm = false;
   private coldT = 0;
@@ -102,7 +101,7 @@ class Blizzard extends DataSpell {
     for (const tr of this.trails) tr.rope.destroy();
     this.trails = [];
     for (const i of this.pool) i.destroy();
-    this.vis = []; this.pool = []; this.co = null; this.frzRes.clear();
+    this.vis = []; this.pool = []; this.co = null;
   }
 
   update(dt: number) {
@@ -364,11 +363,9 @@ class Blizzard extends DataSpell {
     });
   }
 
-  /** Unit_Damage: FreezeTime × FreezeRes, FreezeRes ×0.67 */
+  /** Unit_Damage: FreezeTime × FreezeResistance; сопротивление одно на врага (C_Battle_EnemyUnit.c:10003), ×0.67 делает Enemies */
   private freezeHit = (e: Enemy) => {
-    const r = this.frzRes.get(e.id) ?? 1;
-    if (r > 0) W.enemies.freeze(e, this.freezeT * r);
-    this.frzRes.set(e.id, r * 0.67);
+    W.enemies.freeze(e, this.freezeT);
   };
 
   /** 508 (ID 50): маг + (±1.8, ±1.9) ед.; 3 взрыва подряд: scale 0.665·0.9, урон ×0.9ⁿ⁺¹, кадр 0.054 − 0.004n, коллайдер кадры 4–6 */

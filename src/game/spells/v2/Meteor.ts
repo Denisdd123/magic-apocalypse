@@ -112,7 +112,7 @@ class Meteor extends DataSpell {
     for (let i = this.jobs.length - 1; i >= 0; i--) {
       const j = this.jobs[i];
       j.t -= dt;
-      if (j.t <= 0) { this.jobs[i] = this.jobs[this.jobs.length - 1]; this.jobs.pop(); j.fn(); }
+      if (j.t <= 1e-6) { this.jobs[i] = this.jobs[this.jobs.length - 1]; this.jobs.pop(); j.fn(); }
     }
     for (let i = this.vis.length - 1; i >= 0; i--) {
       const v = this.vis[i];
@@ -297,7 +297,7 @@ class Meteor extends DataSpell {
   /** 443 (ID 32, MeteorB): без падения, wait SV01·0.15, взрыв + лавовый кратер на 0.92 ед. ниже */
   private volcano(x: number, y: number, area: number, i: number, pw: number) {
     const dmg = this.dmg * pw;
-    this.after(i * 0.15, () => {
+    this.after(unityWait(i * 0.15), () => {
       this.explode(x, y, area * pw, dmg, XP32);
       this.crater(x, y + 0.92 * U, area * pw, dmg * 0.25);
     });
@@ -406,7 +406,7 @@ class Meteor extends DataSpell {
     const sc = area * ex.base + ex.plus;
     const hl = (ex.cw / 2) * sc * U, hw = (ex.ch / 2) * sc * U;
     const oy = -(ex.cy ?? 0) * sc * U;
-    this.after(ex.delay ?? 0, () => {
+    this.after(unityWait(ex.delay ?? 0), () => {
       boxDamage(x, y + oy, 0, hl, hw, dmg, this.def.id);
       // ульта 35: UnitApply_StunTime у ExplosionAttack — оглушение тех, кого задел коллайдер
       if (ex.stun) {

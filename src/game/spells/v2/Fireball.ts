@@ -82,6 +82,12 @@ export function textures(scene: Phaser.Scene = W.scene) {
   });
 }
 
+// моменты ударов — суммы WaitForSeconds корутин, каждая кончается на целом кадре 60 fps (unityWait):
+// Explosion100_Animation_B (C_Battle_AllyExplosion.c:2383): Delay_BoxCollider 0.045 × 2 + Delay_ExplosionAni 0.075, дальше по 3 × 0.075
+const E100_HIT2 = 2 * unityWait(0.045) + unityWait(0.075), E100_STEP = 3 * unityWait(0.075);
+const E100_HITS = [0, E100_HIT2, E100_HIT2 + E100_STEP, E100_HIT2 + 2 * E100_STEP];
+// Explosion52_Animation_B (:11652): удары на кадрах 1, 4, 8, паузы по 0.06
+const E52_HITS = [0, 3, 7].map((n) => n * unityWait(0.06));
 interface Boom { x: number; y: number; t: number; hits: Set<number>; dmg: number; half: number; times: number[]; next: number; grow: boolean; follow: boolean; ox: number; oy: number }
 
 /**
@@ -385,7 +391,7 @@ class Fireball extends DataSpell {
     const S = this.size;
     {
       const half = (2.35 * 0.4 * S / 2) * U;
-      this.addBoom(x, y, this.dmg * S, half, [0, 0.165, 0.39, 0.615], true, false, ox, oy);
+      this.addBoom(x, y, this.dmg * S, half, E100_HITS, true, false, ox, oy);
       // Explosion100: кадры Explosion52 (1-й 0.045 с, дальше 0.075), масштаб 0.4·S + 0.5, рост ×(1.03 − 0.0008i)
       // 26 раз по 0.03 с, с 3-го кадра фиолетовый (0.4, 0.1, 0.9)
       const s0 = (0.4 * S + 0.5) * PX;
@@ -406,7 +412,7 @@ class Fireball extends DataSpell {
     if (this.hasProp(372)) {
       // Explosion52: BaseScale 0.75, коллайдер 2.15 ед., рост ×(1.03 − 0.001i) каждые 0.06 с, удары 0 / 0.18 / 0.42 с
       const half = (2.15 * 0.75 * area / 2) * U;
-      this.addBoom(x, y, dmg, half, [0, 0.18, 0.42], true, false, 0, 0);
+      this.addBoom(x, y, dmg, half, E52_HITS, true, false, 0, 0);
       // Explosion52_01..14 по 0.06 с (последний 0.03), localScale Area·0.75, рост ×(1.03 − 0.001i) каждые 0.06 с (26 шагов),
       // белый 1–2-й кадр, дальше зелёный (0.25, 0.86, 0.08)
       const s0 = 0.75 * area * PX;
@@ -445,7 +451,7 @@ class Fireball extends DataSpell {
     for (let i = this.booms.length - 1; i >= 0; i--) {
       const b = this.booms[i];
       b.t += dt;
-      while (b.next < b.times.length && b.t >= b.times[b.next]) {
+      while (b.next < b.times.length && b.t >= b.times[b.next] - 1e-6) {
         b.next++;
         // рост ×(1.03 − 0.001·i) каждые 0.06 с
         let k = 1;

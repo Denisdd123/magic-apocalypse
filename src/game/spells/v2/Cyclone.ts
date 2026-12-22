@@ -84,7 +84,9 @@ const ELEC: [number, number, number][] = [[0, 0.03, 0], [1, 0.03, 1], [-1, 0.03,
 const ELEC_T = ELEC.map((_, i) => ELEC.slice(0, i).reduce((s, e) => s + unityWait(e[1]), 0));
 
 /** ульта 14: Explosion118_Animation_A (C_Battle_AllyExplosion.c:5767): [время от начала, сторона коллайдера] — 4.5 → 7.3, на кадре 9 (0.49 с) размер 7.5 и сразу выкл. */
-const BOOM: [number, number][] = [[0, 4.5], [0.04, 5], [0.09, 5.5], [0.14, 6.2], [0.19, 6.5], [0.25, 6.7], [0.31, 6.9], [0.37, 7.1], [0.43, 7.3]];
+// паузы WaitForSeconds 0.04, 0.05 × 3, 0.06 × 4 — каждая до целого кадра
+const BOOM: [number, number][] = [4.5, 5, 5.5, 6.2, 6.5, 6.7, 6.9, 7.1, 7.3].map((size, i) =>
+  [[0.04, 0.05, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06].slice(0, i).reduce((t, w) => t + unityWait(w), 0), size]);
 
 type Kind ='a' | 'c' | 'b' | 'orbit' | 'neutron' | 'typhoon' | 'super' | 'hole';
 
@@ -165,7 +167,7 @@ class Cyclone extends DataSpell {
     for (let i = this.booms.length - 1; i >= 0; i--) {
       const b = this.booms[i];
       b.t += dt;
-      while (b.i < BOOM.length && b.t >= BOOM[b.i][0]) {
+      while (b.i < BOOM.length && b.t >= BOOM[b.i][0] - 1e-6) {
         const h = (BOOM[b.i][1] / 2) * b.sc * U;
         boxDamage(b.x, b.y, 0, h, h, b.dmg, this.def.id, b.hits);
         b.i++;

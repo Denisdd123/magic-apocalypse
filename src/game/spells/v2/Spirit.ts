@@ -39,7 +39,7 @@ const SPEAR_L = [1, 2.2, 4.5, 6.1, 5.5, 4.5, 3.0];
 const SPEAR_TINT = [0xffffff, 0xffffff, 0xe6f2ff, 0xcce6ff, 0xb3d9ff, 0x80ccff, 0x80ccff, 0x80ccff, 0x80ccff, 0x80ccff];
 /** пауза кадров копья: BulletSpeed 0.042, кадр 3 — 0.03 */
 const SPEAR_W = [0.042, 0.042, 0.03, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042];
-const SPEAR_END = SPEAR_W.map((_, i) => SPEAR_W.slice(0, i + 1).reduce((a, b) => a + b, 0));
+const SPEAR_END = SPEAR_W.map((_, i) => SPEAR_W.slice(0, i + 1).reduce((a, b) => a + unityWait(b), 0));
 /** Мечи 22 (SpiritBulletE_Animation @0x11892cc): 5 шагов по 0.03 с; центр / длина коллайдера (× 0.12), шаг 5 — OFF */
 const SWORD_C = [-0.76, 0, 0, 0.3];
 const SWORD_L = [0.5, 2.05, 2.15, 1.5];
@@ -509,7 +509,7 @@ class Spirit extends DataSpell {
     const mult = 1;
     const fr = [0.03, 0.035, 0.035, 0.035, 0.035, 0.035, 0.03, 0.03];
     const cen = [-0.76, 0, 0, 0.3, 0.55, 0.72, 0.93], len = [0.5, 2.05, 2.05, 1.5, 1.0, 0.7, 0.3];
-    const ends = fr.map((_, i) => fr.slice(0, i + 1).reduce((a, b) => a + b, 0));
+    const ends = fr.map((_, i) => fr.slice(0, i + 1).reduce((a, b) => a + unityWait(b), 0));
     const fire = (x: number, y: number, a: number) => this.bullets.fire({
       x, y, ang: a, tex: BLADE[0], normal: true, scaleX: sc, life: ends[7], dmg: this.shotDmg * mult, pierce: 999,
       hw: 0.06 * sc * U, src: this.def.id,

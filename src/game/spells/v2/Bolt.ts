@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
@@ -359,7 +359,7 @@ class Bolt extends DataSpell {
     const sx = 1.8, sy = 0.45 * S + 4.0, fwd = 5.35 * U;
     const lens = [1, 2.2, 4.5, 6.1, 5.5, 4.5, 3.0], cens = [-2.9, -2.28, -1.17, 0, 0.3, 0.8, 1.55];
     const W_ = [0.05, 0.05, 0.03, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05];
-    const ends = W_.map((_, i) => W_.slice(0, i + 1).reduce((a, c) => a + c, 0));
+    const ends = W_.map((_, i) => W_.slice(0, i + 1).reduce((a, c) => a + unityWait(c), 0));
     const cs = Math.cos(ang), sn = Math.sin(ang), x0 = o.x + cs * fwd, y0 = o.y + sn * fwd;
     this.bullets.fire({
       x: x0, y: y0, ang, tex: BEAM[0], scaleX: sx / BEAM_KX, scaleY: sy / BEAM_KY, normal: true,

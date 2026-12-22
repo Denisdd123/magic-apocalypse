@@ -189,7 +189,7 @@ class Thunder extends DataSpell {
   /** ID 7: квадрат 1.5·s, s = 0.35·Area + 0.35; урон 0.06 с */
   private strike(x: number, y: number) {
     const s = 0.35 * this.area() + 0.35;
-    this.addBoom(x, y, [[0.06, 1.5 * s / 2 * U, this.dmg]]);
+    this.addBoom(x, y, [[unityWait(0.06), 1.5 * s / 2 * U, this.dmg]]);
     this.bolt(x, y, 'A');
     this.ring(x, y, EX7, 0.06, s * PX);
   }
@@ -197,7 +197,7 @@ class Thunder extends DataSpell {
   /** ID 38 (Гром): квадрат 0.9 × 0.88·Area; Spec01 > 0 — через 4 тика следующий удар рядом (±0.6 ед.) */
   private clap(x: number, y: number, spec: number) {
     const s = 0.88 * this.area();
-    this.addBoom(x, y, [[0.06, 0.9 * s / 2 * U, this.dmg]]);
+    this.addBoom(x, y, [[unityWait(0.06), 0.9 * s / 2 * U, this.dmg]]);
     this.bolt(x, y, 'B');
     W.fx.anim(x, y, EX38, 0.06, 0.06, s * PX);
     if (spec > 0) {
@@ -209,7 +209,7 @@ class Thunder extends DataSpell {
   /** ID 41 (Грозовой взрыв): квадрат 2.25 × (0.45·Area + 0.75), окно 0.03 с, затем 7 кадров по 0.05 с */
   private blast(x: number, y: number) {
     const s = 0.45 * this.area() + 0.75;
-    this.addBoom(x, y, [[0.03, 2.25 * s / 2 * U, this.dmg]]);
+    this.addBoom(x, y, [[TICK, 2.25 * s / 2 * U, this.dmg]]);
     this.bolt(x, y, 'C');
     // кадры Explosion7_01..08 (Explosion41_Animation берёт SpriteList_ExplosionNN[7]): 0.03 + 7×0.05 с, 1-й кадр белый, дальше (0, 1, 0.9)
     this.ring(x, y, EX7, 0.05, s * PX, 0.03, (img, n) => { if (n >= 1) img.setTint(0x00ffe6); else img.clearTint(); });
@@ -224,7 +224,7 @@ class Thunder extends DataSpell {
     const area = this.area(Math.max(0, this.num * 20));
     const k = 0.4 * (area - 1) + 1, e = 0.1 * (area - 1) + 1, s = 1.25 * e;
     const half = 1.65 * k * s / 2 * U;
-    this.addBoom(x, y, [[0.03, half, this.dmg], [0.06, half * 2, this.dmg * 0.5]]);
+    this.addBoom(x, y, [[TICK, half, this.dmg], [2 * TICK, half * 2, this.dmg * 0.5]]);
     this.bolt(x, y, 'D');
     // Explosion58_AnimationA: цвет (1, 1, 0.85), сетка 0.03 с с пустыми кадрами
     const sc = s * PX;
@@ -239,7 +239,7 @@ class Thunder extends DataSpell {
   /** ID 21 (Гнев небес): Explosion_Animation — квадрат 2.05 × (0.5 + 0.9·Area), урон 0.06 с; кадры Explosion21 0.06 + 0.04 с, цвет (1, 1, 0.87) */
   private wrath(x: number, y: number) {
     const s = 0.5 + 0.9 * this.area();
-    this.addBoom(x, y, [[0.06, 2.05 * s / 2 * U, this.dmgU]]);
+    this.addBoom(x, y, [[unityWait(0.06), 2.05 * s / 2 * U, this.dmgU]]);
     this.bolt(x, y, 'E');
     this.ring(x, y, EX21, 0.04, s * PX, 0.06, (img, n) => { if (n >= 1) img.setTint(0xffffde); else img.clearTint(); });
   }
@@ -251,7 +251,7 @@ class Thunder extends DataSpell {
     const x = cx + Math.cos(b) * (1 + Math.random() * 3.8) * U, y = cy + Math.sin(b) * (1 + Math.random() * 3.8) * U;
     this.later(unityWait(0.02 * i + 0.03), () => {
       const s = 0.6 - 0.02 * i + 0.2 * this.area(), d = this.dmg;
-      this.addBoom(x, y, C79.map((c, k): [number, number, number] => [0.05 * (k + 1), c * s / 2 * U, d]));
+      this.addBoom(x, y, C79.map((c, k): [number, number, number] => [unityWait(0.05) * (k + 1), c * s / 2 * U, d]));
       this.bolt(x, y, 'F');
       W.fx.anim(x, y, EX79, 0.05, 0.05, s * PX);
     });
@@ -260,7 +260,7 @@ class Thunder extends DataSpell {
   /** ID 82 (Взрыв молний): квадрат 1.2 × 0.75·Area, урон 0.05 с; разряд ThunderG0–2, кадры Explosion82 по 0.05 с */
   private bolts82(x: number, y: number) {
     const s = 0.75 * this.area();
-    this.addBoom(x, y, [[0.05, 1.2 * s / 2 * U, this.dmgU]]);
+    this.addBoom(x, y, [[unityWait(0.05), 1.2 * s / 2 * U, this.dmgU]]);
     this.bolt(x, y, 'G');
     this.ring(x, y, EX82, 0.05, s * PX);
   }
@@ -270,7 +270,7 @@ class Thunder extends DataSpell {
   private astrape(x: number, y: number) {
     const area = this.area(Math.max(0, this.num * 20));
     const s = 0.3 * area + 0.35, d = this.dmg * 0.5;
-    this.addBoom(x, y, [[5 * 0.065, 2.5 * s / 2 * U, d]]);
+    this.addBoom(x, y, [[5 * unityWait(0.065), 2.5 * s / 2 * U, d]]);
     const st = this.shock106(x, y, area);
     // Explosion106_AnimationB (C_Battle_AllyExplosion.c:4779): List_Hit очищается и коллайдер включается в шаге 0, выключается в начале шага 17
     // (≈0.63 с); всё это время BoxCollider 5.8 × 5.8 стоит на растущем спрайте → бьёт всё внутри квадрата 5.8·scale, каждого врага один раз
@@ -389,7 +389,7 @@ class Thunder extends DataSpell {
   }
 
   private tickBoom(b: Boom) {
-    while (b.i < b.win.length && b.t >= b.win[b.i][0]) b.i++;
+    while (b.i < b.win.length && b.t >= b.win[b.i][0] - 1e-6) b.i++;
     if (b.i >= b.win.length) return false;
     const [, half, dmg] = b.win[b.i];
     boxDamage(b.x, b.y, 0, half, half, dmg, this.def.id, b.hits, b.stun);

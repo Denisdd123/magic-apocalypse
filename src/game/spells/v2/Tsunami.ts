@@ -62,8 +62,6 @@ interface WaveData { kind: Kind; fd: number; i: number; nextT: number; phase: nu
 class Tsunami extends DataSpell {
   private bullets = new OrigBullets();
   private co: Co | null = null;
-  /** FreezeResistance врагов (по id): 1 → ×0.67 после каждой заморозки */
-  private frzRes = new Map<number, number>();
   private fan: number[] = [];
   /** артефакт 146: накопленный множитель урона, перезарядки и число накоплений */
   private sumDmg = 1;
@@ -86,7 +84,7 @@ class Tsunami extends DataSpell {
     if (!this.co) this.co = new Co(this.loop());
   }
 
-  destroy() { this.bullets.destroy(); this.co = null; this.frzRes.clear(); this.booms = []; this.ground?.destroy(); this.ground = null; }
+  destroy() { this.bullets.destroy(); this.co = null; this.booms = []; this.ground?.destroy(); this.ground = null; }
 
   update(dt: number) {
     if (!this.co) this.onChange();
@@ -251,9 +249,7 @@ class Tsunami extends DataSpell {
 
   private hitFreeze(b: OBullet, e: Enemy) {
     W.enemies.damage(e, b.dmg, 0, 0, b.src);
-    const r = this.frzRes.get(e.id) ?? 1;
-    if (r > 0) W.enemies.freeze(e, this.freezeT * r);
-    this.frzRes.set(e.id, r * 0.67);
+    W.enemies.freeze(e, this.freezeT);   // сопротивление одно на врага (C_Battle_EnemyUnit.c:10003), ×0.67 делает Enemies
   }
 
   /** AnimationC (435, 86): проявление 4 кадра alpha 0.25·i (Tsunami_AnimationC @0128b4b0: коллайдер ON ПОСЛЕ паузы 2-го кадра, т.е. вместе с 3-м; список ударов очищается), затем 12 кадров 1 − 0.078·i, OFF вместе с 10-м */

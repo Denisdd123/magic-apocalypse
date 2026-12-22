@@ -69,7 +69,16 @@ export const SPECIALS: PassiveDef[] = [
   { id: 's320', name: 'Священник', icon: 'spas_320', max: 1, text: ['Макс. здоровье врагов -3%', 'Восстановление здоровья +0,3%/с'], apply: (s) => { s.enemyHpRed += 0.03; s.regen += 0.003; } },
   { id: 's321', name: 'Жуть', icon: 'spas_321', max: 1, text: ['Здоровье элитных врагов -10%'], apply: (s) => { s.eliteHpU -= 10; } },
   { id: 's322', name: 'Аристократ', icon: 'spas_322', max: 1, text: ['Рядом появляется сундук с сокровищами'], apply: () => { const P = W.player; W.pickups.chest(P.x + 70, P.y); } },
-  { id: 's323', name: 'Наставник', icon: 'spas_323', max: 1, text: ['Уровень всех изученных пассивок +1'], apply: (s) => { for (const [id] of W.book.passives) PASSIVES.find((p) => p.id === id)?.apply(s, W.book.passiveK()); } },
+  // Button_SelectAbility при особой 323 (X_Select_Ability.c:1824): каждая дополнительная пассивка 31–39 получает +1 уровень
+  // (9031–9039 в Learn, −1 копия, LevelAdd +1), пока есть копии и LevelAdd < ApplyLevelAddMax; обычные пассивки не трогает
+  { id: 's323', name: 'Наставник', icon: 'spas_323', max: 1, text: ['Все дополнительные пассивки получают +1 уровень'], apply: (s) => {
+    const P = W.player, B = W.book;
+    for (let id = 31; id <= 39; id++) {
+      if (!(B.addLeft[id - 30] > 0 && P.levelAdd < P.levelAddMax)) continue;
+      B.addLeft[id - 30]--; P.levelAdd++; B.learn.push(9000 + id);
+      applyEff(s, ADD_PASSIVE[id][0], ADD_PASSIVE[id][1]);
+    }
+  } },
   { id: 's324', name: 'Флорист', icon: 'spas_324', max: 1, text: ['Скидка у Торговца +7%'], apply: (s) => { s.merchantCostRatio -= 7; } },
 ];
 

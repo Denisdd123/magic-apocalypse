@@ -158,6 +158,9 @@ export class Waves {
 
   get times() { return this.zone === 13 || this.zone === 14 ? WAVE_TIMES_25 : WAVE_TIMES_30; }
 
+  /** Порог, записанный секундой 30-списка, — это List_ApplyWaveTime[i] зоны (зоны 13–14: 1802 → 1502; C_Battle_Manager.c:8555, @0x10dcafc) */
+  mark(sec30: number) { return this.times[WAVE_TIMES_30.indexOf(sec30)]; }
+
   /** StatRatio0k зоны для волны i (balance.md §4 «Фазы») */
   ratio(i: number): [number, number, number, number] {
     const base = ZONE[this.zone].coef;
@@ -196,7 +199,7 @@ export class Waves {
     this.epicSet = null; this.bossSet = null;
     for (let i = 1; i < T.length; i++) if (T[i] === n) { this.waveBlock(i); changed = true; }
     if (this.zone <= 11 || this.zone === 15 || this.zone === 12 || this.zone === 13 || this.zone === 14) this.timeline(n);
-    if (n >= 1802 && !changed && this.loopBlock(n)) changed = true;
+    if (n >= T[70] && !changed && this.loopBlock(n)) changed = true;
     // блоки «после списка» (бесконечный хвост)
     for (const b of LATE_BLOCKS) {
       if ((b.zone === 0 || b.zone === this.zone) && n >= b.from && n % 25 === 0) { this.hpU += b.hp; this.atkU += b.atk; }
@@ -217,7 +220,9 @@ export class Waves {
 
   /** События отметки зоны 1 (сундук, руна, торговец, эпик, босс, элитки) */
   private timeline(n: number) {
-    const ev = EV1[n];
+    // отметки EnemyLevelUp — это List_ApplyWaveTime[i], не секунды: в зонах 13–14 те же события идут по списку 25 с
+    const i = this.times.indexOf(n);
+    const ev = i < 0 ? undefined : EV1[WAVE_TIMES_30[i]];
     if (!ev) return;
     const own = this.zone >= 12 && this.zone <= 14;   // боссы 12–14 — по индексу волны (ZONE_BOSS)
     if (ev.chest) W.pickups.chestAt(ev.chest);

@@ -256,7 +256,9 @@ class Ray extends DataSpell {
     const S = this.size;
     let len = 9.8, thick = 0.1, sy = S * 0.7, life = this.durSec;
     switch (mode) {
-      case 'em': case 'c4': len = 10.5; thick = 0.25; sy = S * 0.5 + 0.35; break;
+      case 'em': len = 10.5; thick = 0.25; sy = S * 0.5 + 0.35; break;
+      // BulletAttack 23 (C_Battle_AllyArcaneRay.c:4671): только size коллайдера (10.5 × 0.25); scale.y = BulletSize·0.7 — из общей части (:4533)
+      case 'c4': len = 10.5; thick = 0.25; break;
       // BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5096): localScale луча и кружка (1, 1, 1), коллайдер (10.5, 0.3)
       case 'c16': len = 10.5; thick = 0.3; sy = 1; life = 1e9; break;
       case 'c30': len = 10.5; thick = 0.08; break;
@@ -274,11 +276,10 @@ class Ray extends DataSpell {
       }
     }
     // ВИД (механику хитбокса не трогаем: hw считается по sy выше).
-    // c4: BulletAttack 23 (C_Battle_AllyArcaneRay.c:4624) не задаёт localScale — луч и кружок остаются по умолчанию (1, 1).
     // c38: BulletAttack 94 (:4905): луч scale.y = ((Size − 0.5)·0.85 + 0.5)·1.15 + 0.75, кружок ((Size − 0.5)·0.85 + 0.5).
     let vsy = sy, dotK = ((S - 0.5) * 0.8 + 0.5) * 0.7;
     if (mode === 'c58') dotK = S * 0.5 + 0.3;
-    if (mode === 'c4' || mode === 'c16') { vsy = 1; dotK = 1; }
+    if (mode === 'c16') { vsy = 1; dotK = 1; }
     // ульта 16: BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5097): Transform_ObjBulletSprite.localScale.y = 1.5 при n<7, 1.7 при n>=7.
     // Коллайдер BoxCollider_ObjArcaneRaySprite (10.5 × 0.3, center x 0.85) висит на ТОМ ЖЕ объекте (GO 2003 = Obj_BulletSprite, сцена C_BattleField.unity:
     // Transform 2589 и BoxCollider 2821 → m_GameObject 2003), поэтому толщина хитбокса растёт вместе со спрайтом: 0.3 × 1.5 / 1.7.

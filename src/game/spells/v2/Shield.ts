@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../../../config';
+import { DEPTH, unityWait } from '../../../config';
 import { SPELL_BY_ID } from '../../../data/spells_data';
 import { W } from '../../World';
 import { DataSpell, defFromData } from '../DataSpell';
@@ -33,11 +33,12 @@ export const SHIELD_LOAD: [string, string][] = [
 
 interface Field { t: number; next: number; hits: Set<number>; half: number; dmg: number }
 /** DestroyField_Animation: 4 удара */
-const FIELD_T = [0, 0.18, 0.39, 0.6];
+// паузы DestroyField_Animation (C_Battle_AllyExplosion.c:1732): 0.06, на состояниях 4, 8, 12… — 0.03; каждая кончается на целом кадре
+const FIELD_T = [0, 3 * unityWait(0.06), 6 * unityWait(0.06) + unityWait(0.03), 9 * unityWait(0.06) + 2 * unityWait(0.03)];
 /** Explosion83_Animation_A (@0x11abb2c): коллайдер по кадрам (ед. × масштаб Area·0.35 + 0.65), паузы кадров; на 10-м — OFF */
 const Q_SIZE = [4.5, 5, 5.5, 6.2, 6.5, 6.7, 6.9, 7.1, 7.3, 7.5];
 const Q_WAIT = [0.04, 0.05, 0.05, 0.06, 0.06, 0.06, 0.06, 0.07, 0.07, 0.08, 0.08, 0.09];
-const Q_END = Q_WAIT.map((_, i) => Q_WAIT.slice(0, i + 1).reduce((a, b) => a + b, 0));
+const Q_END = Q_WAIT.map((_, i) => Q_WAIT.slice(0, i + 1).reduce((a, b) => a + unityWait(b), 0));
 interface Quantum { x: number; y: number; t: number; f: number; dmg: number; hits: Set<number> }
 
 /**
@@ -183,7 +184,7 @@ class Shield extends DataSpell {
     for (let i = this.fields.length - 1; i >= 0; i--) {
       const f = this.fields[i];
       f.t += dt;
-      while (f.next < FIELD_T.length && f.t >= FIELD_T[f.next]) {
+      while (f.next < FIELD_T.length && f.t >= FIELD_T[f.next] - 1e-6) {
         f.next++; f.hits.clear();
         boxDamage(P.x, P.y, 0, f.half, f.half, f.dmg, this.def.id, f.hits);
       }

@@ -323,7 +323,7 @@ export class Pickups {
   private transition() {
     const n = W.waves.levelNum;
     let N = 15, UP = 0;
-    for (const [from, a, b] of TRANSITION) if (n >= from) { N = a; UP = b; }
+    for (const [from, a, b] of TRANSITION) if (!from || n >= W.waves.mark(from)) { N = a; UP = b; } // ApplyWaveTime[10, 14, 21, 70] (C_Battle_Manager.c:8555)
     this.transMax = N; this.transNum = 0;
     W.enemies.queueTransition(N, UP);
     // Play_TransitionEffect (C_Battle_Manager.c:9751): Sprite_EffectGround_Transition (Explosion89_01, мягкий круг) в точке мага, цвет (0.95, 0.05, 0.15),
