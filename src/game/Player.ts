@@ -21,6 +21,7 @@ export function mageLoad(): [string, string][] {
   // «Пробуждение»: кадры Explosion71_01..08 (Explosion18_Animation берёт спрайты по Apply_ExplosionID = 71) + белая подложка
   ...LVUP_FRAMES.map((k, i): [string, string] => [k, `vfx/levelup/Explosion71_0${i + 1}.webp`]),
   ['lvup_white', 'vfx/cloak/orig/UI_WhiteGround.webp'],
+  ['hit_ground', 'vfx/hit/HitEffectGround.webp'],
   ...[2, 4, 6, 8].map((n): [string, string] => [`mage_death_${n}`, `vfx/death/Explosion0_0${n}.webp`]),
   ];
 }
@@ -238,6 +239,7 @@ export class Player {
     if (A.hurtFx) { d = A.onHurt(d); if (d <= 0) return; }
     this.hp -= d;
     this.hurtT = 0.08; // белая вспышка мага: C_Battle_AllyUnit.Unit_HitEffect — шейдер GUI/Text на 0.08 с
+    this.hitGroundT = 0; // + Unit_HitEffectGround: красная заливка экрана (новый удар перезапускает)
     if (this.hp <= 0) {
       this.hp = 0;
       if (A.hurtFx && A.saveFromDeath()) return; // Гомункул
@@ -277,6 +279,22 @@ export class Player {
    * + LevelUpExplosion_Animation: белая подложка на весь экран, альфа 0.25 − 0.025·i, 11 шагов по 0.03 с (DAT_00736208 = −0.025).
    */
   private lvBooms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number> }[] = [];
+  /**
+   * Unit_HitEffectGround (C_Battle_AllyUnit.c:33862): UI-картинка Img_HitEffectGround (спрайт HitEffectGround 720×1280 —
+   * красная (255,0,0,α 124) с царапинами) на Canvas (720×1280, Expand), цвет (1,1,1,α): α 0, 0.1…0.5, затем 0.5…0 — шаги по 0.03 с.
+   */
+  private hitGround: Phaser.GameObjects.Image | null = null;
+  private hitGroundT = -1;
+  private updHitGround(dt: number) {
+    if (this.hitGroundT < 0) return;
+    this.hitGroundT += dt;
+    const i = Math.floor(this.hitGroundT / unityWait(0.03));
+    if (i > 11) { this.hitGroundT = -1; this.hitGround?.setVisible(false); return; }
+    if (!this.hitGround) this.hitGround = W.scene.add.image(0, 0, 'hit_ground').setDepth(DEPTH.top + 1);
+    const v = W.scene.cameras.main.worldView, k = Math.min(v.width / 720, v.height / 1280);
+    this.hitGround.setVisible(true).setPosition(v.centerX, v.centerY).setDisplaySize(720 * k, 1280 * k).setAlpha(i < 6 ? 0.1 * i : 0.1 * (11 - i));
+  }
+
   private lvFlash: Phaser.GameObjects.Image | null = null;
   private lvFlashT = -1;
 
@@ -298,6 +316,7 @@ export class Player {
       if (b.t < 7 * 0.06) boxDamage(b.x, b.y, 0, b.half, b.half, b.dmg, 'Пробуждение', b.hits);
       else { this.lvBooms[i] = this.lvBooms[this.lvBooms.length - 1]; this.lvBooms.pop(); }
     }
+    this.updHitGround(dt);
     if (this.lvFlashT < 0) { this.lvFlash?.setVisible(false); return; }
     this.lvFlashT += dt;
     const i = Math.floor(this.lvFlashT / unityWait(0.03));

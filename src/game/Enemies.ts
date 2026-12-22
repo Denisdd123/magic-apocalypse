@@ -173,8 +173,6 @@ function spawnRule(id: number, i: number): [m: number, pause: number] {
 
 /** Unit_MoveDistance: Move_SlowDistance 9 ед., Move_MinSpeedMultiplier 0.2 (Start_Unit 45/46) */
 const MOVE_DIST = { slow: 9, minMul: 0.2 };
-/** Камикадзе: кольцо смерти (DeathMotion 21) — вид пока 2.2 */
-const KAMI = { ring: 1.81 * 0.75 * U, life: 0.18, tint: 0x8a1a1a };
 /** SpriteHitFlash: FlashAmount 0.6, HitwaitTime 0.125 с; крит — (1, 0, 0) */
 const FLASH = { amount: 0.6, t: 0.125, hit: 0xffffff, crit: 0xff0000, freeze: 0x5b86b0 };
 /** Пул элиток (List_BattleUnitEnemySpecial): 80 объектов */
@@ -249,15 +247,6 @@ export class Enemies {
 
   constructor(private scene: Phaser.Scene) {
     this.bullets = new EnemyBullets(scene);
-    if (!scene.textures.exists('kami_ring')) {
-      const g = scene.make.graphics({ x: 0, y: 0 }, false), c = 64, R0 = 54;
-      for (let i = 0; i < 46; i++) {
-        const a = (i / 46) * Math.PI * 2 + Math.sin(i * 7.3) * 0.05, len = 0.06 + 0.07 * Math.abs(Math.sin(i * 3.1));
-        g.lineStyle(3 + 3 * Math.abs(Math.sin(i * 1.7)), 0xffffff, 1);
-        g.beginPath(); g.arc(c, c, R0 - 4 * Math.abs(Math.sin(i * 2.3)), a, a + len); g.strokePath();
-      }
-      g.generateTexture('kami_ring', 128, 128); g.destroy();
-    }
   }
 
   /** HP моба при спавне (balance.md §2) */
@@ -603,10 +592,9 @@ export class Enemies {
       P.hurt(e.dmg);
       P.hitBy = null;
       if (!e.alive) continue; // щит уничтожил врага
-      if (e.type.kami && !e.elite) {
-        W.fx.burst(e.x, e.y, KAMI.ring * 0.5 * e.unitSize, KAMI.tint, KAMI.life, 'kami_ring');
-        this.despawn(e);
-      }
+      // Unit_Attack (C_Battle_EnemyUnit.c:10988), особая способность 1: Hp = 0, IsDestroy = 1 → обычный Play_Unit_Death
+      // (своя DUnit-анимация смерти и DeathColor, без награды золотом)
+      if (e.type.kami && !e.elite) this.kill(e, true);
     }
 
     this.separate();
