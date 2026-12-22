@@ -54,7 +54,11 @@ export async function checkClose(): Promise<string[]> {
   clear(); click('button.play'); await sl(600); probe('Выбор зоны', bad);
   click('.zonesel button.go'); await sl(600); probe('Выбор класса', bad);
   // бой: пауза и списки (нужен забег)
-  if (!W.book) { click('button.clitem'); await sl(300); click('button.go'); await sl(1500); }
+  if (!W.book) {
+    click('button.clitem'); await sl(300); click('button.go');
+    for (let i = 0; i < 60 && !(W.book && W.player); i++) await sl(250); // фоновая вкладка стартует медленно
+    if (!(W.book && W.player)) { bad.push('Забег не запустился — пауза/сундук не проверены'); clear(); return bad; }
+  }
   if (W.player) W.player.hurt = () => {};
   const s = await import('../ui/screens');
   for (const k of ['magic', 'art', 'syn']) {
