@@ -128,20 +128,21 @@ class Ebolt extends DataSpell {
         yield this.pSpeed * this.fifth();
         continue;
       }
-      const P = W.player;
-      let best = null as null | { x: number; y: number }, bd = Infinity;
-      for (const e of W.enemies.list) {
-        if (!e.alive) continue;
-        const d = ((Math.abs(e.x - P.x) + Math.abs(e.y - P.y)) / U) * prio(e.type.uid);
-        if (d < bd) { bd = d; best = e; }
-      }
-      if (!best || bd > RANGE) { yield 0.1; continue; }
-      const tgt = best;
       const mode: Mode = this.hasCombo(9) ? 'c9' : this.hasProp(498) ? 'spark' : this.hasProp(497) ? 'back' : 'a';
+      // Play_EnergyBullet (C_Battle_AllyUnit.c:5760): ближайший враг ищется заново перед КАЖДОЙ пулей;
+      // нет цели или дальше ShootingRange — wait 0.1 вместо пули (счётчик r всё равно растёт)
       for (let i = 0; i < n; i++) {
-        const a = Math.atan2(tgt.y - W.player.y, tgt.x - W.player.x) + (mode === 'c9' ? rnd(-100, 100) : rnd(-AIM, AIM)) * DEG;
+        const P = W.player;
+        let tgt = null as null | { x: number; y: number }, bd = Infinity;
+        for (const e of W.enemies.list) {
+          if (!e.alive) continue;
+          const d = ((Math.abs(e.x - P.x) + Math.abs(e.y - P.y)) / U) * prio(e.type.uid);
+          if (d < bd) { bd = d; tgt = e; }
+        }
+        if (!tgt || bd > RANGE) { yield 0.1; continue; }
+        const a = Math.atan2(tgt.y - P.y, tgt.x - P.x) + (mode === 'c9' ? rnd(-100, 100) : rnd(-AIM, AIM)) * DEG;
         this.fire(mode, a);
-        yield DSPEED;
+        if (i < n - 1) yield DSPEED;
       }
       yield this.pSpeed * this.fifth();
     }

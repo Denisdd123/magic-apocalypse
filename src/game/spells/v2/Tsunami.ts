@@ -77,7 +77,8 @@ class Tsunami extends DataSpell {
   private get flow(): number { return this.speedMul; }
   // 48 Феникс: StartInformation_B @0x11de8a8 — TsunamiPSpeed += −0.3 с (константа 0x635f70) поверх эффекта 259 (−30 %)
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 8.5) * this.cdGlobal + (this.hasCombo(48) ? -0.3 : 0)); }
-  private get freezeT(): number { return 1.0 * W.stats.durMul; }
+  /** ApplyFreezeTime = (100 + эффект 75)% × 1 с; общая длительность (эффект 10) сюда не входит. Эффект 75 даёт только 398 «Абсолютный ноль» */
+  private get freezeT(): number { return (W.book.spells.get('frostnova') as DataSpell | undefined)?.hasProp(398) ? 1.25 : 1; }
 
   onChange() {
     super.onChange();

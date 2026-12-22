@@ -34,7 +34,7 @@ export const PASSIVES: PassiveDef[] = [
   { id: 'p30', name: 'Продвинутая магия', icon: 'pas_30', max: 3, text: ['Урон слияний заклинаний +15%'], apply: (s, k = 1) => { s.comboDmg += 0.15 * k; } },
   { id: 'p31', name: 'Интеллект', icon: 'pas_31', max: 5, text: ['Сила +10%'], apply: (s, k = 1) => { s.atkPct += 0.1 * k; } },
   { id: 'p32', name: 'Быстрый запуск', icon: 'pas_32', max: 3, text: ['Перезарядка всех заклинаний -5%'], apply: (s, k = 1) => s.addCdr(0.05 * k) },
-  { id: 'p33', name: 'Живучесть', icon: 'pas_33', max: 5, text: ['Макс. здоровье +20%', 'Исцеление от крупицы жизни +10%'], apply: (s, k = 1) => { const before = s.maxHp; s.hpPct += 0.2 * k; s.lifeOrbHeal += 0.1 * k; W.player.heal(Math.round(before * 0.2 * k)); } },
+  { id: 'p33', name: 'Живучесть', icon: 'pas_33', max: 5, text: ['Макс. здоровье +20%', 'Исцеление от крупицы жизни +10%'], apply: (s, k = 1) => { s.hpPct += 0.2 * k; s.lifeOrbHeal += 0.1 * k; } },   // лечение 20 % — только при выборе карточки (pick)
   { id: 'p34', name: 'Ускорение', icon: 'pas_34', max: 2, text: ['Скорость передвижения +10%'], apply: (s, k = 1) => { s.speed += 0.1 * k; } },
   { id: 'p35', name: 'Рассеивание', icon: 'pas_35', max: 3, text: ['Размер всех заклинаний +5%'], apply: (s, k = 1) => { s.size += 0.05 * k; } },
   { id: 'p36', name: 'Концентрация', icon: 'pas_36', max: 3, text: ['Длительность всех заклинаний +10%'], apply: (s, k = 1) => { s.duration += 0.1 * k; } },
@@ -52,7 +52,7 @@ export const SPECIALS: PassiveDef[] = [
   { id: 's303', name: 'Гнев природы', icon: 'spas_303', max: 1, text: ['Урон Смерча, Ледяной бури, Чёрного прилива, Ледяного венца +25%'], apply: (s) => group(s, ['cyclone', 'blizzard', 'tsunami', 'frostnova'], 0.25) },
   { id: 's304', name: 'Энергетика', icon: 'spas_304', max: 1, text: ['Урон Сгустков силы, Луча бездны, Духов-стражей, Кольца сфер +25%'], apply: (s) => group(s, ['ebolt', 'ray', 'spirit', 'satellite'], 0.25) },
   { id: 's305', name: 'Аркана', icon: 'spas_305', max: 1, text: ['Сила +15%'], apply: (s) => { s.atkPct += 0.15; } },
-  { id: 's306', name: 'Ангел-хранитель', icon: 'spas_306', max: 1, text: ['Воскрешений +1', 'Макс. здоровье +30%'], apply: (s) => { s.revives++; s.hpPct += 0.3; } },
+  { id: 's306', name: 'Ангел-хранитель', icon: 'spas_306', max: 1, text: ['Воскрешений +1', 'Макс. здоровье +30%'], apply: (s) => { s.revives++; W.player.heal(Math.round(s.maxHp * 0.3)); s.hpPct += 0.3; } },   // [20,30]: Button_SelectAbility лечит 30 % макс. HP
   { id: 's307', name: 'Тихое пение', icon: 'spas_307', max: 1, text: ['Перезарядка всех заклинаний -7%'], apply: (s) => s.addCdr(0.07) },
   { id: 's308', name: 'Военная магия', icon: 'spas_308', max: 1, text: ['Сила +8%', 'Размер всех заклинаний +8%'], apply: (s) => { s.atkPct += 0.08; s.size += 0.08; } },
   { id: 's309', name: 'Хранитель времени', icon: 'spas_309', max: 1, text: ['Время действия рун +12%', 'Длительность всех заклинаний +12%'], apply: (s) => { s.runeDur += 0.12; s.duration += 0.12; } },
@@ -525,8 +525,7 @@ export class SpellBook {
     if (!special && c.add) P.levelAdd++; // 추가패시브: растёт LevelAdd, не Level (@0x1144464)
     else if (!special) {
       P.level++; // Button_SelectAbility: на экране особых уровень не растёт
-      // класс 19 (Археолог): каждые 10 уровней сундук рядом (@0x1143b34: Level % 10; в тексте класса «20-м» — код важнее)
-      if (this.classId === 19 && P.level % 10 === 0) W.pickups.chestAt(5);
+      this.archChest();
     }
     this.refunds = 0;
     if (c.add) {
@@ -551,6 +550,8 @@ export class SpellBook {
       const def = PASSIVES.find((p) => p.id === c.id)!;
       this.learn.push(c.oid);
       this.passives.set(def.id, this.magicLevel(c.oid));
+      // эффект 20 строки карточки 33 (X_Select_Ability.c:1305): лечение при выборе; «Кубики» и пересчёт «Оракла» не лечат
+      if (def.id === 'p33') P.heal(Math.round(W.stats.maxHp * 0.2 * this.passiveK()));
       def.apply(W.stats, this.passiveK());
       return null;
     }
@@ -597,9 +598,14 @@ export class SpellBook {
     if (!scr.special) this.returnIds = scr.choices.slice(0, 4).map((c) => c.oid).filter((id) => id > 0 && id <= 45);
   }
 
+  /** Класс 19 (Археолог): каждый 20-й уровень — сундук рядом, CreateItem_Character(5, 1). Проверка X_Select_Ability.c:1932/2181,
+   *  V_Ability_Manager.c:49258/62011: (L·0xCCCCCCCD + 0x19999998) ror 2 < 0xCCCCCCD — это L % 20 == 0 (как в тексте класса) */
+  private archChest() { if (this.classId === 19 && W.player.level % 20 === 0) W.pickups.chestAt(5); }
+
   /** Button_MagicCom_Decision: уровень +1, слияние в Learn */
   learnMerge(c: ComboData) {
     W.player.level++;
+    this.archChest();
     this.learn.push(10000 + c.id);
     this.mergeNum++;
     this.refunds = 0;
@@ -623,7 +629,7 @@ export class SpellBook {
   learnUlt(j: number) {
     const P = W.player;
     P.level++;
-    if (this.classId === 19 && P.level % 10 === 0) W.pickups.chestAt(5);
+    this.archChest();
     this.ultOn = j;
     if (!meta.ultBook.includes(j)) { meta.ultBook.push(j); saveMeta(); }
     // StartInformation_B пересчитывает ветку ульты: перезапуск основы слияния, как в applyCombo

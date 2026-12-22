@@ -216,7 +216,7 @@ class Ray extends DataSpell {
     if (mode === 'u38') return this.dmg38u;
     if (mode !== 'c16' && mode !== 'c58') return this.dmg;
     const base = this.data.base.dmgPct ?? 100;
-    const size = this.sizeUD()[0] + W.stats.size * 100;
+    const size = this.sizeUD()[0] + W.stats.sizeU * 100;
     if (mode === 'c58') return this.dmgOf(base, size) * 4 * this.count;
     const time = this.pctOf('duration') + (W.stats.durMul - 1) * 100;
     // ульта 16: Damage *= n (4..7) поверх (Num+1) (ray.md §10.1, StartInformation_B 0x11dafa4..0x11db35c)

@@ -1,7 +1,6 @@
 import { boxDamage } from './spells/v2/_orig';
 import type Phaser from 'phaser';
 import type { Stats } from './Stats';
-import { areaDamage } from './Projectiles';
 import { W } from './World';
 import type { RuneType } from './Pickups';
 import type { Enemy } from './Enemies';
@@ -128,7 +127,8 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 54: s.enemyHpRed = 1 - (1 - s.enemyHpRed) * (100 + v) * 0.01; break; // EnemyHpRatio ×(100+v)% — перемножается
     case 55: s.enemySlow += -v / 100; break;
     case 58: s.extraCardChance += v; break;
-    case 76: s.amp += v / 100; break;          // Сердце дракона «×1,3» — как +30% приумножения
+    case 76: s.ampK += v / 100; break;         // Сердце дракона: ×1,3 к накопленному приумножению (само не добавляет)
+    case 77: s.sizeK += v / 100; break;        // Усилитель: ×1,28 к накопленному бонусу размера
     case 90: s.comboDmg += v / 100; break;
     case 93: s.highHpBonus += v / 100; break;
     case 110: s.artifactCdr = 1 - (1 - s.artifactCdr) * (100 + v) * 0.01; break; // ArtifactCooltimeRatio *= (100+v)% (@0x110ab10)
@@ -206,13 +206,6 @@ const E70 = Array.from({ length: 7 }, (_, i) => `ex70_${i}`);
 const LG_H = Array.from({ length: 7 }, (_, i) => `lg_H${i}`);
 const LG_E = Array.from({ length: 10 }, (_, i) => `lg_E${i + 1}`);
 const E5 = ['Explosion5_02', 'Explosion5_03', 'Explosion5_04'];   // Explosion5_Animation: SpriteList_Explosion02..04 [5]
-const EX24F = Array.from({ length: 8 }, (_, i) => `Explosion24_0${i + 1}`);   // кадры уже загружает GameScene (vfx/class)
-
-/** ExplosionAttack ID 24 (DetonateDead, как у Железной девы в Enemies.detonate): BaseExplosionScale 0.88 × area, кадры по 0.03 с, 1–2 белые, с 3-го красные */
-function explosion24(x: number, y: number, area: number) {
-  const sc = 0.88 * area * ORIG_U / 100;
-  W.fx.anim(x, y, EX24F, 0.03, 0.03, sc, sc, { hook: (img, _t, n) => { if (n >= 2) img.setTint(0xff0000); else img.clearTint(); } });
-}
 
 /** ExplosionAttack ID 5 (взрыв спутника, «Энергия ядра»; case 5 @C_Battle_AllyExplosion.c:25090): BaseExplosionScale 0.95, коллайдер 0.7,
  *  Delay_BoxCollider = Delay_ExplosionAni = 0.03 (0x3cf5c28f ×2); Explosion5_Animation (@0x12a9044, c:12877): три кадра (02, 03, 04), затем пусто.
@@ -399,7 +392,7 @@ type CountedSpell = { count?: number; level: number; def: { id: string; kind: st
 
 /** Артефакты и синергии текущего забега */
 // Номера, для которых нужны хуки (флаги ниже пересчитываются при каждом add — в горячем коде только проверка булева поля)
-const HIT_ARTS = [60, 70, 74, 98, 102, 113, 123, 144, 147, 154, 158, 193, 196, 197, 210];
+const HIT_ARTS = [50, 60, 70, 74, 98, 102, 113, 123, 144, 147, 154, 158, 193, 196, 197, 210];
 const HIT_SYNS = [32, 38];
 const KILL_ARTS = [101, 172, 193];
 const KILL_SYNS = [2, 9, 36];
@@ -487,7 +480,7 @@ export class ArtifactSet {
   private dynSpell: Record<string, number> = {};
   private dynArmor = 0;
   // удары и убийства
-  private hitN = 0;          // Клевер: общий счётчик ударов
+  private sClov = new Uint8Array(MASK + 1);   // Клевер: Unit_CriTriggerHitNum — счётчик на каждом враге
   private underKills = 0;    // Загробный мир: убийств до заряда
   private underCharges = 0;  // сколько ещё врагов погибнут от удара
   private killedByUnder: Enemy | null = null;
@@ -525,7 +518,7 @@ export class ArtifactSet {
     if (def.num === 107) P.setUnitSize(1 + (s.artFx[32] ?? 0) / 100); // Книга сказок: маг −25 % (UnitSizeRatio, эффект 32)
     const eff = ART_DATA.find((d) => d.num === def.num)!.eff;
     for (const [e, v] of eff) if (e === 51) this.deck.keys += v; // «Связка ключей»
-    if (def.period && def.onTick) this.timers.set(id, def.num === 50 ? 0 : def.period * this.artCdMul());
+    if (def.period && def.onTick) this.timers.set(id, def.period * this.artCdMul());
     // ДНК: каждый полученный обелиск (легендарный артефакт) — +8% приумножения и здоровья, эффективность −15% за раз
     if (def.rarity === 'legend' && this.nums.has(118)) {
       const k = 0.08 * Math.pow(0.85, this.dnaN++);
@@ -655,7 +648,7 @@ export class ArtifactSet {
     const i = e.id & MASK;
     if (this.sId[i] !== e.id) {
       this.sId[i] = e.id; this.sBorn[i] = W.time; this.sFlags[i] = 0;
-      this.sHydra[i] = 0; this.sSaw[i] = 0; this.sBurn[i] = 0; this.sExpl[i] = 0;
+      this.sHydra[i] = 0; this.sClov[i] = 0; this.sSaw[i] = 0; this.sBurn[i] = 0; this.sExpl[i] = 0;
     }
     return i;
   }
@@ -676,12 +669,13 @@ export class ArtifactSet {
     if (!crit && src) { const sc = s.spellCrit[src]; if (sc && Math.random() < sc) crit = true; } // Сюрикен
     if (!crit && first && n.has(60)) crit = true;                                                // Убийство
     let clover = false;
-    if (n.has(70) && ++this.hitN >= 5) { this.hitN = 0; clover = true; crit = true; }          // Клевер
+    if (n.has(70) && ++this.sClov[i] >= 5) { this.sClov[i] = 0; clover = true; crit = true; }          // Клевер
     if (crit) {
       // Unit_Damage: усиленный крит — шанс ApplyCriSumRan (Джокер, 50) + SynergyVar[11] (Трикстер, 100, только на ударе Клевера); множитель 2·k − 1
       const sumP = (s.artFx[138] ?? 0) / 100 + (clover && y.has(11) ? 1 : 0);
       amount *= Math.random() < sumP ? 2 * s.critMult - 1 : s.critMult;                         // Джокер (Трикстер)
     } else if (n.has(123)) amount *= 1.2;                                                          // Таран
+    if (n.has(50) && this.desperadoT > 0) amount *= 1.5;                                          // Десперадо: DesperadoDamageRatio — отдельный множитель (Unit_Damage)
     let mul = 1;
     if (n.has(154)) { const fan = y.has(37); if (W.time - this.sBorn[i] > (fan ? 2.5 : 5)) mul += fan ? 0.3 : 0.15; } // Клеймо (Фанатик)
     if (n.has(196)) amount *= 1 + ((s.artFx[139] ?? 0) / 100) * (1 - e.hp / e.maxHp);            // Затмение: отдельный множитель (Unit_Damage)
@@ -689,7 +683,8 @@ export class ArtifactSet {
     if (y.has(32) && W.zone.bossFight && !boss) mul += 0.15;                                      // Мясник
     // Unit_Damage @0x109a328: HydraAttackNum++ на каждом ударе, с 26-го Гидра не режет HP; Медуза: ×(1 + 0.01·HydraAttackNum),
     // 0.01 = List_ApplySynergyVar[38] (=1) × 0.01 (StartInformation_B @0x11c6cb4), без потолка
-    if (n.has(102)) { if (this.sHydra[i] < 65535) this.sHydra[i]++; if (this.sHydra[i] <= 25) amount += e.hp * 0.01; } // Гидра
+    if ((n.has(102) || y.has(38)) && this.sHydra[i] < 65535) this.sHydra[i]++;                    // счётчик идёт и без самой Гидры
+    if (n.has(102) && this.sHydra[i] <= 25) amount += e.hp * 0.01;                               // Гидра
     if (y.has(38)) amount *= 1 + 0.01 * this.sHydra[i];                                           // Медуза
     if (src === 'satellite') {
       if (n.has(147)) { if (this.sSaw[i] < 50) this.sSaw[i]++; amount *= 1 + 0.01 * this.sSaw[i]; }   // Пильный диск: +1% за удар, 50 ударов = +50% (решение Дениса; в оригинале 0.5% × 50 = +25%)
@@ -713,6 +708,9 @@ export class ArtifactSet {
     return amount;
   }
 
+  /** Некромант: этот враг убит Косой жнеца → взрывается наверняка (C_Battle_EnemyUnit.c:9413) */
+  necroBoom(e: Enemy) { return this.reaped === e && this.synNums.has(9); }
+
   /** Enemies.kill (только при killFx) */
   onKill(e: Enemy) {
     const n = this.nums, y = this.synNums, boss = e.type.id === 'boss';
@@ -720,14 +718,9 @@ export class ArtifactSet {
     if (this.killedByUnder === e) { this.killedByUnder = null; if (y.has(36) && n.has(87)) this.bell(1); } // Реквием
     if (this.boomDepth >= 2) return;
     // взрывы при убийстве: урон — доля макс. HP убитого
-    let pct = 0, r = 0;
+    // Некромант — тоже там (Коса + синергия 9: ApplyDetonateDeadRan −100 → всегда обычный взрыв 75 % HP)
     // Железная дева (101, эффект 118 = ApplyDetonateDeadRan 15%), Графиня (211, эффект 148) и Найтмэр целиком в Enemies.tryDetonate/detonate (Explosion24) — здесь НЕ дублируем
-    if (this.reaped === e) { this.reaped = null; if (y.has(9)) { pct = Math.max(pct, 0.75); r = Math.max(r, 45); } } // Некромант
-    if (!pct) return;
-    this.boomDepth++;
-    areaDamage(e.x, e.y, r, e.maxHp * pct, 60, 'Взрыв');
-    explosion24(e.x, e.y, Math.max(0.65, e.detArea));
-    this.boomDepth--;
+    if (this.reaped === e) this.reaped = null;
   }
 
   /** Player.hurt (только при hurtFx): урон после брони → сколько дойдёт до HP (0 — заблокирован) */
@@ -743,9 +736,9 @@ export class ArtifactSet {
     return d;
   }
 
-  /** Player.hurt: смертельный удар. true — спасён (Гомункул: 30%, если обычных возрождений нет) */
+  /** Player.hurt: смертельный удар. true — спасён (Гомункул: 30 %; Play_Unit_Death c:32072 — бросок ДО обычных возрождений, заряд не тратится) */
   saveFromDeath(): boolean {
-    if (!this.synNums.has(34) || W.stats.revives > 0 || Math.random() >= 0.3) return false;
+    if (!this.synNums.has(34) || Math.random() >= 0.3) return false;
     const P = W.player;
     P.hp = W.stats.maxHp; P.invulnT = Math.max(P.invulnT, 3);
     // Play_Unit_Death @0x118b…: ApplyAriseRan → Play_Arise (белая вспышка на весь экран) + Unit_AriseDivine (+4 с) — как обычное воскрешение
@@ -776,7 +769,7 @@ export class ArtifactSet {
 
   /** Orbs: подобрана сфера маны (value — сколько слито в одну) */
   onManaOrb(value: number) {
-    if (this.nums.has(160)) this.schemeN += value;                                               // Схема маны
+    if (this.nums.has(160)) { if (this.schemeN === 0) this.schemeT = 5; this.schemeN += value; } // 5 с от первой крупицы (ManaCircuitCount)                                               // Схема маны
     if (this.nums.has(87)) this.bell(value);                                                      // Колокол смерти
   }
 
@@ -867,7 +860,8 @@ export class ArtifactSet {
         const def = artifactById(id);
         def.onTick?.();
         // Play_LonginusActive (c:15086): без Гадхэнда после трёх ударов по WaitForSeconds(0.5) и только потом снова КД — цикл КД + 1.5 с
-        const tail = def.num === 201 && !this.synNums.has(20) ? 1.5 : 0;
+        const tail = def.num === 201 && !this.synNums.has(20) ? 1.5
+          : def.num === 50 ? 8 : 0; // Play_Desperado: 8 с действия, и только потом снова КД
         this.timers.set(id, nt + (def.period ?? 30) * this.artCdMul() + tail);
       } else this.timers.set(id, nt);
     }
@@ -876,15 +870,16 @@ export class ArtifactSet {
     if (this.potionCd > 0) this.potionCd -= dt;
     if (this.bondPending) this.pickBond();
     // Эфир (эффект 67): Play_Regen раз в 1 с ManaGain(ManaCost × MpRegenRateNum × 0.0001); у нас размазано по кадрам, как реген HP
-    if ((W.stats.artFx[67] ?? 0) > 0) P.manaGain(P.xpNeed * (W.stats.artFx[67] ?? 0) * 0.0001 * dt);
-    if (this.nums.has(160)) { this.schemeT -= dt; if (this.schemeT <= 0) { this.schemeT = 5; this.schemeN = 0; } } // Схема маны
+    // На волне босса и при обелиске не капает (AU:20262: OnlyBossON + обелиск == 0)
+    if ((W.stats.artFx[67] ?? 0) > 0 && !W.waves.onlyBoss && !W.pickups.obeliskOn) P.manaGain(P.xpNeed * (W.stats.artFx[67] ?? 0) * 0.0001 * dt);
+    if (this.schemeN > 0) { this.schemeT -= dt; if (this.schemeT <= 0) this.schemeN = 0; } // Схема маны
     if (this.aura) this.aura.setPosition(P.x, P.y);
 
     // счётчики убийств
     const dk = W.kills - this.lastKills;
     this.lastKills = W.kills;
     if (dk > 0) {
-      if (this.synNums.has(10)) { const id = KEY_BY_NUM.get(50)!, t = this.timers.get(id); if (t !== undefined) this.timers.set(id, t - dk * 0.002 * 8); } // Дедай
+      if (this.synNums.has(10) && this.desperadoT <= 0) { const id = KEY_BY_NUM.get(50)!, t = this.timers.get(id); if (t !== undefined) this.timers.set(id, t * 0.998 ** dk); } // Дедай
       if (this.nums.has(194) && W.kills >= this.wolfNext) { this.wolfNext += 2500; W.pickups.activate('fury'); }   // Оборотень
       if (this.synNums.has(33) && W.kills >= this.gilNext) { this.gilNext += 2500; W.pickups.activate('greed'); }  // Гильгамеш
     }
@@ -943,12 +938,12 @@ export class ArtifactSet {
           // Игрушечный замок (162, эффект 79) — при спавне: Stats.eliteSizeRatio в Enemies.spawn
           if (k !== 1) { e.r *= k; e.unitSize *= k; e.img.setScale(e.img.scaleX * k); e.fl.setScale(e.img.scaleX); }
           let h = 1;
-          if (n.has(88) && e.type.id === 'big') h *= 0.85;                  // Мутировавший ген
           if (n.has(187)) h *= boss ? 0.9 : 1.1;                            // Имп
           if (h !== 1) { e.hp *= h; e.maxHp *= h; }
         }
+        // Мутировавший ген: −15 % HP только у мобов со способностью 11 (EU:9246 — это боссы 41–46, не Трупер)
+        if (n.has(88) && e.type.stat.abilities.includes(11)) { e.hp *= 0.85; e.maxHp *= 0.85; }
       }
-      if (n.has(80) && e.freezeT > 0 && (this.sFlags[i] & 2) === 0) { this.sFlags[i] |= 2; e.speed *= 0.9; } // Лунный кристалл
     }
   }
 
@@ -986,7 +981,6 @@ export class ArtifactSet {
     if (has(213)) this.add1('critMult', s.crit);                                     // Вдова-мейкер
     if (syn(25)) this.add1('critMult', s.critMult * 0.25);                          // Разбиватель сердец ×1,25
     // 5. приумножение и атака
-    if (has(50) && this.desperadoT > 0) this.add1('amp', 0.5);                      // Десперадо
     if (has(108)) this.add1('amp', Math.floor(s.dmgTaken / 0.1 + 1e-6) * 0.03);     // Эгида
     if (has(109)) this.add1('amp', 0.25 * manaRatio);                                // Мантия Мерлина
     if (has(117)) this.add1('amp', Math.floor(P.level / 2) * 0.01);                  // Хроники Акаши
@@ -1004,7 +998,8 @@ export class ArtifactSet {
     if (has(207)) this.add1('amp', Math.min(0.2, Math.floor(W.mana / 200) * 0.01));  // Магический источник
     if (syn(16)) this.add1('amp', Math.floor(s.cdr / 0.03 + 1e-6) * 0.01);           // Хронос
     if (syn(21) && P.invulnT > 0) this.add1('amp', 1);                               // Паладин
-    if (syn(24)) { if (s.runeAmp > 0) this.add1('amp', 0.25); else { this.add1('amp', 0.5); this.add1('speed', 0.25); } } // Кровавая луна
+    s.furyMul = syn(24) && s.runeAmp > 0 ? 1.25 : 1;
+    if (syn(24)) { if (s.runeAmp <= 0) { this.add1('amp', 0.5); this.add1('speed', 0.25); } } // Кровавая луна
     if (has(200)) this.add1('atkPct', Math.floor(s.cdr / 0.02 + 1e-6) * 0.01);       // Шляпа чародея
     if (syn(13)) this.add1('atkPct', Math.max(0, Math.floor(s.size / 0.03 + 1e-6)) * 0.01); // Нуклеар
     if (syn(17)) {                                                                   // Монарх

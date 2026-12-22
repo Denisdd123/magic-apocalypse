@@ -86,7 +86,8 @@ class Blizzard extends DataSpell {
   private get area(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 6) * this.cdGlobal); }
   private get aSpeed(): number { return Math.max(0.01, this.stat('interval', ASPEED)); }
-  private get freezeT(): number { return 1.0 * W.stats.durMul; }
+  /** ApplyFreezeTime = (100 + эффект 75)% × 1 с; общая длительность (эффект 10) сюда не входит. Эффект 75 даёт только 398 «Абсолютный ноль» */
+  private get freezeT(): number { return (W.book.spells.get('frostnova') as DataSpell | undefined)?.hasProp(398) ? 1.25 : 1; }
 
   onChange() {
     super.onChange();

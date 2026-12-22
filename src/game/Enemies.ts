@@ -101,8 +101,17 @@ export class Enemy {
   hitRatio = 1;
   /** пули (Unit_BulletAttack): боссы 42–46, Трупер с AreaChangeNum ≥ 5, элитки со способностью 25 */
   gun: Gun | null = null;
+  /** залп прерван заморозкой/оглушением: после них корутина Unit_BulletAttack стартует заново */
+  gunHeld = false;
   /** откат удара по магу (Unit_AttackDelay 0.15 с) */
   atkT = 0;
+  /** Unit_MoveRush / Unit_MoveActionRush: летит по прямой — курс берётся при старте корутины (появление, конец заморозки/стана);
+   *  −1 — обычный ход, ≥ 0 — разброс MoveRan_Max (ед.); aim — курс надо взять заново */
+  rush = -1; aim = false; dirX = 0; dirY = 0;
+  /** Unit_Move: курс к магу пересчитывается раз в fixMax шагов (FixMoveNumMax; 0 — каждый шаг) */
+  fixMax = 0; fixN = 0;
+  /** IsFreezeFirst: первая заморозка уже была («Лунный кристалл») */
+  frozenOnce = false;
   kx = 0; ky = 0;          // отбрасывание
   stunT = 0; flashT = 0;
   /** UnitApply_StunResistance / FreezeResistance (+0x3b0/+0x3ac): множитель длительности, падает ×0.67 после каждого применения */
@@ -282,6 +291,16 @@ export class Enemies {
     // ApplyMoveSpeedRatioUVar (+0x3e8) по UnitID (Start_Unit): 24/29/31/33/39 — 0.5 (C_Battle_EnemyUnit.c:7770…8314),
     // боссы 41–46 — 0.65 (:8383…8639); элитки ниже перезаписывают
     let baseMs = st.moveSpeed, kSpd = SPD_U_K[type.uid] ?? 1, kSize = 1, kSizeU = 1;
+    // Start_Unit c:7307, i — номер объекта пула: i % 10 == 0 — курс раз в 5 шагов; i % 5 == 0 — скорость ×0.85, раз в 3;
+    // i % 3 == 0 — ×1.1, раз в 3. Номера в пуле у нас нет — берём случайный (доли те же)
+    e.fixMax = 0;
+    if (!boss) {
+      const i = (Math.random() * 30) | 0;
+      if (i % 10 === 0) e.fixMax = 5;
+      else if (i % 5 === 0) { baseMs *= 0.85; e.fixMax = 3; }
+      else if (i % 3 === 0) { baseMs *= 1.1; e.fixMax = 3; }
+    }
+    e.fixN = e.fixMax;
     if (cat === 1) { if (has30) kSize = 1.05; else { baseMs *= 0.85; kSpd = 0.65; kSize = 1.25; } }
     if (cat === 2) { if (has30) { baseMs *= 0.95; kSpd = 0.95; kSize = 1.1; } else { baseMs *= 0.7; kSpd = 0.65; kSize = 1.5; } }
     // UnitBase_UnitSize × (ApplyEliteMonsterSizeRatio × 1.25 | 1.05) — «Игрушечный замок» (эффект 79) уменьшает и коробку
@@ -298,13 +317,14 @@ export class Enemies {
       : Math.round(baseHp * Wv.hpBonus * ((Wv.hpU + 100) * 0.01) * (1 - s.enemyHpRed)) + bonus;
     if (st.abilities.includes(11)) e.maxHp = e.hp = Math.round(e.maxHp * Math.max(0, 1 + s.largeHpU * 0.01));
     e.dmg = Math.round(st.attack * (Wv.atkU + 100) * 0.01);
-    e.gun = this.bullets.gunFor(e, Wv.atkU, Wv.areaChangeNum);
+    e.gun = this.bullets.gunFor(e, Wv.atkU, Wv.areaChangeNum); e.gunHeld = false; e.frozenOnce = false;
     e.hitRatio = Wv.bossHit * Math.max(0, (100 - Wv.hitD) * 0.01);
     // шаговая ходьба
     const v = Math.round(baseMs * (Wv.spdU * kSpd + 100 + Wv.bossSpeed) * 0.01 * (1 - s.enemySlow));
     const [step, delay] = moveStep(v, STEP_BONUS[type.uid] ?? 0);
     e.stepLen = step * U; e.stepDelay = delay; e.stepT = Math.random() * delay;
     e.speed = (step / delay) * U;
+    if (st.moveSpeed <= 0) { e.stepLen = 0; e.stepDelay = 0.12; e.speed = 0; }   // 44 Амадей: Unit_MoveStop — стоит, кадры по 0.12 с
     // Start_Unit, case 0x2d/0x2e (45 Наблюдатель, 46 Ревенант): Move_MinDistance = Random(0.5, 1.25) × 6,
     // Move_SlowDistance 9, Move_MinSpeedMultiplier 0.2 (пара из .rodata 0x6365d0) → корутина Unit_MoveDistance
     e.minD = type.uid === 45 || type.uid === 46 ? (0.5 + Math.random() * 0.75) * 6 : 0;
@@ -380,6 +400,12 @@ export class Enemies {
       e.ptrOn = false;
       if (e.ptr) { e.ptr.setVisible(false); e.ptrP!.setVisible(false); }
     }
+    // выбор корутины хода (Start_Unit c:9474): способность 2 без 24 → Unit_MoveRush, разброс MoveRan_Max = Random(0, 2);
+    // 39 → Unit_MoveActionRush без разброса. Призванные проклятой руной: у 18/19 способность 2 снята (c:9000), 39 — обычный ход
+    const ab = st.abilities;
+    e.rush = ab.includes(2) && !ab.includes(24) && !(e.trans && (type.uid === 18 || type.uid === 19)) ? Math.random() * 2
+      : type.uid === 39 && !e.trans ? 0 : -1;
+    e.aim = true;
     this.aliveCount++;
     return e;
   }
@@ -540,8 +566,8 @@ export class Enemies {
       if (e.bornT > 0) this.updateBorn(e, dt);
 
       // Unit_Move: шаг → кадр → пауза
-      if (e.freezeT > 0) { e.freezeT -= dt; if (e.freezeT <= 0 && e.flashT <= 0) e.fl.setVisible(false); }
-      else if (e.stunT > 0) e.stunT -= dt;
+      if (e.freezeT > 0) { e.freezeT -= dt; e.aim = true; if (e.freezeT <= 0 && e.flashT <= 0) e.fl.setVisible(false); }
+      else if (e.stunT > 0) { e.stunT -= dt; e.aim = true; }
       else {
         if (e.slowT > 0) e.slowT -= dt;
         if (e.gravT > 0) e.gravT -= dt;
@@ -554,7 +580,14 @@ export class Enemies {
           // Unit_MoveDistance (0x10ca948): шаг × (0.2 + 0.8 × clamp((d − Min) / (9 − Min), 0, 1)), d — до мага в ед.
           // (3D, но z мага 10 и моба 10.1 — разница 0.1, не учитываем). Не останавливается: у мага ползёт на 20 %.
           if (e.minD > 0) sp *= MOVE_DIST.minMul + (1 - MOVE_DIST.minMul) * Math.min(1, Math.max(0, (d / U - e.minD) / (MOVE_DIST.slow - e.minD)));
-          e.x += (dx / d) * sp; e.y += (dy / d) * sp;
+          if (e.rush >= 0) {
+            if (e.aim) {
+              const rx = dx + (Math.random() * 2 - 1) * e.rush * U, ry = dy + (Math.random() * 2 - 1) * e.rush * U, rd = Math.hypot(rx, ry) || 1;
+              e.dirX = rx / rd; e.dirY = ry / rd;
+            }
+          } else if (e.aim || ++e.fixN >= e.fixMax) { e.fixN = 0; e.dirX = dx / d; e.dirY = dy / d; }
+          e.aim = false;
+          e.x += e.dirX * sp; e.y += e.dirY * sp;
           e.frame = (e.frame + 1) % e.frames;
           let tex: string;
           if (isMageMob(e.type.uid)) {   // направление к магу → ApplyMotionNum + зеркало (Unit_Move c:4690)
@@ -573,7 +606,12 @@ export class Enemies {
     }
 
     // пули врагов (Ж9): залпы живых стрелков и полёт пуль
-    for (const e of this.list) if (e.alive && e.gun) e.gun.co.update(dt);
+    // Play_Status_Freeze / _Stun (c:868, 1142): StopCoroutine(Unit_BulletAttack), после — StartCoroutine (перезарядка с нуля)
+    for (const e of this.list) if (e.alive && e.gun) {
+      if (e.freezeT > 0 || e.stunT > 0) { e.gunHeld = true; continue; }
+      if (e.gunHeld) { e.gunHeld = false; this.bullets.restart(e); }
+      e.gun.co.update(dt);
+    }
     this.bullets.update(dt);
 
     // Касание мага (Г8). Мобов касается только тело «1000» (BoxCollider 0.21×0.5, z 5…15): мобы стоят на z 10.1–10.2
@@ -594,7 +632,7 @@ export class Enemies {
       if (!e.alive) continue; // щит уничтожил врага
       // Unit_Attack (C_Battle_EnemyUnit.c:10988), особая способность 1: Hp = 0, IsDestroy = 1 → обычный Play_Unit_Death
       // (своя DUnit-анимация смерти и DeathColor, без награды золотом)
-      if (e.type.kami && !e.elite) this.kill(e, true);
+      if (e.type.kami) this.kill(e, true);   // тег элитки Unit_Attack не проверяет — элитка-камикадзе тоже гибнет
     }
 
     this.separate();
@@ -733,7 +771,7 @@ export class Enemies {
     if (e.type.stat.abilities.includes(11)) return;
     const elite = e.elite && (W.stats.artFx[148] ?? 0) > 0;
     const ran = Math.round(W.stats.artFx[118] ?? 0);
-    const hit = 1 + Math.floor(Math.random() * 100) <= ran;
+    const hit = 1 + Math.floor(Math.random() * 100) <= ran || (!elite && W.artifacts.necroBoom(e));
     if (!elite && !hit) return;
     const crit = W.artifacts.synNum(2) && Math.floor(Math.random() * 81) < NIGHTMARE_CRIT;
     this.dets.push({
@@ -830,6 +868,8 @@ export class Enemies {
     // C_Battle_EnemyUnit @0x119a2a0 (c:10003): Status_Freeze(sec × FreezeResistance), затем сопротивление × 0.67
     const d = sec * e.freezeRes; e.freezeRes *= 0.67;
     e.freezeT = Math.max(e.freezeT, d);
+    // Play_Status_Freeze c:884: первая заморозка — MoveSpeed ×(100 + FreezeSlowRatio)%; эффект 57 = −10 («Лунный кристалл» 80), навсегда
+    if (!e.frozenOnce) { e.frozenOnce = true; if (W.artifacts.hasNum(80)) { e.stepLen *= 0.9; e.speed *= 0.9; } }
     if (e.flashT <= 0) this.baseFlash(e);
   }
 

@@ -5,6 +5,9 @@ import { W } from './World';
 export class Stats {
   atkPct = 0;        // +% к силе
   amp = 0;           // приумножение атаки (отдельный множитель)
+  ampK = 1;          // Сердце дракона 203 (ApplyAttackPowerAddRatio): множитель всего накопленного приумножения
+  furyMul = 1;       // Кровавая луна при руне ярости: отдельный ×1,25 (Unit_StatBuff, SynergyVar[24])
+  sizeK = 1;         // Усилитель 76 (ApplyMagicSizeAddRatio): множитель накопленного бонуса размера MSizeU (StartInformation_B @0x11c6f24)
   tempAmp = 0;       // временное приумножение от Руны силы (пересчитывается каждый кадр)
   shieldAmp = 0;     // Епископ: +ShieldAttackNum % приумножения за каждый активный щит (Unit_StatBuff)
   runeAmp = 0;       // приумножение от руны Ярости
@@ -84,11 +87,16 @@ export class Stats {
   get maxHp() { return PLAYER.hp * (1 + this.hpPct + this.growthPct) * this.hpMulD; }
   /** AllyUnitVar_GrowthValueNum (эффект 125, исследование «Развитие»): +значение % за каждые 20 уровней мага (Unit_HpMaxUp, StartInformation_B @0x11c14ac: Level / 20) */
   get growthPct() { const g = this.artFx[125] ?? 0; return g > 0 ? g * Math.trunc((W.player?.level ?? 1) / 20) * 0.01 : 0; }
-  get sizeMul() { return (1 + this.size) * Math.max(0.01, 1 - this.sizeD); }
+  /** MSizeU с учётом Усилителя */
+  get sizeU() { return this.size * this.sizeK; }
+  /** Cul_AttackPowerRatio − 1 (Unit_StatBuff, C_Battle_AllyUnit.c:44419) */
+  get ampTotal() { return (this.amp + this.tempAmp + this.runeAmp + this.shieldAmp) * this.ampK; }
+  get sizeMul() { return (1 + this.sizeU) * Math.max(0.01, 1 - this.sizeD); }
   get durMul() { return 1 + this.duration; }
   get cdMul() { return (1 - this.cdr) * (1 - this.cdSpeedBonus) * (1 - this.deusCd); }
   get moveSpeed() { return PLAYER.speed * (1 + this.speed + this.runeSpeed); }
-  get pickupRadius() { return PLAYER.pickupRadius * (1 + this.pickup + this.runePickup); }
+  /** масштаб зоны подбора: UnitApply_ItemObtainArea (база 1) + 7 с руной притяжения (C_Battle_AllyUnit.c:36101) */
+  get pickupK() { return 1 + this.pickup + this.runePickup; }
 
   /** Сокращение перезарядки с убывающей отдачей: каждое новое считается от оставшейся части */
   addCdr(x: number) { this.cdr = this.cdr + (1 - this.cdr) * x; }
@@ -107,6 +115,6 @@ export class Stats {
    * (StartInformation_B @0x11c4700) — DataSpell считает это сам и передаёт magicIn = true.
    */
   spellDamage(pct: number, spellMul = 1, magicIn = false) {
-    return this.atk * (pct / 100) * (1 + this.amp + this.tempAmp + this.runeAmp + this.shieldAmp) * (magicIn ? 1 : 1 + this.magicDmg) * spellMul * (1 + this.deusDmg);
+    return this.atk * (pct / 100) * Math.max(0, 1 + this.ampTotal) * this.furyMul * (magicIn ? 1 : 1 + this.magicDmg) * spellMul * (1 + this.deusDmg);
   }
 }

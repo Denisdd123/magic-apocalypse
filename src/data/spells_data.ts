@@ -7057,7 +7057,7 @@ export const COMBOS: ComboData[] = [
     "text": "Размер духов +100%"
    },
    {
-    "stat": "count",
+    "stat": "other",
     "op": "pct",
     "v": 75.0,
     "text": "Количество выстрелов духа уменьшено на 75%."

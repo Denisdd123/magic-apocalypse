@@ -31,7 +31,6 @@ const MAX_SPIRITS = 14;
 function layout(n: number): [number, number][] { return LAYOUT[Math.max(1, Math.min(MAX_SPIRITS, n))]; }
 
 /** колонки 02 Духа (эффект 271 +20) применяются уже при изучении — у Духа нет проверки «первое изучение» */
-const LEARN_BONUS: Mod = { stat: 'dmg', op: 'pct', v: 20, text: 'Урон духов +20%' };
 
 /** Копьё 99 (SpiritBullet99_Animation @0x12878f4): центр и длина коллайдера по кадрам (ед. × 1.35), y = 1.4 */
 const SPEAR_C = [-2.9, -2.28, -1.17, 0, 0.3, 0.8, 1.55];
@@ -153,12 +152,6 @@ class Spirit extends DataSpell {
    */
   private dim: Phaser.GameObjects.Rectangle | null = null;
   private nv = { t: 1e9, fast: false, x: 0, y: 0, det: false, back: false };
-
-  mods(): Mod[] {
-    const m = super.mods();
-    if (this.level >= 1 && !m.includes(LEARN_BONUS)) m.unshift(LEARN_BONUS);
-    return m;
-  }
 
   // ———————— числа (StartInformation_B @0x11c82f4, ограничения @0x11cbaa8) ————————
   /** UnitApply_SpiritNum: +1 за уровень (Фамильяр «+15 за духа» — это выстрелы, не духи) */

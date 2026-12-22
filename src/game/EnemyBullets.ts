@@ -77,6 +77,9 @@ export class EnemyBullets {
     return gun;
   }
 
+  /** Залп заново (после заморозки/оглушения) */
+  restart(e: Enemy) { if (e.gun) e.gun.co = new Co(this.gunLoop(e, e.gun)); }
+
   /** <Unit_BulletAttack>d__246: пауза Cooltime → залп → … (пока моб жив) */
   private *gunLoop(e: Enemy, g: Gun): Generator<number, void, unknown> {
     const id = e.id;

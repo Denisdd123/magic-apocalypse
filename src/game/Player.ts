@@ -197,6 +197,15 @@ export class Player {
       // второе берётся из эффекта 237, которого нет ни в одной таблице
       if (A.synNum(41) && A.hasNum(106)) { const R = Math.round(s.maxHp * s.regen), over = R + Math.min(s.maxHp, this.hp + R) - s.maxHp; if (over > 0) A.extraHp = Math.min(s.maxHp, A.extraHp + over * dt); }
       this.heal(r);
+    } else if (s.regen < 0) {
+      // Play_Regen (C_Battle_AllyUnit.c:20213): HP + ApplyHpRegenNum без проверки знака, clamp 0…макс, тик 1 с; 0 → смерть.
+      // ApplyHpRegenNum = Math.Round(макс. HP × %) — к чётному: при 200 HP и −0.25 % это 0, с ~201 HP уже −1/с
+      if ((this.regenT += dt) >= 1) {
+        this.regenT -= 1;
+        const v = +(-s.maxHp * s.regen).toFixed(4), f = Math.floor(v), n = v - f === 0.5 ? f + (f % 2) : Math.round(v);
+        this.hp -= n;
+        if (this.hp <= 0) this.fatal();
+      }
     }
     // V_JoyStickController.FixedUpdate: направление по MoveVector (y вверх, наш y вниз) -> UnitMotionNumA.
     // Сверено по asm @0x11337a0…0x1133ae0: пороги 0.95 / 0.25 / −0.25 / −0.95; вбок ceil(x) == 1 → вправо, floor(x) == −1 → влево, то есть просто знак x
@@ -253,15 +262,20 @@ export class Player {
     // артефакты: Силовое поле, Барьер, доп. здоровье Жизненного щита
     if (A.hurtFx) { d = A.onHurt(d); if (d <= 0) return; }
     this.hp -= d;
+    if (this.hp <= 0) this.fatal();
     this.hurtT = 0.08; // белая вспышка мага: C_Battle_AllyUnit.Unit_HitEffect — шейдер GUI/Text на 0.08 с
     this.hitGroundT = 0; // + Unit_HitEffectGround: красная заливка экрана (новый удар перезапускает)
-    if (this.hp <= 0) {
-      this.hp = 0;
-      if (A.hurtFx && A.saveFromDeath()) return; // Гомункул
-      if (W.test) { this.hp = W.stats.maxHp; return; } // режим проверки: урон идёт (щиты, барьеры), но смерти нет
-      this.dead = true;
-    }
   }
+
+  /** HP кончилось (Unit_StatBar → Unit_Death): удар или отрицательный реген */
+  private fatal() {
+    this.hp = 0;
+    const A = W.artifacts;
+    if (A.hurtFx && A.saveFromDeath()) return; // Гомункул
+    if (W.test) { this.hp = W.stats.maxHp; return; } // режим проверки: урон идёт (щиты, барьеры), но смерти нет
+    this.dead = true;
+  }
+  private regenT = 0;
 
   heal(v: number) { this.hp = Math.min(W.stats.maxHp, this.hp + v); }
 

@@ -102,9 +102,9 @@ function statsHtml() {
   ];
   const R: Row[] = [
     ['Attack', 'Сила атаки', String(s.atk)],   // Display_BattleStatus: UnitApply_Attack как есть (база 100), C_Battle_AllyUnit.c:48546
-    ['AttackAmp', 'Приумножение атаки', pct(s.amp + s.tempAmp)],
+    ['AttackAmp', 'Приумножение атаки', pct(s.ampTotal)],
     ['MagicDmg', 'Весь магический урон', pct(s.magicDmg)],
-    ['MagicArea', 'Размер заклинаний', pct(s.size)],
+    ['MagicArea', 'Размер заклинаний', pct(s.sizeU)],
     ['MagicDuration', 'Длительность заклинаний', pct(s.duration)],
     ['MagicCooldown', 'Перезарядка заклинаний', pct(-s.cdr)],
     ['EnemyHP', 'Макс. HP врагов', pct(-s.enemyHpRed)],
@@ -195,6 +195,8 @@ function showResult(o: ResultOpts) {
   // End_Battle: награды забега — плашки Obj_ResultRewardSheet01 (золото) / 02 (алмазы), только если > 0; x по их числу N (шаг 145)
   if (!W.test) recordBestTime(); // End_Battle: Array_AreaBestScoreNum[зона] = Game_SurvivalTime, если больше прежнего
   const rw = W.test ? null : runReward(W.waves.won);
+  // End_Battle зачисляет и сохраняет сразу, не по кнопке (C_Battle_Manager.c:28148…32255): закрытое приложение награду не теряет
+  const undo = rw ? creditRun(rw) : null;
   const sheets = rw ? ([['gold', rw.gold], ['gem', rw.gems]] as [string, number][]).filter(([, v]) => v > 0) : [];
   const sheetsHtml = sheets.map(([k, v], i) => `<div class="dsheet ${k}" style="--x:${(i - (sheets.length - 1) / 2) * 145}"><i></i><b>${v}</b></div>`).join('');
   const m = div(`modal dead dres${o.win ? ' win' : ''}`, `
@@ -212,8 +214,8 @@ function showResult(o: ResultOpts) {
     </div>`);
   m.querySelector('.ddmg')!.addEventListener('click', showHistory);
   m.querySelector('.dstat')!.addEventListener('click', () => subPanel('О персонаже', `Уровень персонажа : ${W.player.level}`, statsHtml(), 'sp-stat'));
-  m.querySelector('.dextra')?.addEventListener('click', () => { clearModals(); o.extra!.fn(); });
-  m.querySelector('.dok')!.addEventListener('click', () => { if (rw) creditRun(rw); clearModals(); o.onOk(); });
+  m.querySelector('.dextra')?.addEventListener('click', () => { undo?.(); clearModals(); o.extra!.fn(); });
+  m.querySelector('.dok')!.addEventListener('click', () => { clearModals(); o.onOk(); });
   root().appendChild(m);
 }
 

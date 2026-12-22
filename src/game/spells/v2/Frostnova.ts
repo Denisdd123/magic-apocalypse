@@ -62,7 +62,7 @@ class Frostnova extends DataSpell {
   private get area(): number { return this.sizeFactor(); }
   private get pSpeed(): number { return Math.max(0.05, this.cdOrig(this.data.base.cd ?? 5.5) * this.cdGlobal); }
   /** FreezeTime 1.0 с × (100 + эффект 75)% */
-  private get freezeT(): number { return this.stat('duration', 1) * W.stats.durMul; }
+  private get freezeT(): number { return this.stat('duration', 1); }   // без общей длительности (эффект 10): своё поле FreezeTime
   /** ульта: Z.List_ApplyUltimateON.Contains(n) */
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
   private get bulletId(): number {

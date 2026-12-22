@@ -101,7 +101,7 @@ class Eshock extends DataSpell {
   private ult(n: number): boolean { return W.book.ultOn === n && this.hasCombo(n); }
 
   // ———— числа (StartInformation_B) ————
-  private get sizePct(): number { return this.sizeUD()[0] + W.stats.size * 100; }
+  private get sizePct(): number { return this.sizeUD()[0] + W.stats.sizeU * 100; }
   /** ElectricSize = (100 + AreaU + MSizeU)%; у 471 = 1 (бонусы размера идут в урон) */
   private get size(): number { return this.hasProp(471) ? 1 : this.sizeFactor(); }
   private get damage(): number { return (this.hasProp(471) ? this.dmgOf(this.data.base.dmgPct ?? 500, this.sizePct) : this.dmg) * this.codeFix; }

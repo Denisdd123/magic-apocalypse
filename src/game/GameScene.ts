@@ -50,6 +50,7 @@ import { ALL_SPELLS } from './spells/registry';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
 import { applyClass } from './Classes';
+import { runClass } from './classState';
 import { ZONE_FEE, payZoneEntry, applyMetaStart, obeliskOffer, obeliskDecide } from './Meta';
 import { ArtifactSet, LONGINUS_LOAD, artifactIdByNum } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
@@ -159,7 +160,7 @@ export class GameScene extends Phaser.Scene {
     this.fitCamera();
     this.menu();
     this.loadRest();
-    setTestHook((keys, i) => { this.testQ = keys; this.testI = i; this.runTest(); });
+    setTestHook((keys, i) => { if (this.running && !W.test && !window.confirm('Идёт забег — он закончится без награды. Начать проверку?')) return; this.testQ = keys; this.testI = i; this.runTest(); });
   }
 
   /**
@@ -195,6 +196,7 @@ export class GameScene extends Phaser.Scene {
     W.book = new SpellBook();
     ultGuideReset();
     W.pickups = new Pickups(this);
+    runClass.id = 0; runClass.mods = {};   // класс прошлого забега не должен протекать в «Проверку»
     if (!test) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
     if (!test) applyMetaStart(); // подопытные (бонусы всех купленных + артефакт выбранного) и исследование — Start_Ability
@@ -295,7 +297,7 @@ export class GameScene extends Phaser.Scene {
     if (!scr.choices.length) { this.afterChoice(true); return; }
     for (const c of scr.choices) preloadSpell(c.id); // пока игрок выбирает — картинки уже грузятся
     const present = () => showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
-      const done = () => { P.cardPicked(); this.afterChoice(special); };
+      const done = () => { if (!special) P.cardPicked(); this.afterChoice(special); };   // IsLevelUpON = 1 только без флагов Special/Random (X_Select_Ability.c:1903)
       // Button_SelectAbility (type 1) ничего не применяет до Decision: 329, уровень и усиление — в Decision;
       // Button_MagicUpgrade_OUT @0x11301e4 лишь закрывает окно очарования — снова экран выбора, выбор не потрачен
       if (c.kind === 'enchant') { showEnhance((id) => { W.book.pick(c, special); W.book.enchant(id); done(); }, false, present); return; }

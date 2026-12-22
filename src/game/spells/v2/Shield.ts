@@ -156,7 +156,7 @@ class Shield extends DataSpell {
   /** Квантовый взрыв (ID 83): N = MaxNum; урон +2·размер +33·N %, Area +33·N % */
   private quantum() {
     const P = W.player, N = this.maxCharges;
-    const sizePct = this.sizeUD()[0] + W.stats.size * 100;
+    const sizePct = this.sizeUD()[0] + W.stats.sizeU * 100;
     const area = this.sizeFactor(33 * N);
     const dmg = this.dmgOf(500, 2 * sizePct + 33 * N);
     // ExplosionAttack 0x53: масштаб Area·0.35 + 0.65; взрыв стоит на месте (не едет за магом)

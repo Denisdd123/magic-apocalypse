@@ -133,6 +133,7 @@ class Mcircle extends DataSpell {
 
   destroy() {
     if (this.active > 0) { W.stats.tempAmp = 0; W.stats.cdSpeedBonus = 0; }
+    this.active = 0;   // иначе «вечный» круг слияния 27, взятого при активном круге, остаётся невидимым
     if (this.xpApplied) { W.stats.xpGain -= 0.15; this.xpApplied = false; }
     this.a?.destroy(); this.b?.destroy(); this.a = this.b = null;
   }

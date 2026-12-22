@@ -41,6 +41,8 @@ const ARROW_ITEM = 0xfffae1;
 const FX_STEP = 0.035, FX_N = 21;
 /** Play_ItemDuration: время жизни рун и плода Древа (Type_ObjItem 2/3 → ItemDuration 90 с, Start_ItemType) */
 const ITEM_LIFE = 90;
+/** Проклятая руна: C_Battle_Item.Start_Transition — ItemDuration 40 с, отсчёт после появления (21 × 0.04 с) */
+const CURSE_LIFE = 40 + 21 * 0.04;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** 31 атака, 32 неуязвимость, 33 притяжение, 34 очищение */
@@ -86,7 +88,7 @@ export class Pickups {
   transNum = 0;
   /** ArtifactDropNum и ApplyChestDropCostNum (Play_Unit_Death @0x10c5b48) */
   private chestNum = 0;
-  private chestNeed = Math.round(CHEST_DROP[0][0] * (100 + (W.stats?.chestCostRatio ?? 0)) * 0.01);
+  private chestNeed = 0;
   /** руна очищения: сколько ещё активно поле */
   private crossT = 0;
   /** Sprite_EffectGround_Rune (UI_WhiteGround 720×1280 при PPU 100, масштаб 2 → 14.4×25.6 ед., на маге, слой земли):
@@ -175,7 +177,7 @@ export class Pickups {
     const p = this.around(3.25 * U, 3.5 * U);
     const img = this.scene.add.image(p.x, p.y, 'pkCurse').setDepth(DEPTH.orb).setScale(PXI);
     img.setAlpha(0); // Play_CreateItem_EffectA: альфа 0.05·i каждые 0.04 с (i = 0…20), затем коллайдер и указатель
-    this.items.push({ kind: 'curse', x: p.x, y: p.y, t: 0, img, ...this.arrow(ARROW_ITEM, 'pkPos18') });
+    this.items.push({ kind: 'curse', x: p.x, y: p.y, t: 0, img, dur: this.dur(img), ...this.arrow(ARROW_ITEM, 'pkPos18') });
   }
 
   /** Плод Мирового Древа (тип 17) — дроп боссов 42–45 */
@@ -194,7 +196,7 @@ export class Pickups {
    *  вспышка 2d (FlashAmount = 0.7·(1 − |τ/d − 1|)), затем пауза d. Последняя секунда: FlashAmount 1, альфа = остаток/fade.
    *  Вспышка = lerp(цвет, белый, w) — у нас белый силуэт поверх с альфой w. Возвращает true, когда время вышло. */
   private tickDur(it: Item): boolean {
-    const D = it.dur!, t = it.t, L = ITEM_LIFE, fade = 1, fs = L * 0.75;
+    const D = it.dur!, t = it.t, L = it.kind === 'curse' ? CURSE_LIFE : ITEM_LIFE, fade = 1, fs = L * 0.75;
     const rem = L - t;
     if (rem <= 0) return true;
     if (rem <= fade) { it.img.setVisible(false); D.fl.setVisible(true).setAlpha(rem / fade); return false; }
@@ -221,6 +223,8 @@ export class Pickups {
 
   /** Сундук по счётчику убийств: Game_KillMonsterNum == ApplyChestDropCostNum, ArtifactDropNum ≤ 67 */
   onKill() {
+    // первый порог — лениво: в конструкторе ещё нет класса и исследования «Добыча» (chestCostRatio)
+    if (!this.chestNeed) this.chestNeed = Math.round(CHEST_DROP[0][0] * (100 + W.stats.chestCostRatio) * 0.01);
     if (this.chestNum > 67 || W.kills < this.chestNeed) return;
     this.chestNum++;
     const row = CHEST_DROP[Math.min(this.chestNum, CHEST_DROP.length - 1)];

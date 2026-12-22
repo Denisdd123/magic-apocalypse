@@ -7,7 +7,6 @@ import { DataSpell, defFromData } from '../DataSpell';
 import { ensureOrigTextures, OT, OT_PX, PX, TICK, U } from './_orig';
 
 /** колонки 02 Спутника (эффект 306 +20) действуют уже при изучении — как у Духа (долг партии 2) */
-const LEARN_BONUS: Mod = { stat: 'dmg', op: 'pct', v: 20, text: 'Урон спутников +20%' };
 
 /** Кадры оригинала (UnitSpirit{ApplyID}Motion A→B→C, Play_Satellite_Motion): public/vfx/satellite/orig. 4, 6 и 18 (клинок 62, 128 px) сглажены ×4 (smooth_small.py) → scale /4; остальные — без потерь (проверено по PNG спрайтов) */
 const D = 'vfx/satellite/orig/';
@@ -125,7 +124,6 @@ class Satellite extends DataSpell {
     this.modSrc = src;
     // «Множитель урона/размера +1 за спутник» (391) и «число ×2» (390) — в коде это отдельные формулы ниже
     const m = src.filter((x) => !((x.stat === 'dmg' || x.stat === 'size') && x.op === 'add') && !(x.stat === 'count' && x.op === 'mul'));
-    if (this.level >= 1) m.unshift(LEARN_BONUS);
     return (this.modOut = m);
   }
 
@@ -289,13 +287,13 @@ class Satellite extends DataSpell {
       scX = scY = ((u45 ? 0.3 : 0.25) + size) * MID45;
       r0 = r1 = R_BASE * MID45 * U;
       hl = hw = 0.8 * scX * U;
-      dmg *= 7 * (u45 ? 5.5 : 1);         // ульта 45: Z+0x178 ×5.5 поверх ×7 слияния (@0x11d9294)
+      if (u45) dmg *= 5.5;                // ульта 45: Z+0x178 ×5.5 поверх ×7 слияния (@0x11d9294); ×7 уже в this.dmg (мод слияния «dmg mul 7»)
     } else if (this.hasCombo(62)) {
       [r0, r1] = [R_BLADE[0] * U, R_BLADE[1] * U];
       // @0x11d8230: localScale = (Size + 0.8, Size + 0.5) — тот же размер, что у следа; коллайдер 0.35 × 0.18 × localScale
       scX = size + 0.8; scY = size + 0.5;
       hl = 0.175 * scX * U; hw = 0.09 * scY * U;
-      dmg *= 6 * (1 + 0.04 * this.criRan);
+      dmg *= 6 / 5 * (1 + 0.04 * this.criRan);   // @0x11d7dfc: всего ×6·(1 + 0.04·крит); ×5 уже в this.dmg (мод слияния «dmg mul 5»)
     } else if (this.wisp) {
       [r0, r1] = [R_WISP[0] * U, R_WISP[1] * U];
       hl = hw = 0.095 * size * U;

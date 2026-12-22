@@ -117,7 +117,7 @@ class Thunder extends DataSpell {
         if (t.d > RANGE) { far = true; break; }
         if (this.hasCombo(52)) this.astrape(P.x + (Math.random() * 6 - 3) * U, P.y + (Math.random() * 10 - 5) * U);
         else if (judg) this.judgment(t.e.x, t.e.y);
-        else if (this.hasProp(416)) this.clap(t.e.x, t.e.y, 1 + ((Math.random() * 2) | 0));
+        else if (this.hasProp(416)) this.clap(t.e.x, t.e.y, (Math.random() * 3) | 0);
         else this.strike(t.e.x, t.e.y);
       }
       if (far) { yield 0.1; continue; }

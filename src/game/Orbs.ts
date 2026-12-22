@@ -178,13 +178,14 @@ export class Orbs {
   update(dt: number) {
     this.updateTiles();
     const P = W.player;
-    const pr = W.stats.pickupRadius;
+    // Obj_ItemObtainArea «1002»: BoxCollider 0.5×0.6 × (ItemObtainArea + 7 с руной притяжения); предмет: Box 0.24 × Transform 0.8 (C_Battle_Item.c:1170)
+    const pk = W.stats.pickupK, px = (0.25 * pk + 0.096) * ORIG_U, py = (0.3 * pk + 0.096) * ORIG_U;
     for (const o of this.list) {
       if (!o.alive) continue;
       if (o.ttl > 0 && !o.magnet && (o.ttl -= dt) <= 0) { this.remove(o); continue; }
       const dx = P.x - o.x, dy = P.y - o.y;
       const d = Math.hypot(dx, dy);
-      if (!o.magnet && d < pr) o.magnet = true;
+      if (!o.magnet && Math.abs(dx) < px && Math.abs(dy) < py) o.magnet = true;
       if (o.magnet) {
         o.v = Math.min(o.v + 900 * dt, 520);
         const step = Math.min(d, o.v * dt);

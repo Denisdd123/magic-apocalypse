@@ -259,11 +259,14 @@ export function runReward(won: boolean): RunReward {
 }
 
 /** Зачислить награду забега один раз (Game_Money_Gold/Gem += …) */
-export function creditRun(r: RunReward) {
-  if (run.credited) return;
+export function creditRun(r: RunReward): () => void {
+  if (run.credited) return () => {};
   run.credited = true;
+  const was = { gold: meta.gold, gems: meta.gems, journal: meta.journal.slice() };
   const ob = obeliskPenalty();
   meta.gold = Math.max(0, meta.gold + r.gold + ob.gold); meta.gems = Math.max(0, meta.gems + r.gems + ob.gems);
   for (const id of r.journal) if (!meta.journal.includes(id)) meta.journal.push(id);
   saveMeta();
+  // «Бесконечный режим» с экрана победы: забег продолжается — откат, полная награда придёт в конце
+  return () => { Object.assign(meta, was); run.credited = false; saveMeta(); };
 }
