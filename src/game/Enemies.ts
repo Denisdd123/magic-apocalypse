@@ -16,6 +16,8 @@ const EPIC_TINT: Record<number, number> = { 45: 0xff0000, 46: 0x80ffff };
 /** Explosion24A_Animation_A (@0x12a2e4c): кадры Explosion83_01..12 по 0.06 с, коллайдер 8.5 × 8.5 вкл. на 1-м, выкл. на 10-м */
 const EPIC_FR = Array.from({ length: 12 }, (_, i) => `shE83_${String(i + 1).padStart(2, '0')}`);
 /** Explosion24B (взрыв элитки): кадры ID 70, ключи грузит Artifacts.LONGINUS_LOAD */
+/** Найтмэр: значение поля крит-ветки (см. tryDetonate) — решение Дениса 2026-12-22 */
+const NIGHTMARE_CRIT = 15;
 const EX24B = Array.from({ length: 7 }, (_, i) => `ex70_${i}`);
 /** кадры Explosion24 (vfx/class) */
 export const EX24 = Array.from({ length: 8 }, (_, i) => `Explosion24_0${i + 1}`);
@@ -700,7 +702,7 @@ export class Enemies {
   }
 
   /** взрывы «DetonateDead», ждущие следующего кадра (коллайдер оригинала включается в Explosion24_Animation) */
-  private dets: { x: number; y: number; dmg: number; area: number; elite: 0 | 1 | 2 }[] = [];
+  private dets: { x: number; y: number; dmg: number; area: number; elite: 0 | 1 | 2; crit: boolean }[] = [];
   /** взрывы смерти боссов/эпиков (Unit_DetonateDead_Epic); f — масштаб объекта = DetonateDead_Area × 1.35 */
   private epicBlasts: { x: number; y: number; t: number; dmg: number; f: number; tint: number; hits: Set<number> }[] = [];
 
@@ -734,8 +736,10 @@ export class Enemies {
    * константа @0x11c6dd4) → ExplosionAttack(ID 24, Area = DetonateDead_Area).
    * Графиня (эффект 148 = EliteMonsterExplosionON): элитке Start_Unit ставит Ran = −1000 (c:8972) — взрывается всегда,
    * Unit_DetonateDead_Elite (c:11144): с шансом Тёмного мага HpMax × 0.75 (SV01 = −2), иначе × 0.3 (SV01 = −1).
-   * Площадь × UnitApply_DetonateDeadSizeRatio = 1 + эффект 98 / 100 (Найтмэр: 15; @0x11c6dfc). Крит-ветка ×1.5
-   * (Synergy02_Var) мертва: поле в коде только читается и равно 0.
+   * Площадь × UnitApply_DetonateDeadSizeRatio = 1 + эффект 98 / 100 (Найтмэр: 15; @0x11c6dfc).
+   * Крит-ветка (C_Battle_AllyExplosion.c:25338): Random(0, 81) < статик AllyUnit +4 → урон ×1.5, Delay 0.05, scale 3.3, коллайдер 3.5
+   * (перекрывает и ветки элиток). В оригинале поле никто не пишет (= 0, ветка мертва), текст синергии 2 обещает «иногда урон
+   * значительно усиливается». РЕШЕНИЕ ДЕНИСА 2026-12-22: включить; значение поля = 15 (число синергии 2 из таблицы) → шанс 15/81 ≈ 18.5 %.
    */
   private tryDetonate(e: Enemy) {
     if (e.type.stat.abilities.includes(11)) return;
@@ -743,8 +747,9 @@ export class Enemies {
     const ran = Math.round(W.stats.artFx[118] ?? 0);
     const hit = 1 + Math.floor(Math.random() * 100) <= ran;
     if (!elite && !hit) return;
+    const crit = W.artifacts.synNum(2) && Math.floor(Math.random() * 81) < NIGHTMARE_CRIT;
     this.dets.push({
-      x: e.x, y: e.y, dmg: e.maxHp * (hit ? 0.75 : 0.3), elite: elite ? (hit ? 2 : 1) : 0,
+      x: e.x, y: e.y, dmg: e.maxHp * (hit ? 0.75 : 0.3) * (crit ? 1.5 : 1), elite: elite ? (hit ? 2 : 1) : 0, crit,
       area: e.detArea * (1 + (W.stats.artFx[98] ?? 0) / 100),
     });
   }
@@ -758,15 +763,15 @@ export class Enemies {
   private detonate() {
     const list = this.dets; this.dets = [];
     for (const d of list) {
-      const scale = d.elite === 0 ? 0.88 : d.elite === 1 ? 1.35 : 1.45;
-      const half = ((d.elite ? 3.5 : 1.9) * scale * d.area / 2) * ORIG_U;
+      const scale = d.crit ? 3.3 : d.elite === 0 ? 0.88 : d.elite === 1 ? 1.35 : 1.45;
+      const half = ((d.crit || d.elite ? 3.5 : 1.9) * scale * d.area / 2) * ORIG_U;
       this.grid.query(d.x, d.y, half * Math.SQRT2, (o) => {
         if (!o.alive) return;
         const qx = Math.max(-half, Math.min(half, o.x - d.x)), qy = Math.max(-half, Math.min(half, o.y - d.y));
         if ((o.x - d.x - qx) ** 2 + (o.y - d.y - qy) ** 2 > o.r * o.r) return;
         this.damage(o, d.dmg);
       });
-      const sc = scale * d.area * ORIG_U / 100, dt = d.elite ? 0.04 : 0.03;
+      const sc = scale * d.area * ORIG_U / 100, dt = d.crit ? 0.05 : d.elite ? 0.04 : 0.03;
       const tint = d.elite === 0 ? 0xff0000 : d.elite === 1 ? 0xff3366 : 0xffcccc;
       W.fx.anim(d.x, d.y, d.elite ? EX24B : EX24, dt, dt, sc, sc, { hook: (img, _t, n) => { if (n >= 2) img.setTint(tint); else img.clearTint(); } });
     }
