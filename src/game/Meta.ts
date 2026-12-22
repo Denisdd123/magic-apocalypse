@@ -122,6 +122,16 @@ export function researchValue(n: number, lvl: number, k = 0): number {
   return v + s * (Math.max(1, lvl) - 1);
 }
 
+// ---------------- Плата за вход в зону ----------------
+/** Button_AreaSpecialSheet_Start @0x1123444: зона 6 — 1000 золота, зона 14 — 200 самоцветов; за каждый забег. Бонуса в бою плата не даёт */
+export const ZONE_FEE: Readonly<Record<number, { cur: 'gold' | 'gems'; cost: number }>> = { 6: { cur: 'gold', cost: 1000 }, 14: { cur: 'gems', cost: 200 } };
+export const canPayZone = (z: number) => !ZONE_FEE[z] || meta[ZONE_FEE[z].cur] >= ZONE_FEE[z].cost;
+export function payZoneEntry(z: number) {
+  const f = ZONE_FEE[z];
+  if (!f || !canPayZone(z)) return;
+  meta[f.cur] -= f.cost; saveMeta();
+}
+
 // ---------------- Подопытные ----------------
 export function buySubject(n: number): boolean {
   if (meta.subj[n - 1] || meta.gems < SUBJECT_PRICE) return false;

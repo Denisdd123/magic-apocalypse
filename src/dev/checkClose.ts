@@ -47,6 +47,10 @@ export async function checkClose(): Promise<string[]> {
     click('.mt-ico.ubk'); await sl(400); probe('Книга ульт (меню)', bad);
     click('.ub-card'); await sl(300); probe('Книга ульт → подробности', bad);
   }
+  // плата (до выбора зоны: clear() иначе снимет окно выбора класса, нужное для забега ниже)
+  // за вход в зоны 6 / 14
+  const zs = await import('../ui/zoneSelect');
+  for (const n of [6, 14]) { clear(); zs.showZoneFee(n, () => {}, () => {}); await sl(300); probe(`Вход в зону ${n}`, bad); }
   clear(); click('button.play'); await sl(600); probe('Выбор зоны', bad);
   click('.zonesel button.go'); await sl(600); probe('Выбор класса', bad);
   // бой: пауза и списки (нужен забег)

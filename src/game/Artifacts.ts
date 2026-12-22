@@ -205,9 +205,27 @@ const TICK: Record<number, () => void> = {
 const E70 = Array.from({ length: 7 }, (_, i) => `ex70_${i}`);
 const LG_H = Array.from({ length: 7 }, (_, i) => `lg_H${i}`);
 const LG_E = Array.from({ length: 10 }, (_, i) => `lg_E${i + 1}`);
+const E5 = ['Explosion5_02', 'Explosion5_03', 'Explosion5_04'];   // Explosion5_Animation: SpriteList_Explosion02..04 [5]
+const EX24F = Array.from({ length: 8 }, (_, i) => `Explosion24_0${i + 1}`);   // кадры уже загружает GameScene (vfx/class)
+
+/** ExplosionAttack ID 24 (DetonateDead, как у Железной девы в Enemies.detonate): BaseExplosionScale 0.88 × area, кадры по 0.03 с, 1–2 белые, с 3-го красные */
+function explosion24(x: number, y: number, area: number) {
+  const sc = 0.88 * area * ORIG_U / 100;
+  W.fx.anim(x, y, EX24F, 0.03, 0.03, sc, sc, { hook: (img, _t, n) => { if (n >= 2) img.setTint(0xff0000); else img.clearTint(); } });
+}
+
+/** ExplosionAttack ID 5 (взрыв спутника, «Энергия ядра»; case 5 @C_Battle_AllyExplosion.c:25090): BaseExplosionScale 0.95, коллайдер 0.7,
+ *  Delay_BoxCollider = Delay_ExplosionAni = 0.03 (0x3cf5c28f ×2); Explosion5_Animation (@0x12a9044, c:12877): три кадра (02, 03, 04), затем пусто.
+ *  Area = UnitApply_SatelliteExplosionArea = AllyUnitVar_SatelliteExplosionAreaNum (эффект 315 = 100) × 0.01 = 1 (@0x11c88fc) */
+function explosion5(x: number, y: number) {
+  const sc = 0.95 * ORIG_U / 100;
+  W.fx.anim(x, y, E5, 0.03, 0.03, sc, sc, { hook: (img) => { img.clearTint(); } });
+}
+
 export const LONGINUS_LOAD: [string, string][] = [
   ...LG_H.map((k, i): [string, string] => [k, `vfx/longinus/ThunderH${i}.webp`]),
   ...LG_E.map((k, i): [string, string] => [k, `vfx/longinus/Explosion106_${String(i + 1).padStart(2, '0')}.webp`]),
+  ...E5.map((k): [string, string] => [k, `vfx/artifacts/${k}.webp`]),
   ['lg_W10', 'vfx/longinus/Explosion83_10.webp'],
   ['lg_W11', 'vfx/longinus/Explosion83_11.webp'],
   ...E70.map((k, i): [string, string] => [k, `vfx/artifacts/Explosion70_${String(i + 1).padStart(2, '0')}.webp`]),
@@ -230,7 +248,7 @@ function explosion70(x: number, y: number, v: 1 | 2) {
  *  «волну» (SV01 = 1, оглушение 0.2 с): коллайдер 5.8, спрайт Explosion83_10 → _11, scale 0.8 + Expand (0.12, ×0.9 / ×0.88 / ×0.85), α 1.8 − 0.09·i, i = 0..20.
  *  С «Гадхэнд» (SV03 = 20, Play_LonginusActive @0x1076658 кладёт 20.0 в стек): цвет (1, 0.2, 0.2), урон ×7.5 (×15·0.5), пауза 0.05 с, scale 1.6,
  *  точка маг ± (1, 1) ед., волна Explosion106_12_AnimationC (scale 2.4, Expand 0.24, α 1.25 − 0.05·i, i = 0..25) и тёмно-красная подложка (0.1, 0, 0, 0.8 − 0.04·i) 20 тиков по 0.08 с.
- *  Area = 1 (HOLES): в красной ветке масштаб задан константами, Area не используется */
+ *  Area = 1: Bullet_Create case 0x6a при SpecialVar02 = 12 передаёт в ExplosionAttack 1.0 (C_Battle_AllyUnit.c:41622) */
 function longinusStrike(syn: boolean) {
   const P = W.player, U = ORIG_U, PXs = U / 100, sc = W.scene;
   const sp = syn ? 1 : 4.5, sq = syn ? 1 : 6.5;
@@ -383,7 +401,7 @@ type CountedSpell = { count?: number; level: number; def: { id: string; kind: st
 // Номера, для которых нужны хуки (флаги ниже пересчитываются при каждом add — в горячем коде только проверка булева поля)
 const HIT_ARTS = [60, 70, 74, 98, 102, 113, 123, 144, 147, 154, 158, 193, 196, 197, 210];
 const HIT_SYNS = [32, 38];
-const KILL_ARTS = [101, 172, 193, 211];
+const KILL_ARTS = [101, 172, 193];
 const KILL_SYNS = [2, 9, 36];
 const ORB_ARTS = [87, 100, 106, 160];
 const HURT_ARTS = [54, 94, 106];
@@ -405,7 +423,7 @@ export class ArtifactSet {
     const id = KEY_BY_NUM.get(num), t = id ? this.timers.get(id) : undefined;
     if (!id || t === undefined) return null;
     const def = artifactById(id);
-    return { icon: def.icon, frac: t / Math.max(0.01, (def.period ?? 30) * this.artCdMul()) };
+    return { icon: def.icon, frac: Math.min(1, t / Math.max(0.01, (def.period ?? 30) * this.artCdMul())) };
   }
   onSynergy: ((s: SynergyDef) => void) | null = null;
 
@@ -487,6 +505,7 @@ export class ArtifactSet {
   private sHydra = new Uint16Array(MASK + 1); // HydraAttackNum: все попадания по врагу
   private sSaw = new Uint8Array(MASK + 1);
   private sBurn = new Uint16Array(MASK + 1);
+  private sExpl = new Uint8Array(MASK + 1);   // SatelliteExplosionNum: удары спутника чередуются «взрыв / обычный»
 
   has(id: string) { return this.nums.has(BY_ID.get(id)?.num ?? -1); }
   hasNum(n: number) { return this.nums.has(n); }
@@ -636,7 +655,7 @@ export class ArtifactSet {
     const i = e.id & MASK;
     if (this.sId[i] !== e.id) {
       this.sId[i] = e.id; this.sBorn[i] = W.time; this.sFlags[i] = 0;
-      this.sHydra[i] = 0; this.sSaw[i] = 0; this.sBurn[i] = 0;
+      this.sHydra[i] = 0; this.sSaw[i] = 0; this.sBurn[i] = 0; this.sExpl[i] = 0;
     }
     return i;
   }
@@ -644,7 +663,7 @@ export class ArtifactSet {
   // ---------------- хуки ----------------
   /** Enemies.damage (только при hitFx): крит и все модификаторы урона артефактов. Возвращает итоговый урон. */
   onDamage(e: Enemy, amount: number, crit: boolean, src: string): number {
-    const s = W.stats, n = this.nums, y = this.synNums;
+    const s = W.stats, n = this.nums, y = this.synNums, base = amount;
     const i = this.slot(e), first = (this.sFlags[i] & 4) === 0;
     this.sFlags[i] |= 4;
     const boss = e.type.id === 'boss';
@@ -674,11 +693,18 @@ export class ArtifactSet {
     if (y.has(38)) amount *= 1 + 0.01 * this.sHydra[i];                                           // Медуза
     if (src === 'satellite') {
       if (n.has(147)) { if (this.sSaw[i] < 50) this.sSaw[i]++; amount *= 1 + 0.01 * this.sSaw[i]; }   // Пильный диск: +1% за удар, 50 ударов = +50% (решение Дениса; в оригинале 0.5% × 50 = +25%)
-      if (n.has(113) && this.boomDepth === 0) {                                                  // Энергия ядра
-        this.boomDepth++;
-        areaDamage(e.x, e.y, 28, amount, 0, 'Энергия ядра');
-        W.fx.burst(e.x, e.y, 28, 0x8fd8ff, 0.25);
-        this.boomDepth--;
+      // Энергия ядра (OnCollisionEnter, C_Battle_AllyUnit_Satellite.c:1840): при SatelliteExplosionNum = 0 вместо прямого удара — взрыв 5
+      // (цель получает его один раз), иначе прямой удар; Unit_Damage (код 10004, c:9986) переключает счётчик 0 ↔ 1 — и у задетых взрывом
+      if (n.has(113)) {
+        const boom = this.sExpl[i] === 0;
+        this.sExpl[i] ^= 1;
+        if (boom && this.boomDepth === 0) {
+          this.boomDepth++;
+          const h = 0.7 * 0.95 * ORIG_U / 2;
+          boxDamage(e.x, e.y, 0, h, h, base, 'satellite', new Set([e.id]));
+          explosion5(e.x, e.y);
+          this.boomDepth--;
+        }
       }
     } else if (src === 'incinerate' && n.has(144)) { if (this.sBurn[i] < 65535) this.sBurn[i]++; amount *= 1 + 0.01 * this.sBurn[i]; } // Дыхание дракона: счётчик +1, затем ×(1+0.01·n), без потолка
     amount *= mul;
@@ -695,16 +721,12 @@ export class ArtifactSet {
     if (this.boomDepth >= 2) return;
     // взрывы при убийстве: урон — доля макс. HP убитого
     let pct = 0, r = 0;
-    if (n.has(101) && Math.random() < 0.15) {                                                     // Железная дева (Найтмэр)
-      pct = 0.75; r = 40;
-      if (y.has(2)) { r = 60; if (Math.random() < 0.15) pct *= 3; }
-    }
-    if (n.has(211) && e.elite) { pct = Math.max(pct, 0.3); r = Math.max(r, 70); }                 // Графиня
+    // Железная дева (101, эффект 118 = ApplyDetonateDeadRan 15%), Графиня (211, эффект 148) и Найтмэр целиком в Enemies.tryDetonate/detonate (Explosion24) — здесь НЕ дублируем
     if (this.reaped === e) { this.reaped = null; if (y.has(9)) { pct = Math.max(pct, 0.75); r = Math.max(r, 45); } } // Некромант
     if (!pct) return;
     this.boomDepth++;
     areaDamage(e.x, e.y, r, e.maxHp * pct, 60, 'Взрыв');
-    W.fx.burst(e.x, e.y, r, 0xff6a3a, 0.35);
+    explosion24(e.x, e.y, Math.max(0.65, e.detArea));
     this.boomDepth--;
   }
 
@@ -845,7 +867,9 @@ export class ArtifactSet {
       if (nt <= 0) {
         const def = artifactById(id);
         def.onTick?.();
-        this.timers.set(id, nt + (def.period ?? 30) * this.artCdMul());
+        // Play_LonginusActive (c:15086): без Гадхэнда после трёх ударов по WaitForSeconds(0.5) и только потом снова КД — цикл КД + 1.5 с
+        const tail = def.num === 201 && !this.synNums.has(20) ? 1.5 : 0;
+        this.timers.set(id, nt + (def.period ?? 30) * this.artCdMul() + tail);
       } else this.timers.set(id, nt);
     }
     if (this.desperadoT > 0) this.desperadoT -= dt;

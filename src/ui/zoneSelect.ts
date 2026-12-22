@@ -2,7 +2,7 @@ import { ZONE } from '../data/orig/waves';
 import { ZONE_TEXT } from '../data/orig/zones_text';
 import { ART_DATA } from '../data/artifacts_data';
 import { JOURNAL } from '../data/meta';
-import { bestTime, maxZone, zoneCleared } from '../game/Meta';
+import { ZONE_FEE, bestTime, canPayZone, maxZone, zoneCleared } from '../game/Meta';
 
 /**
  * Выбор зоны перед забегом — Field_Area лобби оригинала (A_MainMenu.unity, A_MainMenuInformation_area.c):
@@ -38,6 +38,23 @@ const LAST = 14;
 const root = () => document.getElementById('ui')!;
 /** Бесконечный режим доступен (условие видимости Button_AreaStart_Loop) */
 export const loopAllowed = (z: number) => zoneCleared(z) && z < 12;
+
+/**
+ * Obj_AreaSpecialSheet (Button_AreaStart / _Loop @0x1121268 для зон 6 и 14): чёрная полоса, «Войти в зону?», одна кнопка с ценой и крестик
+ * (Button_AreaSpecialSheet_OUT). Другой кнопки входа нет — плата обязательна; не хватает — кнопка выключена, цена α 0.75.
+ * Списывает вызывающий (Meta.payZoneEntry) в момент старта боя.
+ */
+export function showZoneFee(z: number, onPay: () => void, onClose: () => void) {
+  const f = ZONE_FEE[z], can = canPayZone(z);
+  const m = document.createElement('div');
+  m.className = 'modal zonefee';
+  m.innerHTML = `<div class="zfcv"><i class="zfband"></i><div class="zftext">Войти в зону?</div>
+    <button class="zfgo ${f.cur}"${can ? '' : ' disabled'}><img src="art/meta/${f.cur === 'gold' ? 'gold' : 'gem'}.webp" alt=""><span>${f.cost}</span></button>
+    <button class="clx" aria-label="Назад"></button></div>`;
+  m.querySelector('.zfgo')!.addEventListener('click', () => { m.remove(); onPay(); });
+  m.querySelector('.clx')!.addEventListener('click', () => { m.remove(); onClose(); });
+  root().appendChild(m);
+}
 
 export function showZoneSelect(onPick: (zone: number, loop: boolean) => void, onBack: () => void) {
   const top = Math.min(maxZone(), LAST);
@@ -78,7 +95,10 @@ export function showZoneSelect(onPick: (zone: number, loop: boolean) => void, on
     btns.classList.toggle('two', loopAllowed(z));
   };
   lbs.forEach((b, i) => b.addEventListener('click', () => { lvl = i as 0 | 1; localStorage.setItem(KEY_LVL, String(lvl)); draw(); }));
-  const go = (loop: boolean) => { localStorage.setItem(KEY, String(z)); m.remove(); onPick(z, loop); };
+  const go = (loop: boolean) => {
+    const start = () => { localStorage.setItem(KEY, String(z)); m.remove(); onPick(z, loop); };
+    if (ZONE_FEE[z]) showZoneFee(z, start, () => {}); else start();
+  };
   L.addEventListener('click', () => { if (z > 1) { z--; draw(); } });
   R.addEventListener('click', () => { if (z < top) { z++; draw(); } });
   m.querySelector('.go:not(.loop)')!.addEventListener('click', () => go(false));

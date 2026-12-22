@@ -945,3 +945,17 @@ button:disabled { opacity: 0.38; }
 .modal.chest .obbox p { margin: 0 0 6px; }
 .modal.chest .obbox .take { position: static; margin: 0; width: 100%; height: 56px; font-size: 24px; }
 .modal.chest .take.obx:disabled { opacity: .45; }
+
+.obcur { height: 1.1em; width: auto; vertical-align: -0.2em; margin: 0 .1em; }
+
+/* Obj_AreaSpecialSheet (плата за вход, зоны 6 / 14): A_MainMenu.unity, пересчёт x·1.5 + 540, 1170 − y·1.5 на холсте 1080×2340 */
+#ui .modal.zonefee { display: block; padding: 0; z-index: 40; background: rgba(255, 255, 255, 0.314); --k: calc(min(100vw / 1080, var(--app-h, 100lvh) / 2340)); } /* Img_BackGround_A */
+.zonefee .zfcv { position: absolute; left: 50%; top: 50%; width: calc(var(--k) * 1080); height: calc(var(--k) * 2340); transform: translate(-50%, -50%); }
+.zonefee .zfband { position: absolute; left: 50%; top: calc(var(--k) * 843.75); width: 100vw; height: calc(var(--k) * 652); transform: translateX(-50%); background: #000; } /* Img_BackGround_B 800×435 */
+.zonefee .zftext { position: absolute; left: 0; top: calc(var(--k) * 1116); width: 100%; height: calc(var(--k) * 60); line-height: calc(var(--k) * 60); margin-top: calc(var(--k) * -30); text-align: center; color: #fff; font-size: calc(var(--k) * 48); } /* (0, 36), 32 pt */
+.zonefee .zfgo { position: absolute; left: calc(var(--k) * 360); top: calc(var(--k) * 1282.5); width: calc(var(--k) * 360); height: calc(var(--k) * 90); display: flex; align-items: center; justify-content: center; gap: calc(var(--k) * 20); padding: 0; margin: 0; border: none; border-radius: calc(var(--k) * 15); box-shadow: none; background: #121212; font-size: calc(var(--k) * 45); } /* (0, −105) 240×60 */
+.zonefee .zfgo img { width: calc(var(--k) * 75); height: calc(var(--k) * 75); object-fit: contain; }
+.zonefee .zfgo.gold { color: #ffdc55; }
+.zonefee .zfgo.gems { color: #00f2ff; }
+.zonefee .zfgo:disabled :is(img, span) { opacity: 0.75; }
+.zonefee .clx { position: absolute; left: calc(var(--k) * 956); top: calc(var(--k) * 888.75); width: calc(var(--k) * 97.5); height: calc(var(--k) * 98); padding: 0; border: none; border-radius: 0; box-shadow: none; font-size: 0; background: url("/art/ui/exit.webp") center / contain no-repeat; } /* (310, 155) 65×65 */

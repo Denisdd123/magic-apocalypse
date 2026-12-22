@@ -260,7 +260,7 @@ class Ray extends DataSpell {
       // BulletAttack 10016 (C_Battle_AllyArcaneRay.c:5096): localScale луча и кружка (1, 1, 1), коллайдер (10.5, 0.3)
       case 'c16': len = 10.5; thick = 0.3; sy = 1; life = 1e9; break;
       case 'c30': len = 10.5; thick = 0.08; break;
-      case 'c38': len = 10.5; thick = 1.2; sy = 0.75; life = Math.max(0.3, life); break;
+      case 'c38': len = 10.5; thick = 1.2; sy = ((S - 0.5) * 0.85 + 0.5) * 1.15 + 0.75;   /* коллайдер ArcaneRayH_Animation (C_Battle_AllyArcaneRay.c:3267) size.y = 1.2 на ТОМ ЖЕ объекте, что Transform_ObjBulletSprite (scale.y по :4905) → толщина 1.2·scale.y (при Size 0.5 = 1.59) */ life = Math.max(0.3, life); break;
       // ульта 38, BulletAttack 127 (C_Battle_AllyArcaneRay.c:5225): луч scale.y = ((Size − 0.5)·0.5 + 0.5)·0.4 + 0.5; коллайдер (10.5, 1.5) на том же объекте —
       // толстеет вместе с лучом (сцена: BoxCollider_ObjArcaneRaySprite и Transform_ObjBulletSprite — один GameObject); ArcaneRayTime = 0.8 (HU_Duration: min 0.1)
       case 'u38': len = 10.5; thick = 1.5; sy = ((S - 0.5) * 0.5 + 0.5) * 0.4 + 0.5; life = 0.8; break;

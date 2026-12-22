@@ -20,6 +20,9 @@ export function artIcon(a: { emoji: string }, cls = 'aic') {
   return src ? `<span class="${cls} img"><img src="${src}" alt=""></span>` : `<span class="${cls}">${a.emoji}</span>`;
 }
 
+/** значок валюты — наши картинки меты (art/meta), не эмодзи */
+const curIcon = (gold: boolean) => `<img class="obcur" src="art/meta/${gold ? 'gold' : 'gem'}.webp" alt="">`;
+
 function div(cls: string, html = '') {
   const e = document.createElement('div');
   e.className = cls; e.innerHTML = html;
@@ -140,7 +143,7 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
     <div class="cline"></div>
     <div class="ccards"></div>
     <div class="cinfo"><div class="hint">Выберите желаемый артефакт</div></div>
-    <button class="take get" disabled>Получить</button>${opts.onReroll ? `<button class="take reroll">Обновить <span>(Доступно: ${opts.keys})</span></button>` : ''}${opts.ob ? `<button class="take reroll obx"${opts.ob.can ? '' : ' disabled'}>Обновить <span>(${opts.ob.gold ? '🪙' : '💎'} ${opts.ob.cost}) · ${opts.ob.gold ? '🪙' : '💎'} ${opts.ob.left.toLocaleString('ru-RU')}</span></button>` : ''}`);
+    <button class="take get" disabled>Получить</button>${opts.onReroll ? `<button class="take reroll">Обновить <span>(Доступно: ${opts.keys})</span></button>` : ''}${opts.ob ? `<button class="take reroll obx"${opts.ob.can ? '' : ' disabled'}>Обновить <span>(${curIcon(opts.ob.gold)} ${opts.ob.cost}) · ${curIcon(opts.ob.gold)} ${opts.ob.left.toLocaleString('ru-RU')}</span></button>` : ''}`);
   chestEffect(m.querySelector<HTMLElement>('.cfx')!, opts.type === 6 || opts.type >= 9 && opts.type <= 10);
   const cards = m.querySelector('.ccards')!;
   const info = m.querySelector('.cinfo')!;
@@ -185,7 +188,7 @@ export function showChest(choices: ArtifactDef[], onPick: (a: ArtifactDef) => vo
   // Button_Obelisk_Change → Obj_FieldObeliskChange: «Перебросить [Реролл], чтобы изменить варианты?» (БС стр. 29) — цена / «Назад» (OUT)
   m.querySelector('.obx')?.addEventListener('click', () => {
     if (locked || !opts.ob) return;
-    const ob = opts.ob, cur = ob.gold ? '🪙' : '💎';
+    const ob = opts.ob, cur = curIcon(ob.gold);
     const f = div('obconfirm', `<div class="obbox"><p>Перебросить <span style="color:#ffeb9b">[Реролл]</span>, чтобы изменить варианты?</p>
       <button class="take obyes">${cur} ${ob.cost}</button><button class="take obno">Назад</button></div>`);
     f.querySelector('.obno')!.addEventListener('click', () => f.remove());

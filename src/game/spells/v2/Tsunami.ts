@@ -256,7 +256,7 @@ class Tsunami extends DataSpell {
     this.frzRes.set(e.id, r * 0.67);
   }
 
-  /** AnimationC (435, 86): проявление 4 кадра alpha 0.25·i (коллайдер ON при i = 2, список ударов очищается), затем 12 кадров 1 − 0.078·i, OFF при i ≥ 9 */
+  /** AnimationC (435, 86): проявление 4 кадра alpha 0.25·i (Tsunami_AnimationC @0128b4b0: коллайдер ON ПОСЛЕ паузы 2-го кадра, т.е. вместе с 3-м; список ударов очищается), затем 12 кадров 1 − 0.078·i, OFF вместе с 10-м */
   private animC(b: OBullet, hl: number) {
     const d = b.data as WaveData;
     while (b.t >= d.nextT && d.i < 16) {
@@ -265,8 +265,8 @@ class Tsunami extends DataSpell {
       const a = d.i <= 4 ? 0.25 * f : 1 - 0.078 * f;
       b.img.setTexture(texKey(d.kind, seqC(d.i - 1)));
       b.alpha = () => a;
-      if (d.i === 2) { b.hits.clear(); b.hl = hl; }
-      if (d.i > 4 && f >= 9) b.hl = 0;
+      if (d.i === 3) { b.hits.clear(); b.hl = hl; }
+      if (d.i > 4 && f >= 10) b.hl = 0;
     }
   }
 

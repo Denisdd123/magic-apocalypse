@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { DEPTH, LEVEL_MAX, ORIG_U, PLAYER } from '../config';
+import { DEPTH, LEVEL_MAX, ORIG_U, PLAYER, unityWait } from '../config';
 import { MANA_COST } from '../data/orig';
 import { W } from './World';
 import { meta } from './Meta';
-import { areaDamage } from './Projectiles';
+import { boxDamage } from './spells/v2/_orig';
 
 /** 1 px спрайта (PPU 100) в наших px: 1 ед. оригинала = ORIG_U */
 const PX = ORIG_U / 100;
@@ -12,11 +12,15 @@ const PX = ORIG_U / 100;
 let MAGE_CLASS = 1;
 const MAGE_DIR = 'art/mage/';
 /** AUnit<N>Motion1..21 (sprite_unit, холст 128 px, гладкие ×4: №1 — smooth_mage.py, 2–25 — smooth_mage_all.py) + тень UnitAllyShadow01 */
+const LVUP_FRAMES = Array.from({ length: 8 }, (_, i) => `lvup_ex71_${i + 1}`);
 export function mageLoad(): [string, string][] {
   MAGE_CLASS = Math.max(1, Math.min(25, meta.sel | 0));
   return [
   ...Array.from({ length: 21 }, (_, i): [string, string] => [`mage_u${MAGE_CLASS}_${i + 1}`, `${MAGE_DIR}AUnit${MAGE_CLASS}Motion${i + 1}_x4.webp`]),
   ['mage_shadow', `${MAGE_DIR}UnitAllyShadow01.webp`],
+  // «Пробуждение»: кадры Explosion71_01..08 (Explosion18_Animation берёт спрайты по Apply_ExplosionID = 71) + белая подложка
+  ...LVUP_FRAMES.map((k, i): [string, string] => [k, `vfx/levelup/Explosion71_0${i + 1}.webp`]),
+  ['lvup_white', 'vfx/cloak/orig/UI_WhiteGround.webp'],
   ...[2, 4, 6, 8].map((n): [string, string] => [`mage_death_${n}`, `vfx/death/Explosion0_0${n}.webp`]),
   ];
 }
@@ -176,13 +180,16 @@ export class Player {
   }
 
   update(dt: number) {
+    this.updateLevelUpFx(dt);
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.invulnT > 0) this.invulnT -= dt;
     const s = W.stats;
     if (s.regen > 0) {
       const r = s.maxHp * s.regen * dt, A = W.artifacts;
       // Play_Regen (тик 1 с) @0x117d444: HP = min(HP + реген, макс); Хилинг-Фактор (41) + Жизненный щит (106):
-      // доп. здоровье += Synergy41_Var (= ApplyHpRegenNum) + HP − макс. У нас то же, размазано по кадрам: R — реген за секунду
+      // доп. здоровье += Synergy41_Var (= ApplyHpRegenNum) + HP − макс. У нас то же, размазано по кадрам: R — реген за секунду.
+      // Слагаемые HP «зелье» и «щит» (ApplyHpPotionRegenPlus, ApplyShieldHpRegenPlus) в оригинале всегда 0: первое никто не пишет,
+      // второе берётся из эффекта 237, которого нет ни в одной таблице
       if (A.synNum(41) && A.hasNum(106)) { const R = Math.round(s.maxHp * s.regen), over = R + Math.min(s.maxHp, this.hp + R) - s.maxHp; if (over > 0) A.extraHp = Math.min(s.maxHp, A.extraHp + over * dt); }
       this.heal(r);
     }
@@ -252,24 +259,52 @@ export class Player {
       this.xp -= this.xpNeed;
       const lh = W.stats.artFx[60] ?? 0;
       if (lh) this.heal(Math.round(W.stats.maxHp * lh * 0.01));
-      this.levelUpExplosion();
       this.pendingLevels = 1;
     }
   }
 
+  /** Выбрана карточка (заклинание, свойство, слияние, ульта, очарование; не «Вернуть ману»): IsLevelUpON = 1 →
+   *  StartInformation_B «Пробуждение», если ApplyLevelUpNum ≤ 1 (@0x11e0828; счётчик читается до уменьшения очереди,
+   *  а pendingLevels у нас = он + текущий экран). Звать после применения карточки (уровень уже вырос), до pendingLevels--. */
+  cardPicked() { if (this.pendingLevels <= 2) this.levelUpExplosion(); }
+
   /**
    * Исследование «Пробуждение» (эффект 86 = AllyUnitVar_LvUpExplosionRatio): взрыв 71 вокруг мага при левел-апе.
-   * StartInformation_B @0x11c5c0c: урон = (100 + R·Level)·0.01·10000 (0x635e2c), размер = (100 + R·0.15·Level)·0.01;
-   * ExplosionAttack case 0x47: коробка 3.2×3.2 ед., масштаб 1.8 → полуширина 2.88 ед. × размер. Множитель in_stack_10 в Bullet_Create не расшифрован (принят 1).
+   * StartInformation_B @0x11c5c0c: урон = (100 + R·Level)·0.01·10000 (0x635e2c), размер = (100 + R·0.15·Level)·0.01 (поля +0xb18/+0xb1c);
+   * вызов Bullet_Create(…, 0x47, …) @0x11e086c: множитель на стеке [sp+0x10] = 1.0 (@0x11e0864) → урон ×1; только если ApplyLevelUpNum ≤ 1 (@0x11e0828).
+   * ExplosionAttack case 0x47 (C_Battle_AllyExplosion.c:25992): BaseExplosionScale 1.8, BoxCollider 3.2×3.2 → квадрат 5.76 ед. × размер;
+   * Explosion18_Animation (спрайты Explosion71_01..08, 8 × 0.06 с, коллайдер включён кадры 1–7, каждый враг — раз)
+   * + LevelUpExplosion_Animation: белая подложка на весь экран, альфа 0.25 − 0.025·i, 11 шагов по 0.03 с (DAT_00736208 = −0.025).
    */
+  private lvBooms: { x: number; y: number; t: number; half: number; dmg: number; hits: Set<number> }[] = [];
+  private lvFlash: Phaser.GameObjects.Image | null = null;
+  private lvFlashT = -1;
+
   private levelUpExplosion() {
     const R = W.stats.artFx[86] ?? 0;
     if (!(R > 0)) return;
     const dmg = (100 + R * this.level) * 0.01 * 10000;
     const area = (100 + R * 0.15 * this.level) * 0.01;
-    const r = 2.88 * area * ORIG_U;
-    W.fx.burst(this.x, this.y, r, 0xffe9a0, 0.45);
-    areaDamage(this.x, this.y, r, dmg, 0, 'Пробуждение');
+    this.lvBooms.push({ x: this.x, y: this.y, t: 0, half: 3.2 * 1.8 * area * ORIG_U / 2, dmg, hits: new Set() });
+    const sc = 1.8 * area * PX;
+    W.fx.anim(this.x, this.y, LVUP_FRAMES, 0.06, 0.06, sc, sc);
+    this.lvFlashT = 0;
+  }
+
+  private updateLevelUpFx(dt: number) {
+    for (let i = this.lvBooms.length - 1; i >= 0; i--) {
+      const b = this.lvBooms[i];
+      b.t += dt;
+      if (b.t < 7 * 0.06) boxDamage(b.x, b.y, 0, b.half, b.half, b.dmg, 'Пробуждение', b.hits);
+      else { this.lvBooms[i] = this.lvBooms[this.lvBooms.length - 1]; this.lvBooms.pop(); }
+    }
+    if (this.lvFlashT < 0) { this.lvFlash?.setVisible(false); return; }
+    this.lvFlashT += dt;
+    const i = Math.floor(this.lvFlashT / unityWait(0.03));
+    if (i > 10) { this.lvFlashT = -1; this.lvFlash?.setVisible(false); return; }
+    if (!this.lvFlash) this.lvFlash = W.scene.add.image(0, 0, 'lvup_white').setOrigin(0).setDepth(DEPTH.zone);
+    const v = W.scene.cameras.main.worldView;
+    this.lvFlash.setVisible(true).setPosition(v.x, v.y).setDisplaySize(v.width, v.height).setAlpha(0.25 - 0.025 * i);
   }
 
   /** Мана за убийство (Play_Unit_Death @0x10c6210): 마나량 моба × (1 + получение маны) × (1 + EnemyManaObtainRatio %, эффект 44 —

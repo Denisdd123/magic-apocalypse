@@ -217,7 +217,8 @@ class Ebolt extends DataSpell {
     else if (mode !== 'flare' && (W.stats.artFx[499] ?? 0) >= 1 + Math.floor(Math.random() * 100)) { split = true; time *= 0.6; }
     const sc = size * root * CHILD;        // мировой масштаб сгустка
     // хитбокс (механику не трогаем); ульта 3 — коллайдер 1.5 × localScale (Size·0.225 + 0.45)
-    const half = mode === 'u3' ? (1.5 * (size * 0.225 + 0.45) * CHILD / 2) * U : (coll * sc / 2) * U;
+    // c3: BoxCollider.size = 1.55 (C_Battle_AllyBullet.c:19258) на объекте с localScale = Size·0.225 + 0.35
+    const half = mode === 'u3' ? (1.5 * (size * 0.225 + 0.45) * CHILD / 2) * U : mode === 'c3' ? (1.55 * (size * 0.225 + 0.35) * CHILD / 2) * U : (coll * sc / 2) * U;
     // ВИД комбо 3: BulletAttack 20 (C_Battle_AllyBullet.c:19232) — localScale = BulletSize·0.225 + 0.35 (у базы — BulletSize·0.575), коллайдер в оригинале 1.55
     // ВИД комбо 29: BulletAttack 89 (0x103097c) — localScale = Size·0.3 + 0.3 (× дочерний 0.6)
     const vsc = mode === 'c3' ? (size * 0.225 + 0.35) * CHILD : mode === 'u3' ? (size * 0.225 + 0.45) * CHILD : mode === 'c29' || mode === 'u29' ? (size * 0.3 + 0.3) * CHILD : sc;
@@ -303,10 +304,14 @@ class Ebolt extends DataSpell {
       }
       // 498 Искра: цикл 19 тиков (мигание), сброс списка попаданий на n=8 и n=18
       if (mode === 'spark' && d.phase === 0) {
-        const c = (d.n - 1) % 19;
-        b.img.setTexture(c < 5 ? SPARK[0] : c < 10 ? SPARK[1] : c < 15 ? SPARK[2] : SPARK[3]);
-        b.img.setVisible(!(c >= 3 && c < 5) && !(c >= 8 && c < 10) && !(c >= 13 && c < 15) && c !== 18);
-        if (c === 8 || c === 18) b.hits.clear();
+        // MovingC @0127bafc: 3 стартовых тика — спрайт Bullet03, без коллайдера; цикл ApplyTimeNum k=0..18 начинается на 3-м тике (там же включается коллайдер)
+        const c = (d.n - 3) % 19;
+        if (d.n < 3) { b.img.setTexture(SPARK[2]); b.img.setVisible(true); }
+        else {
+          b.img.setTexture(c < 5 ? SPARK[0] : c < 10 ? SPARK[1] : c < 15 ? SPARK[2] : SPARK[3]);
+          b.img.setVisible(!(c >= 3 && c < 5) && !(c >= 8 && c < 10) && !(c >= 13 && c < 15) && c !== 18);
+          if (c === 8 || c === 18) b.hits.clear();
+        }
       }
       // 9 Противодействие (MovingE): взрыв каждые 0.5 с, урон ×(1 + 0.2n)
       if (mode === 'c9' && d.phase === 0) {

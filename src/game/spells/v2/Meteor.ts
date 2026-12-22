@@ -51,7 +51,7 @@ const XP93: Expl = { base: 0.23, plus: 0.55, cw: 7.5, ch: 6, cy: 0.5, fr: EX93 }
 const XPH: Expl = { base: 0.6, plus: 0.6, cw: 4.65, ch: 4.25, fr: EX122, dt0: 0.04, dt: 0.04 };   // Delay_BoxCollider = Delay_ExplosionAni = 0.04 (case 0x19, SpecialVar03 = 1, c:25509)
 /** ульта 5: ускорение падения (Тип Б, 2026-12-17) */
 const ULT5_FALL = 1.25;
-const TR_H: Trail = { time: 0.8, color: 0xff0101, tex: 'mt_MeteorH1', flip: true };   // текстура следа = _MainTex Material_MeteorH = MeteorH1 (285×127), UV scale x −1 → зеркально   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); Material_MeteorH._Color = (1, 0.0039, 0.0039, 1) (Assets/Material/Material_MeteorH.mat; _MainTex = MeteorH1, Mode 2 fade)
+const TR_H: Trail = { time: 0.8, color: 0xff0101, tex: 'mt_MeteorH1' };   // текстура следа = _MainTex Material_MeteorH = MeteorH1 (285×127), UV scale x −1: у Unity Trail u=0 у головы → с −1 у головы край u=1; у нас картинка правым краем (u=1) и так у головы — зеркалить НЕ надо (Денис 2026-12-22: с flip метеоры «задом наперёд»)   // TrailRenderer.time 0.8 (case 0x19, SV03 = 1); Material_MeteorH._Color = (1, 0.0039, 0.0039, 1) (Assets/Material/Material_MeteorH.mat; _MainTex = MeteorH1, Mode 2 fade)
 const TR_H5: Trail = { ...TR_H, time: TR_H.time / ULT5_FALL };
 // ульта 35 «Гигантский удар» (ID 93, SpecialVar03 = 1, case 0x5d): Area_Plus 1.5, коллайдер (7.5, 10, 4) center (0, 0.5, 5), StunTime 0.15 (C_Battle_AllyExplosion.c:26194+)
 const XPU: Expl = { base: 0.23, plus: 1.5, cw: 7.5, ch: 10, cy: 0.5, fr: EX93, stun: 0.15 };
@@ -369,7 +369,8 @@ class Meteor extends DataSpell {
       // 1.75 с → 1.4 с. Путь, кадры камня (0.04 с), взрыв, кратер не меняются; шлейф той же длины (time ×0.8)
       this.fall(x, y, rnd(68, 75) * DEG, 20, 0.52, 35, unityWait(0.035) / ULT5_FALL, 1.8, () => {
         this.explode(x, y, area, dmg * 9, XPH);
-        this.scorch(x, y, area * 1.1, T.land8);   // MeteorLand8 (Size×1.1)
+        // MeteorH_AnimationB (C_Battle_AllyExplosion.c:22075): MeteorLand ставится в ObjExplosion.y − 1.2 (вторая компонента, asm-сверка 2026-12-22) → на 1.2 ед. НИЖЕ точки удара
+        this.scorch(x, y + 1.2 * U, area * 1.1, T.land8);   // MeteorLand8 (Size×1.1)
       }, ROCK_H, TR_H5);
       return;
     }

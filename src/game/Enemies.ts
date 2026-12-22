@@ -15,6 +15,8 @@ const DET_AREA: Record<number, number> = { 41: 1.05, 42: 1.1, 43: 1.15, 44: 1.0,
 const EPIC_TINT: Record<number, number> = { 45: 0xff0000, 46: 0x80ffff };
 /** Explosion24A_Animation_A (@0x12a2e4c): кадры Explosion83_01..12 по 0.06 с, коллайдер 8.5 × 8.5 вкл. на 1-м, выкл. на 10-м */
 const EPIC_FR = Array.from({ length: 12 }, (_, i) => `shE83_${String(i + 1).padStart(2, '0')}`);
+/** Explosion24B (взрыв элитки): кадры ID 70, ключи грузит Artifacts.LONGINUS_LOAD */
+const EX24B = Array.from({ length: 7 }, (_, i) => `ex70_${i}`);
 /** кадры Explosion24 (vfx/class) */
 export const EX24 = Array.from({ length: 8 }, (_, i) => `Explosion24_0${i + 1}`);
 
@@ -101,6 +103,8 @@ export class Enemy {
   atkT = 0;
   kx = 0; ky = 0;          // отбрасывание
   stunT = 0; flashT = 0;
+  /** UnitApply_StunResistance / FreezeResistance (+0x3b0/+0x3ac): множитель длительности, падает ×0.67 после каждого применения */
+  stunRes = 1; freezeRes = 1;
   /** появление: коллайдер выключен bornT с (не толкается, не бьёт мага, не получает урон); bornFx — эффект 0/1/3/4 */
   bornT = 0; bornFx = 0; bornDelay = 0; bornStep = 0; bornAge = 0;
   flashCrit = false;
@@ -330,6 +334,8 @@ export class Enemies {
     e.xp = st.mana;
     e.kx = e.ky = 0; e.flashT = 0; e.freezeT = 0; e.slowT = 0; e.slowK = 0; e.gravT = 0; e.atkT = 0;
     e.stunT = 0;
+    // Start_Unit @0x1098c70: 1 − (UnitBase_DebuffResistance [+50 у элиток, тег "99" @c:8939]) × 0.01, clamp 0..1
+    e.stunRes = e.freezeRes = Math.max(0, Math.min(1, 1 - (st.debuffResist + (elite ? 50 : 0)) * 0.01));
     // вид: кадры по мерке оригинала × UColor (тинт умножением, как SpriteRenderer.color)
     ensureMobTextures(this.scene, type.uid);
     e.frames = mobFrames(type.uid); e.frame = (Math.random() * e.frames) | 0;
@@ -694,7 +700,7 @@ export class Enemies {
   }
 
   /** взрывы «DetonateDead», ждущие следующего кадра (коллайдер оригинала включается в Explosion24_Animation) */
-  private dets: { x: number; y: number; dmg: number; area: number }[] = [];
+  private dets: { x: number; y: number; dmg: number; area: number; elite: 0 | 1 | 2 }[] = [];
   /** взрывы смерти боссов/эпиков (Unit_DetonateDead_Epic); f — масштаб объекта = DetonateDead_Area × 1.35 */
   private epicBlasts: { x: number; y: number; t: number; dmg: number; f: number; tint: number; hits: Set<number> }[] = [];
 
@@ -725,33 +731,44 @@ export class Enemies {
    * Тёмный маг (эффект 118 → AllyUnitVar_DetonateDeadRan). Play_Unit_Death (C_Battle_EnemyUnit.c:2286):
    * не IsDestroySimple и нет спецэффекта 11 → ApplyDetonateDeadRan (Random(1, 101) из Start_Unit) ≤ UnitApply_DetonateDeadRan
    * (= round(Z), StartInformation_B @0x11c6d18) → DetonateDead_Damage = HpMax × 0.75 (UnitApply_DetonateDeadDamageRatioNum,
-   * константа @0x11c6dd4) → ExplosionAttack(ID 24, Area = DetonateDead_Area). Элиткам Unit_DetonateDead_Elite — только
-   * с EliteMonsterExplosionON, у нас его нет, поэтому элитки взрываются по обычной ветке.
+   * константа @0x11c6dd4) → ExplosionAttack(ID 24, Area = DetonateDead_Area).
+   * Графиня (эффект 148 = EliteMonsterExplosionON): элитке Start_Unit ставит Ran = −1000 (c:8972) — взрывается всегда,
+   * Unit_DetonateDead_Elite (c:11144): с шансом Тёмного мага HpMax × 0.75 (SV01 = −2), иначе × 0.3 (SV01 = −1).
+   * Площадь × UnitApply_DetonateDeadSizeRatio = 1 + эффект 98 / 100 (Найтмэр: 15; @0x11c6dfc). Крит-ветка ×1.5
+   * (Synergy02_Var) мертва: поле в коде только читается и равно 0.
    */
   private tryDetonate(e: Enemy) {
+    if (e.type.stat.abilities.includes(11)) return;
+    const elite = e.elite && (W.stats.artFx[148] ?? 0) > 0;
     const ran = Math.round(W.stats.artFx[118] ?? 0);
-    if (ran <= 0 || e.type.stat.abilities.includes(11)) return;
-    if (1 + Math.floor(Math.random() * 100) > ran) return;
-    this.dets.push({ x: e.x, y: e.y, dmg: e.maxHp * 0.75, area: e.detArea });
+    const hit = 1 + Math.floor(Math.random() * 100) <= ran;
+    if (!elite && !hit) return;
+    this.dets.push({
+      x: e.x, y: e.y, dmg: e.maxHp * (hit ? 0.75 : 0.3), elite: elite ? (hit ? 2 : 1) : 0,
+      area: e.detArea * (1 + (W.stats.artFx[98] ?? 0) / 100),
+    });
   }
 
   /**
-   * ExplosionAttack ID 24, SpecialVar01 = 0 (C_Battle_AllyExplosion.c:25374): BaseExplosionScale 0.88, коллайдер 1.9 × 1.9,
-   * Area × UnitApply_DetonateDeadSizeRatio (= 1), Delay 0.03; Explosion24_Animation: кадры 01–02 белые (на 1-м — коллайдер),
-   * с 3-го — цвет (1, 0, 0); 8 кадров по 0.03 с. Урон — один раз всем, кого коснулся квадрат.
+   * ExplosionAttack ID 24 (C_Battle_AllyExplosion.c:25333). SpecialVar01 = 0: BaseExplosionScale 0.88, коллайдер 1.9, Delay 0.03;
+   * Explosion24_Animation: 8 кадров, 01–02 белые, с 3-го цвет (1, 0, 0).
+   * Элитка (−1 / −2): scale 1.35 / 1.45, коллайдер 3.5, Delay 0.04; Explosion24B_Animation (c:8524): 7 кадров списков
+   * Explosion01..07 [70], 01–02 белые, с 3-го цвет (1, 0.2, 0.4) / (1, 0.8, 0.8). Урон — один раз всем, кого коснулся квадрат.
    */
   private detonate() {
     const list = this.dets; this.dets = [];
     for (const d of list) {
-      const half = (1.9 * 0.88 * d.area / 2) * ORIG_U;
+      const scale = d.elite === 0 ? 0.88 : d.elite === 1 ? 1.35 : 1.45;
+      const half = ((d.elite ? 3.5 : 1.9) * scale * d.area / 2) * ORIG_U;
       this.grid.query(d.x, d.y, half * Math.SQRT2, (o) => {
         if (!o.alive) return;
         const qx = Math.max(-half, Math.min(half, o.x - d.x)), qy = Math.max(-half, Math.min(half, o.y - d.y));
         if ((o.x - d.x - qx) ** 2 + (o.y - d.y - qy) ** 2 > o.r * o.r) return;
         this.damage(o, d.dmg);
       });
-      const sc = 0.88 * d.area * ORIG_U / 100;
-      W.fx.anim(d.x, d.y, EX24, 0.03, 0.03, sc, sc, { hook: (img, _t, n) => { if (n >= 2) img.setTint(0xff0000); else img.clearTint(); } });
+      const sc = scale * d.area * ORIG_U / 100, dt = d.elite ? 0.04 : 0.03;
+      const tint = d.elite === 0 ? 0xff0000 : d.elite === 1 ? 0xff3366 : 0xffcccc;
+      W.fx.anim(d.x, d.y, d.elite ? EX24B : EX24, dt, dt, sc, sc, { hook: (img, _t, n) => { if (n >= 2) img.setTint(tint); else img.clearTint(); } });
     }
   }
 
@@ -815,8 +832,10 @@ export class Enemies {
   }
 
   freeze(e: Enemy, sec: number) {
-    if (!e.alive || e.bornT > 0 || e.elite || e.type.id === 'boss') return;
-    e.freezeT = Math.max(e.freezeT, sec);
+    if (!e.alive || e.bornT > 0 || e.type.id === 'boss' || !(e.freezeRes > 0)) return;
+    // C_Battle_EnemyUnit @0x119a2a0 (c:10003): Status_Freeze(sec × FreezeResistance), затем сопротивление × 0.67
+    const d = sec * e.freezeRes; e.freezeRes *= 0.67;
+    e.freezeT = Math.max(e.freezeT, d);
     if (e.flashT <= 0) this.baseFlash(e);
   }
 
@@ -834,7 +853,12 @@ export class Enemies {
     if (e.freezeT > 0) e.fl.setVisible(true).setPosition(e.x, e.y).setTintFill(FLASH.freeze).setAlpha(FLASH.amount);
     else e.fl.setVisible(false);
   }
-  stun(e: Enemy, sec: number) { if (e.alive && e.type.id !== 'boss') e.stunT = Math.max(e.stunT, sec); }
+  /** c:10017: Status_Stun(sec × StunResistance), затем сопротивление × 0.67; 0 — иммунитет (боссы/эпики, 40 в обычном виде) */
+  stun(e: Enemy, sec: number) {
+    if (!e.alive || e.type.id === 'boss' || !(e.stunRes > 0)) return;
+    const d = sec * e.stunRes; e.stunRes *= 0.67;
+    e.stunT = Math.max(e.stunT, d);
+  }
   slow(e: Enemy, k: number, sec: number) { if (!e.alive) return; e.slowK = Math.max(e.slowT > 0 ? e.slowK : 0, k); e.slowT = Math.max(e.slowT, sec); }
 
   visible(pad = 0): Enemy[] {

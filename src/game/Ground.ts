@@ -6,7 +6,7 @@ import { Weather } from './Weather';
 /**
  * Земля, виньетка мага, арена босса — 3.0, карточка «локация» (visual.md §6.1, §6.3).
  * Земля: тайлы Land{1,31,32}Deco{A..D} 512 px (PPU 100 → 5.12 ед. = 291 px), шаг решётки 5.0 ед. (284 px) —
- * соседи перекрываются на 7 px, швов нет. Центры тайлов (x = 5k + 2.5, y = 5m + 2.5 ед.) — как в C_Battle_Manager.Start:
+ * Sprite_LandDeco.localScale = 0.978 (C_BattleField.unity) → 5.007 ед., плитки почти встык (нахлёст < 1 px; при scale 1 нахлёст 12 px рвал узор Терры). Центры тайлов (x = 5k + 2.5, y = 5m + 2.5 ед.) — как в C_Battle_Manager.Start:
  * (j·5 − 7.5) внутри группы, группы с шагом 20 ед. Тип зоны 1 — Random.Range(1,4) → 1 / 31 / 32 один раз на забег,
  * вид A–D — случайно на клетку (здесь — детерминированный хэш клетки и зерна забега, чтобы клетка не «мигала»).
  * Зона → тип (visual.md §6.1, switch по Game_AreaID @0x10a5334): 2–11 → Land{зона}; 1, 12, 13, 14 → случайно 1 / 31 / 32 (таблица @0x65381c).
@@ -31,7 +31,8 @@ export const LOCATION_LOAD: [string, string][] = [
 
 const PX = ORIG_U / 100;
 const STEP = 5 * ORIG_U;            // шаг решётки, 284 px
-const HALF = 256 * PX;              // половина тайла, 145.5 px
+const DECO_SCALE = 0.978;            // Sprite_LandDeco: localScale 0.978 (C_BattleField.unity, fileID 2596) → 5.12·0.978 ≈ 5.007 ед.: плитки встык, без нахлёста
+const HALF = 256 * PX * DECO_SCALE; // половина тайла, ≈142.3 px
 
 function hash(i: number, j: number, seed: number) {
   let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(seed, 2246822519)) | 0;
@@ -163,8 +164,8 @@ export class Ground {
         // Стыки (2026-12-22): тайл 512×512 — степень двойки, Phaser ставит ему WRAP = REPEAT, и на краю (дробный зум камеры)
         // семплер брал столбец с ПРОТИВОПОЛОЖНОГО края текстуры → светлая линия в 1 px. Лечится CLAMP_TO_EDGE (как Clamp у спрайтов Unity).
         this.clamp(tex);
-        if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX).setDepth(DEPTH.ground); this.all.add(im); }
-        else im.setTexture(tex).setVisible(true);
+        if (!im) { im = this.scene.add.image(0, 0, tex).setScale(PX * DECO_SCALE).setDepth(DEPTH.ground); this.all.add(im); }
+        else im.setTexture(tex).setVisible(true).setScale(PX * DECO_SCALE);
         // Unity поворачивает против часовой, Phaser — по часовой (y вниз): знак минус
         im.setTint(this.tint);
         im.setRotation(this.rotate ? -ROT[m & 1][k & 1] * Math.PI / 180 : 0);

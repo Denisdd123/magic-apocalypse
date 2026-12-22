@@ -43,15 +43,15 @@ import { W } from './World';
 import { Hud, Joystick, clearModals, initUi, showAttrPick, showLevelUp, showMenu, showUltimate } from '../ui/ui';
 import { COMBOS } from '../data/spells_data';
 import { showClassSelect } from '../ui/classes';
-import { showZoneSelect, zoneAreaLevel } from '../ui/zoneSelect';
+import { showZoneFee, showZoneSelect, zoneAreaLevel } from '../ui/zoneSelect';
 import { showDeath, showPause, showRevive } from '../ui/screens';
 import { showChest, toast } from '../ui/chest';
 import { ALL_SPELLS } from './spells/registry';
 import { showEnhance, showShop, showZoneClear, type ShopItem } from '../ui/zone';
 import { Zone } from './Zone';
 import { applyClass } from './Classes';
-import { applyMetaStart, obeliskOffer, obeliskDecide } from './Meta';
-import { ArtifactSet, LONGINUS_LOAD } from './Artifacts';
+import { ZONE_FEE, payZoneEntry, applyMetaStart, obeliskOffer, obeliskDecide } from './Meta';
+import { ArtifactSet, LONGINUS_LOAD, artifactIdByNum } from './Artifacts';
 import { Pickups, RUNES, PICKUPS_LOAD } from './Pickups';
 import { Waves, getAreaLevel, setAreaLevel } from './Waves';
 import type { ChestType } from './ArtifactDeck';
@@ -147,7 +147,7 @@ export class GameScene extends Phaser.Scene {
   private menu = (): void => showMenu(() => showZoneSelect((z, loop) => {
     this.zoneId = z; this.loopMode = loop; this.land.prepare(z);
     setAreaLevel(z === 14 ? zoneAreaLevel() : 0); // Game_AreaLevel: кнопки Button_AreaLevel0/1 — только у зоны 14
-    showClassSelect((id) => { this.classId = id; this.startRun(); }, this.menu);
+    showClassSelect((id) => { this.classId = id; payZoneEntry(this.zoneId); this.startRun(); }, this.menu);
   }, this.menu));
 
   create() {
@@ -198,6 +198,11 @@ export class GameScene extends Phaser.Scene {
     if (!test) applyClass(this.classId); // класс: стартовые заклинания, мастерство (Start_Ability → AbilityStatApply 90000+класс)
     W.zone = new Zone();
     if (!test) applyMetaStart(); // подопытные (бонусы всех купленных + артефакт выбранного) и исследование — Start_Ability
+    if (!test && W.waves.zone === 6) W.player.pendingLevels += 10; // «Начальный уровень +10»: C_Battle_Manager$$Start, case 6 — ApplyLevelUpNum += 10
+    // Start_Ability @0x1201160 (V_Ability_Manager.c:4352–4430): зона 13/14 → в List_ArtifactObtain +95 «Пространственно-временной контур», зона 14 → ещё +152 «Ясновидение» (лобби: «<имя> +1»)
+    if (!test && (W.waves.zone === 13 || W.waves.zone === 14)) {
+      for (const num of W.waves.zone === 14 ? [95, 152] : [95]) { const id = artifactIdByNum(num); if (id) W.artifacts.add(id); }
+    }
     // круг зачистки Obj_EnemyClearGround_Destroy: Box 7.2×12.8 ед. × масштаб шага (spawn.md §2 «Конец зачистки»)
     W.waves.onClearCircle = (s) => {
       W.enemies.clearCircle(3.6 * s * ORIG_U, 6.4 * s * ORIG_U);
@@ -282,7 +287,7 @@ export class GameScene extends Phaser.Scene {
     const special = P.pendingLevels <= 0; // и «случайное», и особое: уровень при выборе не растёт
     if (!random && !special && W.book.ultReady()) { // Create_Ability: ур. 99 → экран ультимейта вместо карточек
       const list = W.book.ultPossible.map((j) => COMBOS.find((c) => c.id === j)!).filter(Boolean);
-      showUltimate(list, (c) => { W.book.learnUlt(c.id); this.afterChoice(); });
+      showUltimate(list, (c) => { W.book.learnUlt(c.id); P.cardPicked(); this.afterChoice(); });
       return;
     }
     const scr = random ? W.book.buildRandomScreen() : special ? W.book.buildSpecialScreen() : W.book.buildScreen();
@@ -290,7 +295,7 @@ export class GameScene extends Phaser.Scene {
     if (!scr.choices.length) { this.afterChoice(true); return; }
     for (const c of scr.choices) preloadSpell(c.id); // пока игрок выбирает — картинки уже грузятся
     const present = () => showLevelUp(P.level >= P.levelMax ? `${P.level} +${P.levelAdd + 1}` : P.level, scr, (c) => {
-      const done = () => this.afterChoice(special);
+      const done = () => { P.cardPicked(); this.afterChoice(special); };
       // Button_SelectAbility (type 1) ничего не применяет до Decision: 329, уровень и усиление — в Decision;
       // Button_MagicUpgrade_OUT @0x11301e4 лишь закрывает окно очарования — снова экран выбора, выбор не потрачен
       if (c.kind === 'enchant') { showEnhance((id) => { W.book.pick(c, special); W.book.enchant(id); done(); }, false, present); return; }
@@ -299,7 +304,7 @@ export class GameScene extends Phaser.Scene {
         showAttrPick(attr.spell, attr.options, (a) => { W.book.chooseAttr(attr.spell, a); done(); });
       } else done();
     }, () => { if (!random) W.book.refund(scr); this.afterChoice(special); },
-    (combo) => { W.book.learnMerge(combo); this.afterChoice(); });
+    (combo) => { W.book.learnMerge(combo); P.cardPicked(); this.afterChoice(); });
     present();
   }
 
@@ -325,7 +330,7 @@ export class GameScene extends Phaser.Scene {
       this.inModal = true; this.paused = true; this.joy?.release();
       document.body.classList.remove('fury');
       // Game_ClearON: в обычном режиме победа заканчивает бой (окна «продолжить?» у оригинала нет — бесконечный выбирают в лобби)
-      showZoneClear(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
+      showZoneClear(() => this.retry(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
     }
   }
 
@@ -382,10 +387,17 @@ export class GameScene extends Phaser.Scene {
     }, () => this.die());
   }
 
+  /** «Ещё раз»: у оригинала забег начинается из лобби, поэтому платные зоны (6, 14) спрашивают плату снова */
+  private retry() {
+    const z = this.zoneId;
+    if (!ZONE_FEE[z]) { this.startRun(); return; }
+    showZoneFee(z, () => { payZoneEntry(z); this.startRun(); }, () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
+  }
+
   private die() {
     this.paused = true; this.inModal = true;
     this.joy?.release();
-    showDeath(() => this.startRun(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
+    showDeath(() => this.retry(), () => { this.cleanupRun(); this.cameras.main.centerOn(0, 0); this.menu(); });
   }
 
   update(_t: number, deltaMs: number) {
