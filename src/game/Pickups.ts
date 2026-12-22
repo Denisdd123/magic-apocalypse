@@ -107,7 +107,21 @@ export class Pickups {
   onRune: ((r: RuneType) => void) | null = null;
   onCurse: ((n: number, up: number) => void) | null = null;
 
-  constructor(private scene: Phaser.Scene) {}
+  /** готовые тексты рун (создание Text крупным шрифтом с обводкой давало рывок на iPhone при подборе) */
+  private popPool = new Map<string, Phaser.GameObjects.Text[]>();
+  constructor(private scene: Phaser.Scene) {
+    // прогреть заранее: текстура каждой строки рисуется при старте, а не в момент подбора
+    for (const r of Object.values(RUNES)) if (r.text) this.popRelease(this.popMake(r.text));
+  }
+  private popMake(str: string) {
+    const k = 4, UIPX = (14.5 * ORIG_U) / 1280;
+    return this.scene.add.text(0, 0, str, { fontFamily: 'Kurale, "Noto Sans Display", serif', fontSize: `${19 * k}px`, color: '#ffffff', stroke: '#2a1e05', strokeThickness: 2 * k })
+      .setOrigin(0.5).setScale(UIPX / k).setDepth(DEPTH.player + 5);
+  }
+  private popRelease(t: Phaser.GameObjects.Text) {
+    t.setVisible(false);
+    const a = this.popPool.get(t.text) ?? []; a.push(t); this.popPool.set(t.text, a);
+  }
 
   private around(minR: number, maxR: number) {
     const a = Math.random() * Math.PI * 2, d = R(minR, maxR);
@@ -365,13 +379,15 @@ export class Pickups {
 
   /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */
   private popText(str: string) {
-    const sc = this.scene, k = 4, UIPX = (14.5 * ORIG_U) / 1280, P = W.player;
-    const t = sc.add.text(0, 0, str, { fontFamily: 'Kurale, "Noto Sans Display", serif', fontSize: `${19 * k}px`, color: '#ffffff', stroke: '#2a1e05', strokeThickness: 2 * k })
-      .setOrigin(0.5).setScale(UIPX / k).setDepth(DEPTH.player + 5);
+    const sc = this.scene, UIPX = (14.5 * ORIG_U) / 1280, P = W.player;
+    let t = this.popPool.get(str)?.pop();
+    if (!t?.active) t = this.popMake(str); // после очистки сцены пул мог остаться с уничтоженными объектами
+    t.setVisible(true);
     const st = { i: 0, acc: 0 };
     const place = () => {
       const c = Math.max(0, Math.min(1, 0.3 - 0.04 * st.i));
-      t.setPosition(P.x, P.y - (55 + 1.33 * st.i) * UIPX)
+      // подъём плавно между шагами 0.03 с (цвет/альфа — по шагам, как в Play_TextEffect)
+      t.setPosition(P.x, P.y - (55 + 1.33 * (st.i + st.acc / 0.03)) * UIPX)
         .setTint(Phaser.Display.Color.GetColor(255, Math.min(255, (0.9 + c) * 255) | 0, Math.min(255, (0.5 + c) * 255) | 0))
         .setAlpha(Math.max(0, Math.min(1, 2 - 0.08 * st.i)));
     };
@@ -379,7 +395,7 @@ export class Pickups {
     const ev = (_t: number, dms: number) => {
       st.acc += dms / 1000;
       while (st.acc >= 0.03) { st.acc -= 0.03; st.i++; }
-      if (st.i > 25 || !t.active) { sc.events.off('update', ev); t.destroy(); return; }
+      if (st.i > 25 || !t.active) { sc.events.off('update', ev); if (t.active) this.popRelease(t); return; }
       place();
     };
     sc.events.on('update', ev);

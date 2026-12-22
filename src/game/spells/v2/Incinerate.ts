@@ -324,7 +324,8 @@ class Incinerate extends DataSpell {
         // ExplosionAttack(Area 1, SV01 = 2 у первого, 3 у второго: 0x40000000 / 0x40400000)
         const lo = first ? 1 : 1.2, rx = rnd(lo, lo + 1), ry = rnd(lo, lo + 1), a = Math.random() * Math.PI * 2, f = first ? 1.58 : 2.92;
         const x = b.x + (Math.cos(a) * rx + Math.cos(b.ang) * f) * U, y = b.y + (Math.sin(a) * ry + Math.sin(b.ang) * f) * U;
-        this.boom109(x, y, b.dmg, first ? 2 : 3, d.u55);
+        // ульта 55 (ID 0x81): оба вызова — SV01 = 2 (C_Battle_AllyBullet.c:11404, :11504); 3 у второго — только слияние 55
+        this.boom109(x, y, b.dmg, first || d.u55 ? 2 : 3, d.u55);
       }
     }
     // Incinerate_Animation: 01..06 по BulletAniDeley, 07..10 по 0.03
