@@ -738,7 +738,8 @@ export class Enemies {
     const crit = W.artifacts.synNum(2) && Math.floor(Math.random() * 81) < NIGHTMARE_CRIT;
     this.dets.push({
       x: e.x, y: e.y, dmg: e.maxHp * (hit ? 0.75 : 0.3) * (crit ? 1.5 : 1), elite: elite ? (hit ? 2 : 1) : 0, crit,
-      area: e.detArea * (1 + (W.stats.artFx[98] ?? 0) / 100),
+      // крит-ветка (c:25343) площадь на DetonateDeadSizeRatio (+0x254) не умножает — только обычная и элитные (c:25362, :25381)
+      area: e.detArea * (crit ? 1 : 1 + (W.stats.artFx[98] ?? 0) / 100),
     });
   }
 
