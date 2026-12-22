@@ -780,11 +780,10 @@ export class ArtifactSet {
     if (this.nums.has(87)) this.bell(value);                                                      // Колокол смерти
   }
 
-  /** Img_ProgressBar_DeathBell (Play_DeathBellEffect-счётчик): fillAmount = (444 − N) / 444, круглый значок среди откатов */
-  bellBar(): { icon: string; frac: number } | null {
-    const id = KEY_BY_NUM.get(87);
-    if (!this.nums.has(87) || !id) return null;
-    return { icon: artifactById(id).icon, frac: (444 - this.bellN) / 444 };
+  /** Img_ProgressBar_DeathBell (Play_DeathBellEffect-счётчик): fillAmount = (444 − N) / 444, круглый значок среди откатов (вид — Hud.bell) */
+  bellBar(): { frac: number } | null {
+    if (!this.nums.has(87)) return null;
+    return { frac: (444 - this.bellN) / 444 };
   }
 
   private bell(k: number) {

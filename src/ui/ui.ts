@@ -193,6 +193,21 @@ export class Hud {
     e.classList.toggle('ready', f <= 0);
   }
 
+  /**
+   * Img_ProgressBar_DeathBell (сцена C_BattleField, Колокол смерти): круг CoolTimeGround 88×88 цветом (.105,.406,.391,.784),
+   * поверх него портрет Ability_State87Portrait (248×288 × 0.24) и Img_CooltimeBar_Front — тот же круг чёрным α .635,
+   * Filled Radial360 от верха против часовой, fill = (444 − N) / 444. Стоит в ряду откатов.
+   */
+  bell(id: string, frac: number) {
+    let e = this.cdMap.get(id);
+    if (!e) {
+      e = el('div', 'cdicon bellbar', '<i class="bg"></i><img src="art/ui/Ability_State87Portrait.webp"><i class="fr"></i>');
+      this.cds.appendChild(e); this.cdMap.set(id, e);
+    }
+    const f = (Math.max(0, Math.min(1, frac)) * 100).toFixed(1);
+    (e.querySelector('.fr') as HTMLElement).style.background = `conic-gradient(transparent 0 ${100 - +f}%, rgba(0,0,0,.635) 0)`;
+  }
+
   clearCd(id: string) {
     const e = this.cdMap.get(id);
     if (e) { e.remove(); this.cdMap.delete(id); }

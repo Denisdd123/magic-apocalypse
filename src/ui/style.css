@@ -97,6 +97,11 @@ button:disabled { opacity: 0.38; }
 }
 .cdicon img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
 .cdicon .shade { position: absolute; inset: 0; border-radius: 50%; }
+/* Колокол смерти: Img_ProgressBar_DeathBell — спрайты оригинала (CoolTimeGround как маска круга) */
+.cdicon.bellbar { border: none; background: none; box-shadow: none; position: relative; }
+.cdicon.bellbar i { position: absolute; inset: 0; -webkit-mask: url(/art/ui/CoolTimeGround.webp) center / 100% 100% no-repeat; mask: url(/art/ui/CoolTimeGround.webp) center / 100% 100% no-repeat; }
+.cdicon.bellbar .bg { background: rgba(27, 104, 100, .784); }
+.cdicon.bellbar img { position: absolute; left: 16.2%; top: 10.7%; width: 67.6%; height: 78.6%; filter: none; }
 .cdicon.ready { box-shadow: 0 0 8px rgba(240, 236, 228, 0.55), 0 1px 4px rgba(0, 0, 0, 0.6); border-color: var(--gold2); }
 
 /* полоса здоровья босса (2.2): тонкая, тёмная, с тусклым багрянцем */

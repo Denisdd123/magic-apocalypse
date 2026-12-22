@@ -286,7 +286,7 @@ class Blizzard extends DataSpell {
   private fall(x: number, y: number, ang: number, start: number, step: number, n: number, tex: string, k: number, spin: number, onLand: () => void, frames?: string[], fdt = NEEDLE_DT, trailAhead?: number) {
     const c = Math.cos(ang), s = Math.sin(ang);
     const im = this.img(tex, DEPTH.top, false).setRotation(spin ? Math.random() * 6.28 : ang).setScale(PX * k);
-    if (frames === NEEDLE_C || frames === NEEDLE_D) im.setAlpha(SPRITE_BLIZZARD_A);   // Sprite_Blizzard.color.a = 0.88 (сцена C_BattleField)
+    im.setAlpha(SPRITE_BLIZZARD_A);   // Sprite_Blizzard.color.a = 0.88 (сцена C_BattleField): объект общий для A–E, код цвет не меняет
     let tr: Trail | undefined;
     if (trailAhead !== undefined) {
       const pts = Array.from({ length: TRAIL_N }, () => ({ x: 0, y: 0 }));

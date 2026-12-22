@@ -252,7 +252,8 @@ class Eshock extends DataSpell {
   }
 
   private img(tex: string): Phaser.GameObjects.Image {
-    const i = this.pool.pop() ?? W.scene.add.image(0, 0, tex).setDepth(DEPTH.projectile).setBlendMode(Phaser.BlendModes.ADD);
+    // Sprite_Electric (сцена C_BattleField): материал EffectSprite_Mat, шейдер Sprites/Default — обычная альфа, не ADD; код материал не меняет
+    const i = this.pool.pop() ?? W.scene.add.image(0, 0, tex).setDepth(DEPTH.projectile);
     return i.setTexture(tex).setVisible(true).setAlpha(1).clearTint();
   }
 

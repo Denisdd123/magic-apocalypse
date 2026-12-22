@@ -479,7 +479,7 @@ export class GameScene extends Phaser.Scene {
         if (c) this.hud!.cd('art' + n, c.icon, c.frac); else this.hud!.clearCd('art' + n);
       }
       const bb = W.artifacts.bellBar();   // Колокол смерти: полоса 444 сфер
-      if (bb) this.hud!.cd('art87', bb.icon, bb.frac); else this.hud!.clearCd('art87');
+      if (bb) this.hud!.bell('art87', bb.frac); else this.hud!.clearCd('art87');
       // значки справа сверху (Display_StateBar); руны атаки и притяжения — там же, неуязвимость — слева (откат Divine)
       const states = W.artifacts.stateIcons();
       for (const r of Object.keys(RUNES) as (keyof typeof RUNES)[]) {

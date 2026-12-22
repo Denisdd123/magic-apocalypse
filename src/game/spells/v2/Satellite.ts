@@ -200,8 +200,9 @@ class Satellite extends DataSpell {
     return null;
   }
 
-  /** ExplosionArea > 0 (ApplyID 5, 128 px): источник значения в данных не найден — пока всегда 0 (вопрос в отчёте) */
-  private get exploding(): boolean { return false; }
+  /** UnitApply_SatelliteExplosionArea > 0 (ApplyID 5, UnitSpirit5): эффект 315 = 100 даёт только артефакт 113 «Энергия ядра»
+   *  (Dictionary_Ability, AbilityStatApply case 0x13b); сам взрыв — Artifacts (explosion5) */
+  private get exploding(): boolean { return W.artifacts.hasNum(113); }
 
   /** ApplyID_Satellite (StartInformation_B): 391 → 7 (со слиянием 32 — 10/11), 45 → 14, 62 → 18, 390 → 6, ExplosionArea → 5, иначе 4 */
   private get applyId(): number {

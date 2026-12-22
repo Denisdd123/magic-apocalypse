@@ -46,6 +46,10 @@ const INFERNO: [number, number, number, number, [number, number, number], [numbe
 ];
 /** 55: Explosion109_Animation — цвет кадров 01..10 (кадр 10 — 0.03 с, затем пусто); цикл SV01 = 2 раза */
 const EX29_COL = [[1, 1, 0.6], [1, 0.9, 0.45], [1, 0.8, 0.3], [1, 0.7, 0.2], [1, 0.6, 0.15], [1, 0.5, 0.1], [1, 0.4, 0.05], [1, 0.3, 0], [1, 0.2, 0], [1, 0.1, 0]];
+/** 55 ульта: Explosion129_Animation (C_Battle_AllyExplosion.c:7122) — те же Explosion29_01..10 (все 10 кадров), свои цвета
+ *  (кадр 10 держит цвет кадра 09), Delay_ExplosionAni 0.03 (ID 0x81) — все кадры по 0.03 с */
+const EX29_COL129 = [[1, 0.95, 0.75], [1, 0.8875, 0.6975], [1, 0.7, 0.54], [1, 0.575, 0.435], [1, 0.45, 0.33], [1, 0.325, 0.225], [1, 0.075, 0.12], [1, 0, 0.015], [1, 0, 0], [1, 0, 0]];
+const EX29_T129 = Array.from({ length: 11 }, (_, i) => i * 0.03);
 /** моменты смены кадров 01..10 и конец цикла: 0.03, 0.03, далее Delay_ExplosionAni 0.035, кадр 10 — 0.03 */
 const EX29_T = [0.03, 0.03, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 0.03]
   .reduce((t, w) => [...t, t[t.length - 1] + unityWait(w)], [0]);   // каждая пауза — WaitForSeconds, до целого кадра
@@ -284,7 +288,7 @@ class Incinerate extends DataSpell {
       x: P.x + (c55 ? W.player.faceX * U * mv : 0) + c * fwd, y: P.y + (c55 ? W.player.faceY * U * mv : 0) + s * fwd, ang, sp: 0, life,
       tex: tex[0], scaleX: sx0, scaleY: sy0, tint: u55 ? rgb(k.c) : c55 ? rgb([1, 0.95, 0.5]) : rgb(k.c), normal: true,
       hl: 0.5 * cx * sx0 * U, hw: (k.cy / 2) * sy0 * U, pierce: 999, dmg, src: this.def.id,
-      data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: u55 ? 1.12 : 1.115, v: step, booms: 0 },
+      data: { acc: 0, n: 0, sx: sx0, sy: sy0, up: u55 ? 1.12 : 1.115, v: step, booms: 0, u55 },
       step: (b) => this.move(b, k, ani, pyro, c55, tex),
     });
     // 55: Bullet_Create case 0x6d (C_Battle_AllyUnit.c:41787) — z = 9.9 + Apply_IncinerateNum·0.0001: облачко следующего шага рисуется ПОД предыдущими
@@ -320,7 +324,7 @@ class Incinerate extends DataSpell {
         // ExplosionAttack(Area 1, SV01 = 2 у первого, 3 у второго: 0x40000000 / 0x40400000)
         const lo = first ? 1 : 1.2, rx = rnd(lo, lo + 1), ry = rnd(lo, lo + 1), a = Math.random() * Math.PI * 2, f = first ? 1.58 : 2.92;
         const x = b.x + (Math.cos(a) * rx + Math.cos(b.ang) * f) * U, y = b.y + (Math.sin(a) * ry + Math.sin(b.ang) * f) * U;
-        this.boom109(x, y, b.dmg, first ? 2 : 3);
+        this.boom109(x, y, b.dmg, first ? 2 : 3, d.u55);
       }
     }
     // Incinerate_Animation: 01..06 по BulletAniDeley, 07..10 по 0.03
@@ -345,18 +349,18 @@ class Incinerate extends DataSpell {
    * scale = Area·BaseScale (0.7, 0.8), кадры Explosion29_01..10 с цветом жёлтый → красный (EX29_COL), коллайдер 3.5 × 3.5 включён на кадрах 04–05
    * (список попаданий чистится при включении), цикл повторяется SV01 = 2 раза.
    */
-  private boom109(x: number, y: number, dmg: number, sv: number) {
-    const C = EX29_T[10];
-    const frame = (t: number) => { const u = t % C; let n = 0; while (n < 9 && u >= EX29_T[n + 1]) n++; return n; };
-    W.fx.anim(x, y, EX29, 0.03, 0.035, 0.7 * PX, 0.8 * PX, {
-      last: sv * C - 0.03 - 8 * 0.035,
+  private boom109(x: number, y: number, dmg: number, sv: number, u55 = false) {
+    const T = u55 ? EX29_T129 : EX29_T, COL = u55 ? EX29_COL129 : EX29_COL, C = T[10];
+    const frame = (t: number) => { const u = t % C; let n = 0; while (n < 9 && u >= T[n + 1]) n++; return n; };
+    W.fx.anim(x, y, EX29, 0.03, u55 ? 0.03 : 0.035, 0.7 * PX, 0.8 * PX, {
+      last: sv * C - 0.03 - 8 * (u55 ? 0.03 : 0.035),
       hook: (img, t) => {
-        const n = frame(t), col = EX29_COL[n];
+        const n = frame(t), col = COL[n];
         // z взрыва 15.005 (кейсы 5/9) — дальше облачков (z 9.9): рисуется ПОД пламенем
         img.setTexture(EX29[n]).setTint(rgb(col)).setVisible(t < sv * C).setDepth(DEPTH.projectile - 0.5);
       },
     });
-    for (let k = 0; k < sv; k++) this.booms.push({ x, y, t: 0, at: k * C + EX29_T[3], until: k * C + EX29_T[5], half: 3.5 * 0.7 / 2 * U, hy: 3.5 * 0.8 / 2 * U, dmg, hits: new Set() });
+    for (let k = 0; k < sv; k++) this.booms.push({ x, y, t: 0, at: k * C + T[3], until: k * C + T[5], half: 3.5 * 0.7 / 2 * U, hy: 3.5 * 0.8 / 2 * U, dmg, hits: new Set() });
   }
 
   private updateBooms(dt: number) {

@@ -70,6 +70,10 @@ export class Player {
   bulletHit = false;
 
   img: Phaser.GameObjects.Image;
+  /** Sprite_UnitBack (ребёнок Sprite_UnitAlly, scale 1.15×1.1, z+1 — за магом; в сцене alpha 0):
+   *  V_JoyStickController.FixedUpdate кладёт ему тот же кадр и flipX, StartInformation_B — шейдер GUI/Text (плоская заливка)
+   *  и цвет: слияние 26 (@0x11c38e8) — (0.7, 0.02, 0.1, 1), слияние 60 (@0x11c40d4, позже — перекрывает) — (1, 1, 1, 0.35) */
+  private back: Phaser.GameObjects.Image | null = null;
   private hpBg: Phaser.GameObjects.Rectangle;
   private shadow: Phaser.GameObjects.Image;
   private animT = 0;
@@ -102,7 +106,7 @@ export class Player {
   playDeath(dt: number) {
     if (this.deathT < 0) {
       this.deathT = 0;
-      this.shadow.setVisible(false); this.hpBg.setVisible(false); this.hpBar.setVisible(false);
+      this.shadow.setVisible(false); this.hpBg.setVisible(false); this.hpBar.setVisible(false); this.back?.setVisible(false);
       // кадры 200 px, PPU 100, pivot (0.536, 0.51) — из Explosion0_02.asset
       this.img.setScale(PX).setOrigin(0.536, 0.49).setFlipX(false).setAlpha(1).clearTint();
     } else this.deathT += dt;
@@ -194,7 +198,8 @@ export class Player {
       if (A.synNum(41) && A.hasNum(106)) { const R = Math.round(s.maxHp * s.regen), over = R + Math.min(s.maxHp, this.hp + R) - s.maxHp; if (over > 0) A.extraHp = Math.min(s.maxHp, A.extraHp + over * dt); }
       this.heal(r);
     }
-    // V_JoyStickController.FixedUpdate: направление по MoveVector (y вверх, наш y вниз) -> UnitMotionNumA
+    // V_JoyStickController.FixedUpdate: направление по MoveVector (y вверх, наш y вниз) -> UnitMotionNumA.
+    // Сверено по asm @0x11337a0…0x1133ae0: пороги 0.95 / 0.25 / −0.25 / −0.95; вбок ceil(x) == 1 → вправо, floor(x) == −1 → влево, то есть просто знак x
     const mx = this.moving ? this.faceX : 0, my = this.moving ? -this.faceY : 0;
     let numA: number, flip = false;
     if (my > 0.95) { numA = 10; this.motUpDown = 4; }
@@ -215,6 +220,7 @@ export class Player {
     this.animT += dt * 10;
     this.img.setPosition(this.x, this.y - SPRITE_DY);
     this.shadow.setPosition(this.x, this.y + SHADOW_DY);
+    this.updateBack();
     this.follow.x = this.camAt?.x ?? this.x; this.follow.y = this.camAt?.y ?? this.y;
     // руна неуязвимости: маг становится белым (как в оригинале); иначе мигание при неуязвимости
     const white = W.pickups?.active.has('invuln');
@@ -226,6 +232,15 @@ export class Player {
     this.hpBg.setPosition(this.x, this.y + HPBAR.y);
     this.hpBar.setPosition(this.x - HPBAR.w / 2, this.y + HPBAR.y).setSize(HPBAR.w * f, HPBAR.h)
       .setFillStyle((Math.round((1 - f) * 255) << 16) | (Math.round(f * 255) << 8));
+  }
+
+  private updateBack() {
+    const g = W.book?.globalCombos, c60 = !!g?.has(60);
+    if (!c60 && !g?.has(26)) { this.back?.setVisible(false); return; }
+    const im = this.img;
+    this.back ??= im.scene.add.image(0, 0, im.texture.key).setDepth(DEPTH.player - 0.01);
+    this.back.setTexture(im.texture.key).setVisible(true).setPosition(im.x, im.y).setFlipX(im.flipX)
+      .setScale(im.scaleX * 1.15, im.scaleY * 1.1).setTintFill(c60 ? 0xffffff : 0xb3051a).setAlpha(c60 ? 0.35 : 1);
   }
 
   hurt(amount: number) {
