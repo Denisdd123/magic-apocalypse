@@ -83,8 +83,7 @@ const TRANSITION: [from: number, n: number, up: number][] = [[0, 15, 0], [270, 2
 /** Руна очищения: Obj_EnemyCrossGround_Destroy — Box 7.2×12.8 × масштаб (6, 5) = 43.2×64 ед., активен 1.25 с */
 const CROSS = { hw: 3.6 * 6 * U, hh: 6.4 * 5 * U, t: 1.25 };
 
-/** Запас готовых надписей «Уклонение»: надпись живёт 26 × 0.03 с */
-const EVADE_POOL = 8;
+const EVADE = 'Уклонение';
 
 export class Pickups {
   items: Item[] = [];
@@ -121,11 +120,13 @@ export class Pickups {
   constructor(private scene: Phaser.Scene) {
     // прогреть заранее: текстура каждой строки рисуется при старте, а не в момент подбора
     for (const r of Object.values(RUNES)) if (r.text) this.popRelease(this.popMake(r.text));
-    for (let i = 0; i < EVADE_POOL; i++) this.popRelease(this.popMake('Уклонение'));   // уклонения идут подряд — несколько готовых надписей
+    this.popRelease(this.popMake(EVADE));
   }
   private popMake(str: string) {
     const k = 4, UIPX = (14.5 * ORIG_U) / 1280;
-    return this.scene.add.text(0, 0, str, { fontFamily: 'Kurale, "Noto Sans Display", serif', fontSize: `${19 * k}px`, color: '#ffffff', stroke: '#2a1e05', strokeThickness: 2 * k })
+    // «Уклонение»: обводки в оригинале нет (Text_TextEffect — просто Text); кегль там 21, у нас 17 (Денис 2026-12-22: «слишком большая»)
+    const evade = str === EVADE;
+    return this.scene.add.text(0, 0, str, { fontFamily: 'Kurale, "Noto Sans Display", serif', fontSize: `${(evade ? 17 : 19) * k}px`, color: '#ffffff', ...(evade ? {} : { stroke: '#2a1e05', strokeThickness: 2 * k }) })
       .setOrigin(0.5).setScale(UIPX / k).setDepth(DEPTH.player + 5);
   }
   private popRelease(t: Phaser.GameObjects.Text) {
@@ -397,8 +398,15 @@ export class Pickups {
     g.setPosition(W.player.x, W.player.y).setFillStyle(0x80ffcc, Math.max(0, 0.2 - 0.0067 * this.treeI) * fin);
   }
 
-  /** Unit_Damage: «Уклонение» — цвет 0.9, шрифт 21 */
-  evadeText() { if (this.popPool.get('Уклонение')?.length) this.popText('Уклонение', 0.9, 0.9, 0.9); }   // запас кончился — новую не создаём (рывок на iPhone)
+  /** Unit_Damage: «Уклонение» — цвет 0.9. В оригинале запас 20 надписей (кончился — пропуск, C_Battle_AllyUnit.c:42730);
+   *  у нас одна и не чаще раза в 1.5 с (Тип Б, Денис 2026-12-22 — «спамится», если стоять во враге) */
+  evadeText() {
+    const now = this.scene.time.now;
+    if (now < this.evadeNext || !this.popPool.get(EVADE)?.length) return;
+    this.evadeNext = now + 1500;
+    this.popText(EVADE, 0.9, 0.9, 0.9);
+  }
+  private evadeNext = 0;
   /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */
   private popText(str: string, r = 1, gr = 0.9, b = 0.5) {
     const sc = this.scene, UIPX = (14.5 * ORIG_U) / 1280, P = W.player;

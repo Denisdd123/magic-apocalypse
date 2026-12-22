@@ -95,6 +95,8 @@ export class GameScene extends Phaser.Scene {
   constructor() { super('game'); }
 
   preload() {
+    // картинка ещё не догрузилась (lazyTex) → пусто, а не зелёный квадрат Phaser
+    this.textures.remove('__MISSING'); this.textures.createCanvas('__MISSING', 32, 32);
     // картинки заклинаний — лениво (lazyTex.ts): всё сразу ~1080 МБ текстур, iPhone падал
     SPELL_LOADS.forEach((L, i) => registerLazy(L, SPELL_LOAD_NAMES[i]));
     // новая графика 2.0 (art-raw → public/v2, scripts/import_art.py): до меню — только нужное для боя
