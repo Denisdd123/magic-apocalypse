@@ -209,10 +209,10 @@ const ICON_Y: Record<number, number> = {
   24: 1.15, 26: 1.55, 27: 1.7, 28: 1.65, 29: 1.55, 31: 0.9, 32: 0.9, 33: 1.6, 34: 1.25, 35: 0.75, 36: 0.75, 37: 0.75, 38: 0.75, 39: 0.85, 40: 1.25,
 };
 /** Полоска HP эпика/босса (C_BattleField: Obj_MonsterHpBar, ребёнок корня моба — всё × UnitSize; PPU 100):
- * Back = AreaProgressBarD 392×20 (непрозрачны 9 строк) × (0.56, 1.5) → 2.195 × 0.135 ед., цвет (.118, 0, 0);
- * Front = Sheet_UIBarTime 720×78 × (0.545, 0.3) под маской (AreaProgressBarD × (0.52, 0.55)) → 2.04 × 0.0495 ед., (1, .118, .078);
+ * Back = AreaProgressBarD 392×20 (непрозрачны 9 строк, края рваные, серый 170/255) × (0.56, 1.5), цвет (.118, 0, 0) × 170/255 = #140000;
+ * Front = Sheet_UIBarTime (белый) под маской AreaProgressBarD × (0.52, 0.55) — видна форма маски, (1, .118, .078);
  * заливка: Front.localPosition.x = −(1 − HP/HPmax)·3.92 (@0x119a870) — слева направо; y −2.7 ед. */
-const BAR = { backW: 2.195 * U, backH: 0.135 * U, w: 2.04 * U, h: 0.0495 * U, y: 2.7 * U, front: 0xff1e14, back: 0x1e0000 };
+const BAR = { bx: 0.56 * U / 100, by: 1.5 * U / 100, fx: 0.52 * U / 100, fy: 0.55 * U / 100, texW: 392, texH: 20, y: 2.7 * U, front: 0xff1e14, back: 0x140000 };
 
 /** Obj_EnemyPos: localScale по UnitID (Start_Unit case 0x29–0x2e: 0.8 / 0.865 / 0.83 / 0.83 / 0.865 / 0.8; C_Battle_EnemyUnit.c:8417–8681), родитель — корень моба (× UnitSize) */
 const PTR_SCALE: Record<number, number> = { 41: 0.8, 42: 0.865, 43: 0.83, 44: 0.83, 45: 0.865, 46: 0.8 };
@@ -380,11 +380,11 @@ export class Enemies {
     } else if (e.back) { e.back.setVisible(false); e.eyes!.setVisible(false); }
     if (boss) {
       if (!e.bar) {
-        e.bar = this.scene.add.image(0, 0, '__WHITE').setDepth(DEPTH.enemy + 0.1).setOrigin(0, 0.5);
-        e.barF = this.scene.add.image(0, 0, '__WHITE').setDepth(DEPTH.enemy + 0.2).setOrigin(0, 0.5);
+        e.bar = this.scene.add.image(0, 0, 'pkHpBar').setDepth(DEPTH.enemy + 0.1);
+        e.barF = this.scene.add.image(0, 0, 'pkHpBar').setDepth(DEPTH.enemy + 0.2);
       }
-      e.bar.setVisible(true).setTint(BAR.back).setDisplaySize(BAR.backW * S, BAR.backH * S);
-      e.barF!.setVisible(true).setTint(BAR.front).setDisplaySize(BAR.w * S, BAR.h * S);
+      e.bar.setVisible(true).setTintFill(BAR.back).setScale(BAR.bx * S, BAR.by * S);
+      e.barF!.setVisible(true).setTintFill(BAR.front).setScale(BAR.fx * S, BAR.fy * S);
       // указатель: C_Battle_EnemyPosCamera (как ItemPosCamera у сундука), создаётся в Start_Unit (case 0x29–0x2e)
       if (!e.ptr) {
         e.ptr = this.scene.add.image(0, 0, 'pkArrow').setDepth(DEPTH.top);
@@ -392,7 +392,7 @@ export class Enemies {
       }
       e.ptrK = (PTR_SCALE[type.uid] ?? 0.8) * S;
       e.ptr.setTint(PTR_TINT[cat]).setScale(ORIG_U / 100 * e.ptrK * 1.5 * 100 / 320).setVisible(false);
-      e.ptrP!.setScale(ORIG_U / 100 * e.ptrK * 0.75 * 100 / 151).setVisible(false);
+      e.ptrP!.setScale(ORIG_U / 100 * e.ptrK * 0.75 * 90 / 151).setVisible(false);
       e.ptrOn = true;
     } else {
       if (e.bar) { e.bar.setVisible(false); e.barF!.setVisible(false); }
@@ -657,8 +657,8 @@ export class Enemies {
       if (e.elite) { e.back!.setPosition(e.x, e.y).setFlipX(e.img.flipX); e.eyes!.setPosition(e.x, e.y - e.eyesY); }
       if (e.bar) {
         const S = e.unitSize, by = e.y + BAR.y * S;
-        e.bar.setPosition(e.x - BAR.backW * S / 2, by);
-        e.barF!.setPosition(e.x - BAR.w * S / 2, by).setDisplaySize(BAR.w * S * Math.max(0, e.hp / e.maxHp), BAR.h * S);
+        e.bar.setPosition(e.x, by);
+        e.barF!.setPosition(e.x, by).setCrop(0, 0, BAR.texW * Math.max(0, Math.min(1, e.hp / e.maxHp)), BAR.texH);
       }
       if (e.ptr && e.ptrOn && e.bornT <= 0) {
         // C_Battle_EnemyPosCamera: вне вьюпорта — у края (0.1…0.9), стрелка повёрнута на моба, череп не вращается

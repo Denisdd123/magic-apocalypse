@@ -32,6 +32,8 @@ export const PICKUPS_LOAD: [string, string][] = [
   ['pkArrow', 'art/pickups/ItemArrow_s.webp'],
   // череп указателя босса/эпика (Obj_UnitEnemyPos/Sprite_Portrait = ReviveCancel_Image, 90 px → 151)
   ['pkSkull', 'art/pickups/ReviveCancel_Image_s.webp'],
+  // полоска HP босса/эпика: форма AreaProgressBarD (рваные края), белая — цвет даёт заливка
+  ['pkHpBar', 'art/pickups/AreaProgressBarD.webp'],
   // обелиски 10 / 11 (после волны-зачистки)
   ...[9, 10, 11].flatMap((n): [string, string][] => [['pkChest' + n, `art/pickups/Item${n}.webp`], ['pkFx' + n, `art/pickups/ItemEffect${n === 9 ? 10 : n}.webp`]]),   // ItemEffect9 в оригинале нет — как у 10
 ];
