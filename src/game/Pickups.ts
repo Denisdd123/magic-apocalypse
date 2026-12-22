@@ -83,6 +83,9 @@ const TRANSITION: [from: number, n: number, up: number][] = [[0, 15, 0], [270, 2
 /** Руна очищения: Obj_EnemyCrossGround_Destroy — Box 7.2×12.8 × масштаб (6, 5) = 43.2×64 ед., активен 1.25 с */
 const CROSS = { hw: 3.6 * 6 * U, hh: 6.4 * 5 * U, t: 1.25 };
 
+/** Запас готовых надписей «Уклонение»: надпись живёт 26 × 0.03 с */
+const EVADE_POOL = 8;
+
 export class Pickups {
   items: Item[] = [];
   /** действующие руны: оставшееся время */
@@ -118,6 +121,7 @@ export class Pickups {
   constructor(private scene: Phaser.Scene) {
     // прогреть заранее: текстура каждой строки рисуется при старте, а не в момент подбора
     for (const r of Object.values(RUNES)) if (r.text) this.popRelease(this.popMake(r.text));
+    for (let i = 0; i < EVADE_POOL; i++) this.popRelease(this.popMake('Уклонение'));   // уклонения идут подряд — несколько готовых надписей
   }
   private popMake(str: string) {
     const k = 4, UIPX = (14.5 * ORIG_U) / 1280;
@@ -393,9 +397,9 @@ export class Pickups {
     g.setPosition(W.player.x, W.player.y).setFillStyle(0x80ffcc, Math.max(0, 0.2 - 0.0067 * this.treeI) * fin);
   }
 
-  /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */
   /** Unit_Damage: «Уклонение» — цвет 0.9, шрифт 21 */
-  evadeText() { this.popText('Уклонение', 0.9, 0.9, 0.9); }
+  evadeText() { if (this.popPool.get('Уклонение')?.length) this.popText('Уклонение', 0.9, 0.9, 0.9); }   // запас кончился — новую не создаём (рывок на iPhone)
+  /** Start_TextEffect + Play_TextEffect (C_Battle_TextEffect.c:21): как «+N» золота (Player.goldText), цвет (1, 0.9, 0.5), шрифт 19; 26 шагов по 0.03 с */
   private popText(str: string, r = 1, gr = 0.9, b = 0.5) {
     const sc = this.scene, UIPX = (14.5 * ORIG_U) / 1280, P = W.player;
     let t = this.popPool.get(str)?.pop();

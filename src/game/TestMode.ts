@@ -117,6 +117,11 @@ function areaTick(dt: number) {
 let mobT = 0;
 export function testTick(key: string, dt: number) {
   if (key.startsWith('area:')) { areaTick(dt); return; }
+  if (key === 'art:55') {   // надпись «Уклонение»: только на проверке шанс 70 %, враги идут к магу сами
+    W.stats.evasion = 0.7;
+    if ((mobT -= dt) <= 0) { mobT = 6; testCrowd(); }
+    return;
+  }
   if (!key.startsWith('mob:')) return;
   if ((mobT -= dt) > 0) return;
   const id = Number(key.slice(4));

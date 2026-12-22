@@ -31,6 +31,8 @@ type Kind = 'water' | 'ice' | 'lava' | 'flood' | 'phoenix' | 'glacium' | 'mega';
 const REAL: Record<Kind, [number, number]> = { water: [4, 3], ice: [9, 3], lava: [8, 3], flood: [29, 3], phoenix: [33, 4], glacium: [44, 3], mega: [38, 3] };
 const texKey = (k: Kind, f: number) => `tsu_Incinerate${REAL[k][0]}_0${f + 1}`;
 /** Explosion102_Animation (C_Battle_AllyExplosion.c:2925): SpriteList_Explosion01..15[50] = Explosion50_01..14 (380×380; индекс списка = номер спрайта, как у 105 → Explosion105; 15-го кадра нет), кадры 0.03, 0.03, затем Delay_ExplosionAni 0.04; BaseExplosionScale 0.7 */
+/** Bullet_Create, кейсы 14, 37, 49, 63, 102, 115, 123: z 50.01 — волны идут по земле, под магом (z 10), мобами и предметами */
+const UNDER = DEPTH.zone + 0.6;
 const EXPL = Array.from({ length: 14 }, (_, i) => `tsu_Explosion50_${String(i + 1).padStart(2, '0')}`);
 /** список загрузки (GameScene.preload): [ключ, путь от public] */
 export const TSUNAMI_LOAD: [string, string][] = [
@@ -214,10 +216,12 @@ class Tsunami extends DataSpell {
     }
   }
 
+  private fireUnder(o: OBulletInit) { const b = this.bullets.fire(o); b.img.setDepth(UNDER); return b; }
+
   // ———— волны ————
   /** общий коллайдер префаба Tusnami: (3.4, 2.8), центр (1.1, 0) × scale */
   private baseWave(kind: Kind, x: number, y: number, ang: number, step: number, sc: number, life: number, o: Partial<OBulletInit> = {}): OBullet {
-    const b = this.bullets.fire({
+    const b = this.fireUnder({
       x, y, ang, sp: (step * this.flow / TICK) * U, life,
       tex: texKey(kind, 0), scaleX: sc,
       hl: 1.7 * sc * U, hw: 1.4 * sc * U, cx: 1.1 * sc * U,
@@ -329,7 +333,7 @@ class Tsunami extends DataSpell {
   /** ID 102 (Феникс): scale (S·0.15 + 0.75, S·0.1 + 0.55), коллайдер 7.5×6.5, 35 тиков × 0.48 ед., затем 8 тиков alpha 0.8 − 0.1·i; 4 взрыва ×0.25 */
   private phoenix(bx: number, by: number, ang: number) {
     const S = this.size, sx = S * 0.15 + 0.75, sy = S * 0.1 + 0.55;
-    const b = this.bullets.fire({
+    const b = this.fireUnder({
       x: bx, y: by, ang, sp: (0.48 / TICK) * U, life: 43 * TICK,
       tex: texKey('phoenix', 0), scaleX: sx, scaleY: sy,
       hl: 3.75 * sx * U, hw: 3.25 * sy * U, pierce: 999, dmg: this.dmg * this.sumDmg, src: this.def.id,   // 146: Bullet_Create case 0x66: Attack × Power01a (C_Battle_AllyUnit.c:41495)
@@ -364,7 +368,7 @@ class Tsunami extends DataSpell {
   private glacium(bx: number, by: number, ang: number) {
     const S = this.size, sx = S * 0.6 + 0.6, sy = S * 0.5 + 0.5, wait0 = rnd(0.03, 0.09), dur = rnd(0.06, 0.08);
     const hl = 1.5 * sx * U, sp0 = (0.28 * this.flow / TICK) * U;
-    const b = this.bullets.fire({
+    const b = this.fireUnder({
       x: bx, y: by, ang, sp: sp0, life: 99,
       tex: texKey('glacium', 0), scaleX: sx, scaleY: sy,
       hl: 0, hw: 1.4 * sy * U, cx: 1.5 * sx * U, pierce: 999, dmg: this.dmg * this.sumDmg, src: this.def.id,   // 146: case 0x7b: Attack × Power01a (C_Battle_AllyUnit.c:42277)

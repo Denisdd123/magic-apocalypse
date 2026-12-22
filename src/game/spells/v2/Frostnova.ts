@@ -13,6 +13,8 @@ const STUN = 0.2;
 const T = { white: 'fn_white' };
 const seq = (pre: string, n: number) => Array.from({ length: n }, (_, i) => `${pre}_${String(i + 1).padStart(2, '0')}`);
 /** кадры оригинала (холсты Unity: Explosion12/30/35 500², Explosion48 720²) */
+/** Bullet_Create, кейсы 48 и 91: z 50.03 — на земле, под магом (z 10), мобами (10.1) и предметами (19.5); остальные взрывы игл — z 10 */
+const UNDER = DEPTH.zone + 0.5;
 const EX12 = seq('Explosion12', 8), EX30 = seq('Explosion30', 7), EX35 = seq('Explosion35', 8), EX48 = seq('Explosion48', 14);
 /** Снежное цветение (87): 8 кадров 446…305 px; Большой разлом (91): два слоя 701² (основа, Explosion91_01) и 713² (_Sub, Explosion91_02) */
 const EX87 = seq('Explosion87', 8);
@@ -162,7 +164,7 @@ class Frostnova extends DataSpell {
     this.hits.push(h);
     // картинка: Explosion48 720 px × 0.875 × Area; Explosion91 — два слоя + подложка (Explosion91_Animation)
     if (rift) this.addRift(x, y, scale);
-    else W.fx.anim(x, y, EX48, 0.06, 0.06, scale * this.area * PX);   // Explosion48_Animation: 14 кадров по 0.06 с
+    else W.fx.anim(x, y, EX48, 0.06, 0.06, scale * this.area * PX, undefined, { depth: UNDER });   // Explosion48_Animation: 14 кадров по 0.06 с
   }
 
   /** Explosion91_Animation: scale = 0.25 + 0.5·Area (localScale корня); дети: основа (z 0), _Sub (z +0.1, позади), подложка ×4 (z +70) */
@@ -170,8 +172,8 @@ class Frostnova extends DataSpell {
     const s = scale * PX;
     const mk = (key: string, ox: number, oy: number, depth: number) =>
       W.scene.add.image(x, y, key).setOrigin(ox, 1 - oy).setScale(s).setDepth(depth).setBlendMode(Phaser.BlendModes.NORMAL);
-    const main = mk('Explosion91_01', 0.51493543, 0.51003087, DEPTH.fx);
-    const sub = mk('Explosion91_02', 0.513, 0.509, DEPTH.fx - 0.1);
+    const main = mk('Explosion91_01', 0.51493543, 0.51003087, UNDER);
+    const sub = mk('Explosion91_02', 0.513, 0.509, UNDER - 0.01);
     const gr = W.scene.add.image(x, y, T.white).setDisplaySize(720 * 4 * s, 1280 * 4 * s).setDepth(0.5);
     const r: Rift = { t: 0, main, sub, gr };
     this.rifts.push(r);
