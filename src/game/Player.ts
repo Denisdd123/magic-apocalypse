@@ -291,7 +291,8 @@ export class Player {
     const i = Math.floor(this.hitGroundT / unityWait(0.03));
     if (i > 11) { this.hitGroundT = -1; this.hitGround?.setVisible(false); return; }
     if (!this.hitGround) this.hitGround = W.scene.add.image(0, 0, 'hit_ground').setDepth(DEPTH.top + 1);
-    const v = W.scene.cameras.main.worldView, k = Math.min(v.width / 720, v.height / 1280);
+    // в оригинале (Canvas Expand) на вытянутом экране сверху/снизу полосы без красного — Денис решил залить весь экран (Тип Б, 2026-12-22)
+    const v = W.scene.cameras.main.worldView, k = Math.max(v.width / 720, v.height / 1280);
     this.hitGround.setVisible(true).setPosition(v.centerX, v.centerY).setDisplaySize(720 * k, 1280 * k).setAlpha(i < 6 ? 0.1 * i : 0.1 * (11 - i));
   }
 
