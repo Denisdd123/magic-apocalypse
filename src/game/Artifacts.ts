@@ -128,7 +128,7 @@ export function applyEff(s: Stats, id: number, v: number) {
     case 55: s.enemySlow += -v / 100; break;
     case 58: s.extraCardChance += v; break;
     case 76: s.ampK += v / 100; break;         // Сердце дракона: ×1,3 к накопленному приумножению (само не добавляет)
-    case 77: s.sizeK += v / 100; break;        // Усилитель: ×1,28 к накопленному бонусу размера
+    case 77: s.sizeK += v / 100; break;        // Усилитель: ×1,28 ко всему размеру заклинаний (по тексту, решение Дениса)
     case 90: s.comboDmg += v / 100; break;
     case 93: s.highHpBonus += v / 100; break;
     case 110: s.artifactCdr = 1 - (1 - s.artifactCdr) * (100 + v) * 0.01; break; // ArtifactCooltimeRatio *= (100+v)% (@0x110ab10)
@@ -580,7 +580,7 @@ export class ArtifactSet {
     if (num === 26) W.player.setUnitSize(1 + (s.artFx[32] ?? 0) / 100);         // Вондерлэнд: маг −9 % (эффект 32)
     if (num === 31 && this.bondKey) s.addSpellDmg(this.bondKey, 1.2);             // Конфлюкс: Связь ×1,5
     if (num === 33) this.gilNext = W.kills + 2500;                                // Гильгамеш
-    if (num === 40) this.potionCd = Math.max(0, this.potionCd - 20);              // Эликсир
+    if (num === 40) this.potionCd = Math.max(0, this.potionCd - 20 * this.artCdMul());   // Эликсир: уже идущий откат тоже короче
   }
 
   /** Button_Artifact_Select(202) → MagicUpgradeEffect_Start(2): выбор из всех атакующих заклинаний (изучено или нет) */
@@ -891,8 +891,8 @@ export class ArtifactSet {
 
     // Зелье здоровья (Play_HpPotion): HP ≤ 25 % → 3 порции по round(макс × 0.165) раз в 1 с, первая сразу; Эликсир — round(макс × 0.5) сразу
     if (this.nums.has(65) && !P.dead && this.potionCd <= 0 && P.hp <= s.maxHp * 0.25) {
-      this.potionCd = 50 * this.artCdMul();
-      if (this.synNums.has(40)) P.heal(s.maxHp * 0.5);
+      this.potionCd = (this.synNums.has(40) ? 30 : 50) * this.artCdMul();   // Эликсир −20 с — по тексту, решение Дениса (в коде оригинала вышло 49,8 с)
+      if (this.synNums.has(40)) P.heal(Math.round(s.maxHp * 0.5));
       else { this.potionN = 3; P.heal(Math.round(s.maxHp * 0.165)); this.potionT = 1; }
       this.potionGround();
     }

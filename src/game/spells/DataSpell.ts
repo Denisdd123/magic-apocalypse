@@ -111,7 +111,7 @@ export abstract class DataSpell extends Spell {
   }
   sizeFactor(extraU = 0, base = 100): number {
     const [u, d] = this.sizeUD();
-    return Math.round(base * (100 + u + extraU + W.stats.sizeU * 100) * 0.01 * Math.max(0.01, (100 - d - W.stats.sizeD * 100) * 0.01)) / base;
+    return Math.round(base * W.stats.sizeK * (100 + u + extraU + W.stats.size * 100) * 0.01 * Math.max(0.01, (100 - d - W.stats.sizeD * 100) * 0.01)) / base;
   }
   /** Σ процентов стата s (для формул оригинала «(100 + U)%») */
   pctOf(s: Stat): number { let p = 0; for (const m of this.mods()) if (m.stat === s && m.op === 'pct') p += m.v; return p; }

@@ -7,7 +7,7 @@ export class Stats {
   amp = 0;           // приумножение атаки (отдельный множитель)
   ampK = 1;          // Сердце дракона 203 (ApplyAttackPowerAddRatio): множитель всего накопленного приумножения
   furyMul = 1;       // Кровавая луна при руне ярости: отдельный ×1,25 (Unit_StatBuff, SynergyVar[24])
-  sizeK = 1;         // Усилитель 76 (ApplyMagicSizeAddRatio): множитель накопленного бонуса размера MSizeU (StartInformation_B @0x11c6f24)
+  sizeK = 1;         // Усилитель 76: множитель ВСЕГО размера заклинаний — по тексту, решение Дениса 2026-12-22 (в коде оригинала — только накопленного бонуса, @0x11c6f24)
   tempAmp = 0;       // временное приумножение от Руны силы (пересчитывается каждый кадр)
   shieldAmp = 0;     // Епископ: +ShieldAttackNum % приумножения за каждый активный щит (Unit_StatBuff)
   runeAmp = 0;       // приумножение от руны Ярости
@@ -87,11 +87,11 @@ export class Stats {
   get maxHp() { return PLAYER.hp * (1 + this.hpPct + this.growthPct) * this.hpMulD; }
   /** AllyUnitVar_GrowthValueNum (эффект 125, исследование «Развитие»): +значение % за каждые 20 уровней мага (Unit_HpMaxUp, StartInformation_B @0x11c14ac: Level / 20) */
   get growthPct() { const g = this.artFx[125] ?? 0; return g > 0 ? g * Math.trunc((W.player?.level ?? 1) / 20) * 0.01 : 0; }
-  /** MSizeU с учётом Усилителя */
+  /** MSizeU для урона «от размера» (Молния 471, Луч 16/58, Щит): как в коде оригинала — бонус × Усилитель. Для самого размера — sizeMul / DataSpell.sizeFactor */
   get sizeU() { return this.size * this.sizeK; }
   /** Cul_AttackPowerRatio − 1 (Unit_StatBuff, C_Battle_AllyUnit.c:44419) */
   get ampTotal() { return (this.amp + this.tempAmp + this.runeAmp + this.shieldAmp) * this.ampK; }
-  get sizeMul() { return (1 + this.sizeU) * Math.max(0.01, 1 - this.sizeD); }
+  get sizeMul() { return this.sizeK * (1 + this.size) * Math.max(0.01, 1 - this.sizeD); }
   get durMul() { return 1 + this.duration; }
   get cdMul() { return (1 - this.cdr) * (1 - this.cdSpeedBonus) * (1 - this.deusCd); }
   get moveSpeed() { return PLAYER.speed * (1 + this.speed + this.runeSpeed); }

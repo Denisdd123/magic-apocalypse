@@ -104,7 +104,7 @@ function statsHtml() {
     ['Attack', 'Сила атаки', String(s.atk)],   // Display_BattleStatus: UnitApply_Attack как есть (база 100), C_Battle_AllyUnit.c:48546
     ['AttackAmp', 'Приумножение атаки', pct(s.ampTotal)],
     ['MagicDmg', 'Весь магический урон', pct(s.magicDmg)],
-    ['MagicArea', 'Размер заклинаний', pct(s.sizeU)],
+    ['MagicArea', 'Размер заклинаний', pct((1 + s.size) * s.sizeK - 1)],
     ['MagicDuration', 'Длительность заклинаний', pct(s.duration)],
     ['MagicCooldown', 'Перезарядка заклинаний', pct(-s.cdr)],
     ['EnemyHP', 'Макс. HP врагов', pct(-s.enemyHpRed)],
