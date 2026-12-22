@@ -23,7 +23,7 @@ export const runClass: RunClass = { id: 1, mods: {} };
 /** Множитель урона заклинания key от уровня персонажа (StartInformation_B) */
 export function classDmgMul(key: string): number {
   const c = runClass.id, L = W.player?.level ?? 1;
-  if (c === 6) return 1 + L * 0.01;
+  if (c === 6) return 1 + L * 0.02; // Тип Б, решение Дениса 2026-12-22: Арканист — 1 карточка, +2 %/ур. (в оригинале 0.01)
   return LEVEL_SPELL[c] === key ? 1 + 3 * Math.floor(L / 5) * 0.01 : 1;
 }
 /** Доп. % урона всей магии (класс 14: MagicDamageRatioU += Level) */

@@ -3,6 +3,15 @@ import { CLASS_IDS, classIcon } from '../game/Classes';
 
 /** Е7: выбор класса перед забегом. Строки 1–4 таблицы Dictionary_Class (главный бонус + 3 мастерства); 5-я «для всех классов» — нет. */
 const KEY = 'ma_class';
+// Тип Б, решение Дениса 2026-12-22: Арканист — 1 карточка, +2 %/ур.
+// data/orig/classes.ts генерируется из таблиц оригинала, поэтому наши тексты (по номеру строки) — здесь
+const OUR_LINES: Record<number, Record<number, string>> = {
+  6: {
+    1: '〔Магическая пуля Lv +1〕 @ Весь магический урон 〈+2%〉 при каждом [1-м] повышении уровня персонажа @ Всегда только 【1】 карточка на выбор, нельзя использовать [восстановление маны]',
+    3: 'Получение маны +15%',
+    4: 'Приумножение атаки на 20%',
+  },
+};
 const root = () => document.getElementById('ui')!;
 
 /** Разметка строк оригинала: @ — перенос, 〈〉 числа, [] ключевые слова, 〔〕 заголовок, 『』 примечание, 【】 число */
@@ -42,7 +51,7 @@ export function showClassSelect(onPick: (id: number) => void, onBack: () => void
   const draw = () => {
     m.querySelectorAll('.clitem').forEach((b) => b.classList.toggle('sel', Number((b as HTMLElement).dataset.id) === sel));
     const row = CLASS[sel];
-    const ln = row.lines.filter((l) => l.n <= 4);
+    const ln = row.lines.filter((l) => l.n <= 4).map((l) => ({ ...l, text: OUR_LINES[sel]?.[l.n] ?? l.text }));
     const [head, ...rest] = (ln[0]?.text ?? '').split('@');
     info.innerHTML = `<b class="cname">${row.name}</b><div class="clvl">${ln.length - 1} / 3</div><div class="cline"></div>
       <div class="clbody"><div class="chead">${fmt(head)}</div><div class="cmain">${fmt(rest.join('@'))}</div>

@@ -383,9 +383,10 @@ export class SpellBook {
     const repayUse = Math.round((s.artFx[121] ?? 0) + 2);
     // 3 карточки, 4-я — с шансом эффекта 58
     let n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
-    // класс 6: 2 карточки (+1 с шансом 4-й), без кнопки возврата и без весов (levelup.md §2)
+    // класс 6: без кнопки возврата и без весов (levelup.md §2).
+    // Тип Б, решение Дениса 2026-12-22: Арканист — 1 карточка, +2 %/ур. (в оригинале 2, с шансом 4-й — 3)
     const arc = this.classId === 6;
-    if (arc) n = n === 4 ? 3 : 2;
+    if (arc) n = 1;
     const pool = [...new Set(this.possible)];
     if (arc && L <= 3) for (let i = pool.length - 1; i >= 0; i--) if (pool[i] >= 31 && pool[i] <= 39) pool.splice(i, 1);
     if (!arc && pool.length >= 5) {
@@ -433,7 +434,7 @@ export class SpellBook {
   buildSpecialScreen(): LevelScreen {
     const s = W.stats;
     let n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
-    if (this.classId === 6) n = n === 4 ? 3 : 2;
+    if (this.classId === 6) n = 1; // Тип Б, решение Дениса 2026-12-22: Арканист — 1 карточка, +2 %/ур.
     this.returnRatio = this.refunds === 0 ? 1 : this.refunds === 1 ? 0.5 : this.refunds === 2 ? 0.2 : this.returnRatio;
     return {
       choices: this.spPlus.slice(0, n).map((id) => this.card(id)).filter((c): c is Choice => !!c),
@@ -474,7 +475,7 @@ export class SpellBook {
     const pool: number[] = [];
     for (let i = 1; i <= 9; i++) if (this.addLeft[i] >= 1) pool.push(30 + i);
     let n = s.extraCardChance >= randInt(1, 101) ? 4 : 3;
-    if (this.classId === 6) n = n === 4 ? 3 : 2;
+    if (this.classId === 6) n = 1; // Тип Б, решение Дениса 2026-12-22: Арканист — 1 карточка, +2 %/ур.
     const ids: number[] = [];
     for (let k = 0; k < n && pool.length; k++) ids.push(pool.splice(randInt(0, pool.length), 1)[0]);
     const choices: Choice[] = ids.map((id) => {

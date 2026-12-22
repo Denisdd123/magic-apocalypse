@@ -39,10 +39,15 @@ const SPELL_MOD: Record<number, [string, Stat, 'pct' | 'add', 1 | -1]> = {
   606: ['flash', 'size', 'pct', 1], 609: ['flash', 'cd', 'pct', -1],
 };
 
+// Тип Б, решение Дениса 2026-12-22: Арканист — 1 карточка, +2 %/ур.
+// наши цифры мастерства поверх таблицы: получение маны (38) 10 → 15, приумножение атаки (16) 10 → 20
+const OUR_EFF: Record<number, Record<number, number>> = { 6: { 38: 15, 16: 20 } };
+
 /** Эффекты 1–6 строки класса (7-й — «для всех классов» — не берём) */
 export function classEffects(id: number): [number, number][] {
   const row = CLASS[id];
-  return (row?.effects.slice(0, 6) ?? []).filter((e): e is [number, number] => !!e && e[0] !== 1 && e[0] !== 0) as [number, number][];
+  return ((row?.effects.slice(0, 6) ?? []).filter((e): e is [number, number] => !!e && e[0] !== 1 && e[0] !== 0) as [number, number][])
+    .map(([e, v]): [number, number] => [e, OUR_EFF[id]?.[e] ?? v]);
 }
 
 /** Применить класс в начале забега (после создания Stats/SpellBook/Player). */
